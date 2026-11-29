@@ -10,7 +10,7 @@ import time
 from pathlib import Path
 
 import jinja2
-from markupsafe import Markup
+from markupsafe import Markup, escape
 
 from . import cards
 
@@ -106,23 +106,33 @@ def _attrs(f: dict, extra: dict) -> Markup:
     return Markup("").join(bits)
 
 
+def _esc(x) -> str:
+    return str(escape(x))
+
+
 def _control(name: str, f: dict, label: str, current, value, extra: dict) -> Markup:
     kind = f["type"]
+    # Options are written with escape() and plain strings, not Markup.format: a connections
+    # list draws every entry twice per row, and Markup.format (a pure-Python formatter) was
+    # most of the time of that page. The output is the same text.
     if kind == "list":
         picked = set(current or [])
-        rows = [Markup('    <p><label><input type="checkbox" name="{}" value="{}"{}> {}</label></p>').format(
-            name, o["value"], Markup(" checked") if o["value"] in picked else Markup(""), o["label"])
-            for o in f["options"]]
-        return Markup("  <fieldset>\n    <legend>{}</legend>\n{}\n  </fieldset>").format(label, Markup("\n").join(rows))
+        n = _esc(name)
+        rows = "\n".join(
+            f'    <p><label><input type="checkbox" name="{n}" value="{_esc(o["value"])}"'
+            f'{" checked" if o["value"] in picked else ""}> {_esc(o["label"])}</label></p>'
+            for o in f["options"])
+        return Markup(f"  <fieldset>\n    <legend>{_esc(label)}</legend>\n{rows}\n  </fieldset>")
     if "options" in f:
         rows = []
         if not f.get("required") and current is None:
-            rows.append(Markup('      <option value=""></option>'))
+            rows.append('      <option value=""></option>')
         for o in f["options"]:
-            sel = Markup(" selected") if o["value"] == current else Markup("")
-            rows.append(Markup('      <option value="{}"{}>{}</option>').format(o["value"], sel, o["label"]))
-        return Markup('  <p><label>{}\n    <select name="{}"{}>\n{}\n    </select></label></p>').format(
-            label, name, Markup(" required") if f.get("required") else Markup(""), Markup("\n").join(rows))
+            sel = " selected" if o["value"] == current else ""
+            rows.append(f'      <option value="{_esc(o["value"])}"{sel}>{_esc(o["label"])}</option>')
+        req = " required" if f.get("required") else ""
+        joined = "\n".join(rows)
+        return Markup(f'  <p><label>{_esc(label)}\n    <select name="{_esc(name)}"{req}>\n{joined}\n    </select></label></p>')
     if kind == "boolean":
         checked = Markup(" checked") if value else Markup("")
         return Markup('  <p><label><input type="checkbox" name="{}" value="true"{}> {}</label></p>').format(

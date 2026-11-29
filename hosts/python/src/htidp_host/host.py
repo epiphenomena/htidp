@@ -614,7 +614,8 @@ class Host:
             shown.append("forward")
         return shown
 
-    def owner_connection_json(self, conn: dict) -> dict:
+    def owner_connection_json(self, conn: dict, share: dict | None = None) -> dict:
+        """`share` is the share action's fields, when the caller has them (one list, many rows)."""
         account = conn["account"]
         url = self.u(account, "connections", conn["id"])
         theirs_row = conn["theirs"] or {}
@@ -642,14 +643,19 @@ class Host:
             if conn["peer"]:
                 links["peer"] = self.link(conn["peer"])
         out["links"] = links
-        fields = {"share": self.share_fields(account), "rename": F_RENAME, "forward": F_SIDE}
-        out["actions"] = {name: self.action(f"{url}/{name}", fields.get(name))
-                          for name in self.connection_actions_shown(conn)}
+        shown = self.connection_actions_shown(conn)
+        if "share" in shown and share is None:
+            share = self.share_fields(account)
+        fields = {"share": share, "rename": F_RENAME, "forward": F_SIDE}
+        out["actions"] = {name: self.action(f"{url}/{name}", fields.get(name)) for name in shown}
         return out
 
     def connections_json(self, account: str) -> dict:
         rows = self.store.all("SELECT * FROM connections WHERE account = ? ORDER BY created DESC, rowid DESC", account)
-        return {"type": "owner-connections", "connections": [self.owner_connection_json(c) for c in rows],
+        # The share options are the same for every row: read the entries and views once, not
+        # once a row (two queries and a label per entry, times every connection).
+        share = self.share_fields(account)
+        return {"type": "owner-connections", "connections": [self.owner_connection_json(c, share) for c in rows],
                 "links": {"self": self.link(self.u(account, "connections")), "owner": self.link(self.u(account))},
                 "actions": {"accept": self.action(self.u(account, "connections", "accept"),
                                                   self.accept_fields(account))}}
