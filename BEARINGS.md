@@ -22,11 +22,12 @@ next: [step 1 level 1 spec, step 2 Python host, step 3 conformance suite]
 - [x] 1 Spec: principles, connect, card, owner interface, names, schemas, examples; new README
 - [x] 2 Python host
 - [x] 3 Conformance suite (JSON and HTML), two Python hosts connected
-- [ ] 4 Client PWA
+- [x] 4 Client PWA
 - [ ] 5 TypeScript host on Cloudflare Workers, run locally
 - [ ] 6 Go host; all nine host pairs connect
 - [x] 1b Spec patch: list fields as checkboxes, peer link as a digest, owner HTML examples
-- [ ] Python host: owner pages took 27-39 s once an account held a suite's worth of connections; find the slow path and fix it
+- [x] Python host: owner pages took 27-39 s once an account held a suite's worth of connections; find the slow path and fix it
+- [ ] 4b Owner lists carry summaries, not whole items (the connections list grew as connections x entries: 4.4 MB at 200 x 100)
 
 ### Level 2 keys
 - [ ] 7 Spec  - [ ] 8 Hosts and suite  - [ ] 9 Client
@@ -66,6 +67,7 @@ next: [step 1 level 1 spec, step 2 Python host, step 3 conformance suite]
 ## Inbox
 
 ## Done
+- 2026-11-29 Step 4: client app; flow test passes in a headless browser; owner list 4x faster
 - 2026-11-29 Step 3: conformance suite, 287 passed and 1 skipped against python:python (JSON and HTML runs)
 - 2026-11-29 Step 2: Python host, 63 tests; two live hosts exchange cards (hosts/python/demo.sh)
 - 2026-11-29 Step 1: level 1 spec written; spec/check.py passes (47 examples, 30 schemas)
