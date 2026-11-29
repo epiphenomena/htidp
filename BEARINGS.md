@@ -27,7 +27,7 @@ next: [step 1 level 1 spec, step 2 Python host, step 3 conformance suite]
 - [ ] 6 Go host; all nine host pairs connect
 - [x] 1b Spec patch: list fields as checkboxes, peer link as a digest, owner HTML examples
 - [x] Python host: owner pages took 27-39 s once an account held a suite's worth of connections; find the slow path and fix it
-- [ ] 4b Owner lists carry summaries, not whole items (the connections list grew as connections x entries: 4.4 MB at 200 x 100)
+- [x] 4b Owner lists carry summaries, not whole items (the connections list grew as connections x entries: 4.4 MB at 200 x 100)
 
 ### Level 2 keys
 - [ ] 7 Spec  - [ ] 8 Hosts and suite  - [ ] 9 Client
@@ -67,6 +67,7 @@ next: [step 1 level 1 spec, step 2 Python host, step 3 conformance suite]
 ## Inbox
 
 ## Done
+- 2026-11-29 Step 4b: owner lists hold summaries; connections list 1/30 the size; suite 291 passed, 1 skipped
 - 2026-11-29 Step 4: client app; flow test passes in a headless browser; owner list 4x faster
 - 2026-11-29 Step 3: conformance suite, 287 passed and 1 skipped against python:python (JSON and HTML runs)
 - 2026-11-29 Step 2: Python host, 63 tests; two live hosts exchange cards (hosts/python/demo.sh)
