@@ -25,7 +25,7 @@ next: [step 1 level 1 spec, step 2 Python host, step 3 conformance suite]
 - [ ] 4 Client PWA
 - [ ] 5 TypeScript host on Cloudflare Workers, run locally
 - [ ] 6 Go host; all nine host pairs connect
-- [ ] 1b Spec patch: list fields as checkboxes, peer link as a digest, owner HTML examples
+- [x] 1b Spec patch: list fields as checkboxes, peer link as a digest, owner HTML examples
 
 ### Level 2 keys
 - [ ] 7 Spec  - [ ] 8 Hosts and suite  - [ ] 9 Client

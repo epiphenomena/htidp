@@ -7,6 +7,14 @@ wrong or contradicts itself, fix the spec in the same step, add a line to
 
 Read first: `spec/README.md` and everything it indexes; `bearings/plan.md`.
 
+The spec grew past this brief in steps 1 and 1b; it wins wherever they differ. Points that are
+easy to miss: `list` fields with `options` and the `_lists` hidden input; a side's `peer`
+digest in place of a peer link; the `vcard` link; a visitor's left card stays `pending` while
+the invite has review on; `forward` and the `was` list; `export` as a POST download;
+`import` answers `409` unless the owner is empty; `accept` and `refresh` answer `502` with
+`peer-status`; the Accept negotiation table and check orders in 00 and 10. Owner pages copy
+the markup of `spec/examples/owner-*.html`.
+
 ## Shape
 
 - A uv project in `hosts/python` (`pyproject.toml`, Python 3.12 or later, package
@@ -51,7 +59,13 @@ Two app instances, A and B, wired to each other. At least:
 - `moved`: accepted when the new side links back, `409` when not;
 - `leave-card` and the one-sided connection;
 - every action through a form body and through a JSON body; HTML requests get `303`;
-- `text/vcard`;
+- `text/vcard`: write what the host serves for the spec's `connection.active` example card
+  to a file and compare it with `spec/examples/connection.active.vcf` property by property
+  after unfolding (the example files end lines in LF; the host MUST send CRLF, so test that
+  separately);
+- `list` fields from forms: ticked, none ticked with `_lists`, left off without it;
+- the `peer` digest, and the `moved` check against earlier URLs;
+- `forward`, `export`, `import` (and `409` when not empty);
 - must-ignore: unknown members, fields and actions do not break anything;
 - fetch rules: private addresses refused when `HTIDP_DEV` is unset, size cap, redirect cap;
 - owner interface without a token: `401`; another account's resources: `404`.
