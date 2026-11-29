@@ -20,7 +20,7 @@ next: [step 1 level 1 spec, step 2 Python host, step 3 conformance suite]
 ## Tracks
 ### Level 1 (steps in [bearings/plan.md](bearings/plan.md))
 - [x] 1 Spec: principles, connect, card, owner interface, names, schemas, examples; new README
-- [ ] 2 Python host
+- [x] 2 Python host
 - [ ] 3 Conformance suite (JSON and HTML), two Python hosts connected
 - [ ] 4 Client PWA
 - [ ] 5 TypeScript host on Cloudflare Workers, run locally
@@ -65,5 +65,6 @@ next: [step 1 level 1 spec, step 2 Python host, step 3 conformance suite]
 ## Inbox
 
 ## Done
+- 2026-11-29 Step 2: Python host, 63 tests; two live hosts exchange cards (hosts/python/demo.sh)
 - 2026-11-29 Step 1: level 1 spec written; spec/check.py passes (47 examples, 30 schemas)
 - 2026-11-29 Started; adopted the existing repository; plan agreed.
