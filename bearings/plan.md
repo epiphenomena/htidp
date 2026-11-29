@@ -1,6 +1,6 @@
 # plan: htidp
 
-Proposed 2026-11-29. Not yet agreed; the open questions in BEARINGS.md decide the marked points.
+Agreed 2026-11-29. The spec in `spec/` is the detail; this is the outline.
 
 ## Principles
 
@@ -30,20 +30,21 @@ Proposed 2026-11-29. Not yet agreed; the open questions in BEARINGS.md decide th
 ### 2 Keys
 - Handshake carries public keys in an optional field (level 1 hosts ignore it).
 - User root key signs device keys. Keys live on devices, never on the host.
+- Lost devices: a recovery phrase, written down when the root key is made.
 - Requests between hosts signed (RFC 9421) once a connection has keys.
 - Verified at birth when connected in person; safety number to compare otherwise.
 - Organization delegation: org key signs "this key acts as <role> until <time>"; chains checked.
 - Sign and verify documents (detached JWS over a hash).
 - Sealed payloads: encrypt to a contact's device keys (HPKE). Used by levels 3 and 4.
 
-### 3 Messages (proposed order; was 4)
+### 3 Messages
 - Inbox per connection: POST a message. Plain text is the floor.
 - Per-contact policy: may message, which content types, and urgency (interrupt, digest, hold).
 - Public contact form: opt-in inbox for strangers, plain text only, rate limited.
 - Encrypted when both sides have keys.
 - Delivery to the owner's devices: Web Push, and a stream while the app is open.
 
-### 4 Calls and data (proposed order; was 3)
+### 4 Calls and data
 - Signaling is a message type: offer, answer, candidates, hang-up through the inbox at "interrupt".
 - DTLS fingerprints signed with level 2 keys, so the call is tied to the identity.
 - Audio, video, data channel. Host supplies TURN credentials.
@@ -68,5 +69,39 @@ Proposed 2026-11-29. Not yet agreed; the open questions in BEARINGS.md decide th
 - `hosts/python`, `hosts/ts` (Cloudflare Workers), `hosts/go`. Python first, then TypeScript,
   then Go. Each level is finished on one host and the suite before the next host starts it.
 - `client/`: the PWA. No framework, no build step. Talks JSON to the owner interface of any host.
-- Order: spec for level 1, Python host and suite, client for level 1, Workers host and a live
-  demo, Go host, then level 2.
+
+## Steps
+
+One subagent per step, in order (the user, 2026-11-29). Each step has its own plan in
+`bearings/steps/NN-<name>.md`, written just before it starts, and ends with a commit. Design
+questions that come up are answered from the principles above and recorded in BEARINGS.md
+under Decisions, not asked. A step is done when its "done when" list holds, checked by me,
+not by the subagent's word.
+
+Level 1
+1. Spec: principles, connect, card, owner interface, names, schemas, examples. New README.
+2. Python host: peer and owner surfaces, HTML and JSON, SQLite, its own unit tests.
+3. Conformance suite: black-box, every test through JSON and through HTML forms; two Python
+   hosts connected to each other. Fix the host and the spec where they disagree.
+4. Client: the PWA for level 1 against the Python host. Design pass, then screenshots checked.
+5. TypeScript host on Cloudflare Workers (run locally with wrangler); passes the suite;
+   connects with the Python host both ways.
+6. Go host; passes the suite; all nine host pairs connect.
+
+Level 2
+7. Spec: keys, device keys, recovery phrase, signed requests, delegation, document
+   signatures, sealed payloads; test vectors.
+8. Hosts (all three) and suite: key fields, signed requests, delegation chains.
+9. Client: key creation and recovery, verification screen, sign and verify, organization
+   badge.
+
+Level 3
+10. Spec: inbox, policy, public contact form, delivery to devices.
+11. Hosts and suite. 12. Client: conversations, per-contact controls, notifications.
+
+Level 4
+13. Spec: call setup messages, signed fingerprints, relay credentials, data-channel requests.
+14. Hosts and suite. 15. Client: calls, video, companion mode, the "send your address" form.
+
+Needs the user, whenever they choose: push to GitHub; deploy the Workers host and client to
+a public address; relay (TURN) credentials for calls across networks.
