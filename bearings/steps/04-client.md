@@ -9,6 +9,14 @@ want it on their phone.
 Read first: `spec/` (12-owner closely; 10 and 11 for what the data means),
 `hosts/README.md`, `bearings/plan.md`, and the app text rule below.
 
+## First: the slow owner pages
+
+The suite found that the Python host's owner pages took 27 to 39 seconds once one account held
+a suite's worth of connections (perhaps a hundred). Find the slow path (time it; look for a
+query per row, a peer fetch or digest inside a list render, a template doing work), fix it,
+and show the before and after numbers for an account with 200 connections. Host tests
+(`cd hosts/python && uv run pytest`) and the suite (`cd suite && uv run pytest`) still pass.
+
 ## Constraints
 
 - No framework, no build step: HTML, CSS and ES modules served as static files. Small
