@@ -19,12 +19,13 @@ next: [step 1 level 1 spec, step 2 Python host, step 3 conformance suite]
 
 ## Tracks
 ### Level 1 (steps in [bearings/plan.md](bearings/plan.md))
-- [ ] 1 Spec: principles, connect, card, owner interface, names, schemas, examples; new README
+- [x] 1 Spec: principles, connect, card, owner interface, names, schemas, examples; new README
 - [ ] 2 Python host
 - [ ] 3 Conformance suite (JSON and HTML), two Python hosts connected
 - [ ] 4 Client PWA
 - [ ] 5 TypeScript host on Cloudflare Workers, run locally
 - [ ] 6 Go host; all nine host pairs connect
+- [ ] 1b Spec patch: list fields as checkboxes, peer link as a digest, owner HTML examples
 
 ### Level 2 keys
 - [ ] 7 Spec  - [ ] 8 Hosts and suite  - [ ] 9 Client
@@ -52,6 +53,9 @@ next: [step 1 level 1 spec, step 2 Python host, step 3 conformance suite]
 - 2026-11-29 Card model is microformats2 h-card; JSON form is parsed mf2.
 - 2026-11-29 Level 2 key loss: recovery phrase.
 - 2026-11-29 Work runs one subagent per step, in order, without stopping to ask design questions.
+- 2026-11-29 Smaller spec choices live in [spec/decisions.md](../spec/decisions.md). Two change what was agreed: a visitor's left card is `pending` while the invite has review on (else `leave-card` skips review); a leaked side URL can end or move the connection, not only read the card.
+- 2026-11-29 A side shows a digest of its peer's URL, not the URL, so one leaked secret does not give away the other (step 1b).
+- 2026-11-29 Choosing entries for a view or a contact is checkboxes in the plain page, not typed ids (step 1b).
 
 ## Notes for later
 
@@ -61,4 +65,5 @@ next: [step 1 level 1 spec, step 2 Python host, step 3 conformance suite]
 ## Inbox
 
 ## Done
+- 2026-11-29 Step 1: level 1 spec written; spec/check.py passes (47 examples, 30 schemas)
 - 2026-11-29 Started; adopted the existing repository; plan agreed.
