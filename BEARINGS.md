@@ -21,11 +21,12 @@ next: [step 1 level 1 spec, step 2 Python host, step 3 conformance suite]
 ### Level 1 (steps in [bearings/plan.md](bearings/plan.md))
 - [x] 1 Spec: principles, connect, card, owner interface, names, schemas, examples; new README
 - [x] 2 Python host
-- [ ] 3 Conformance suite (JSON and HTML), two Python hosts connected
+- [x] 3 Conformance suite (JSON and HTML), two Python hosts connected
 - [ ] 4 Client PWA
 - [ ] 5 TypeScript host on Cloudflare Workers, run locally
 - [ ] 6 Go host; all nine host pairs connect
 - [x] 1b Spec patch: list fields as checkboxes, peer link as a digest, owner HTML examples
+- [ ] Python host: owner pages took 27-39 s once an account held a suite's worth of connections; find the slow path and fix it
 
 ### Level 2 keys
 - [ ] 7 Spec  - [ ] 8 Hosts and suite  - [ ] 9 Client
@@ -65,6 +66,7 @@ next: [step 1 level 1 spec, step 2 Python host, step 3 conformance suite]
 ## Inbox
 
 ## Done
+- 2026-11-29 Step 3: conformance suite, 287 passed and 1 skipped against python:python (JSON and HTML runs)
 - 2026-11-29 Step 2: Python host, 63 tests; two live hosts exchange cards (hosts/python/demo.sh)
 - 2026-11-29 Step 1: level 1 spec written; spec/check.py passes (47 examples, 30 schemas)
 - 2026-11-29 Started; adopted the existing repository; plan agreed.
