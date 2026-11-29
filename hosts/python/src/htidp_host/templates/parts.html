@@ -1,0 +1,116 @@
+{# The insides of the owner resources that also appear in lists. The caller writes the element
+   that carries data-type: the body on an item's own page, or an <li> with data-member in a list
+   (00, section 4, rule 2). In a list each item carries its own self link. #}
+
+{% macro title(text, href) %}{% if href %}<a rel="self" href="{{ href }}">{{ text }}</a>{% else %}{{ text }}{% endif %}{% endmacro %}
+
+{% macro entry(e, nested) %}
+  <h2>{{ title(member("property", e.property), e.links.self.href if nested) }}{% if e.label %} ({{ member("label", e.label) }}){% endif %}</h2>
+{% if e.property == "adr" %}
+  {{ adr("value", e.value) }}
+  <p>Id {{ member("id", e.id, "code") }}</p>
+{{ form("update", e.actions["update"], "Save", values=dict(e.value, label=e.label)) }}
+{% else %}
+  <p>{{ member("value", e.value) }} (id {{ member("id", e.id, "code") }})</p>
+{{ form("update", e.actions["update"], "Save", values={"value": e.value, "label": e.label}) }}
+{% endif %}
+{{ form("remove", e.actions.remove, "Remove") }}
+{% endmacro %}
+
+{% macro view(v, nested, labels) %}
+  <h2>View: {{ title(member("name", v.name), v.links.self.href if nested) }}</h2>
+  <p>Id: {{ member("id", v.id, "code") }}</p>
+{% if v.entries %}
+  <ul>
+{% for id in v.entries %}
+    <li><data data-member="entries" value="{{ id }}">{{ labels.get(id, id) }}</data></li>
+{% endfor %}
+  </ul>
+{% else %}
+  <p>No entries.</p>
+{% endif %}
+{{ form("update", v.actions["update"], "Save", current={"entries": v.entries}, values={"name": v.name}) }}
+{{ form("remove", v.actions.remove, "Remove this view") }}
+{% endmacro %}
+
+{% macro invite(i, nested, views) %}
+  <h2>{{ title(member("name", i.name), i.links.self.href if nested) }}</h2>
+  <p>Id {{ member("id", i.id, "code") }}. Send this URL: <a data-member="url" href="{{ i.url }}">{{ i.url }}</a></p>
+{% if i.note %}
+  <p>Note: {{ member("note", i.note) }}</p>
+{% endif %}
+  <p>View <data data-member="view" value="{{ i.view }}">{{ views.get(i.view, i.view) }}</data>;
+    review {{ member("review", i.review) }}; uses left {{ member("uses-left", i["uses-left"]) }}.</p>
+  <p>Made {{ when("created", i.created) }}; open until {{ when("expires", i.expires) }}.</p>
+{{ form("revoke", i.actions.revoke, "Revoke") }}
+{% endmacro %}
+
+{% macro connection(c, nested, labels, views) %}
+{% set t = c.theirs %}
+{% if c.petname %}
+  <h2>{{ title(member("petname", c.petname), c.links.self.href if nested) }}</h2>
+{% else %}
+  <h2>{{ title(t.name, c.links.self.href if nested) }}</h2>
+{% endif %}
+  <p>Connection {{ member("id", c.id, "code") }}: {{ member("state", c.state) }},
+    made {{ when("created", c.created) }}.
+    One-sided: {{ member("one-sided", c["one-sided"]) }}.</p>
+  <p>Your name on your side: {{ member("name", c.name) }}.</p>
+  <div data-member="theirs">
+    <p>Their side: {{ member("name", t.name) }}{% if t.state %}, {{ member("state", t.state) }}{% endif %}.</p>
+{% if t.note %}
+    <p>Note: {{ member("note", t.note) }}</p>
+{% endif %}
+{% if t.card %}
+    {{ card(t.card) }}
+{% endif %}
+{% if t.fetched %}
+    <p>Fetched {{ when("fetched", t.fetched) }}.</p>
+{% endif %}
+  </div>
+  <p>What they see: view <data data-member="view" value="{{ c.view }}">{{ views.get(c.view, c.view) }}</data>
+{%- for id in c.also %},
+    also <data data-member="also" value="{{ id }}">{{ labels.get(id, id) }}</data>
+{%- endfor %}
+{%- for id in c.except %},
+    except <data data-member="except" value="{{ id }}">{{ labels.get(id, id) }}</data>
+{%- endfor %}.</p>
+{% if c.was %}
+  <p>Earlier URLs of your side:</p>
+  <ul>
+{% for url in c.was %}
+    <li data-member="was">{{ url }}</li>
+{% endfor %}
+  </ul>
+{% endif %}
+{% if c.links.side or c.links.peer %}
+  <ul>
+{% if c.links.side %}
+    <li>Your side: <a rel="side" href="{{ c.links.side.href }}">{{ c.links.side.href }}</a></li>
+{% endif %}
+{% if c.links.peer %}
+    <li>Their side: <a rel="peer" href="{{ c.links.peer.href }}">{{ c.links.peer.href }}</a></li>
+{% endif %}
+  </ul>
+{% endif %}
+{% set a = c.actions %}
+{% if a.approve %}
+{{ form("approve", a.approve, "Approve") }}
+{% endif %}
+{% if a.share %}
+{{ form("share", a.share, "Save", current={"view": c.view, "also": c.also, "except": c.except}) }}
+{% endif %}
+{{ form("rename", a.rename, "Rename", values={"petname": c.petname}) }}
+{% if a.refresh %}
+{{ form("refresh", a.refresh, "Fetch their card now") }}
+{% endif %}
+{% if a.forward %}
+{{ form("forward", a.forward, "Forward", labels={"side": "New URL of your side"}) }}
+{% endif %}
+{% if a.end %}
+{{ form("end", a.end, "End this connection") }}
+{% endif %}
+{% if a.remove %}
+{{ form("remove", a.remove, "Remove") }}
+{% endif %}
+{% endmacro %}

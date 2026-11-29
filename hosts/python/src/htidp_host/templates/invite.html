@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block body %}
+<body data-type="invite">
+
+<h1>{{ member("name", r.name) }}</h1>
+{% if r.note %}
+<p>{{ member("note", r.note) }}</p>
+{% endif %}
+
+{{ card(r.card) }}
+
+<p><a rel="vcard" href="{{ r.links.vcard.href }}" type="text/vcard" download>Save to contacts</a></p>
+
+<p>Open until {{ when("expires", r.expires) }}.</p>
+
+<h2>Leave your details</h2>
+{{ form("leave-card", r.actions["leave-card"], "Send to " ~ r.name, omit=("card",),
+        hints={"name": {"autocomplete": "name"}, "tel": {"autocomplete": "tel"},
+               "email": {"autocomplete": "email"}}) }}
+
+<details>
+  <summary>Connect from your own host</summary>
+{{ form("connect", r.actions.connect, "Connect", omit=("keys",)) }}
+</details>
+
+</body>
+{% endblock %}

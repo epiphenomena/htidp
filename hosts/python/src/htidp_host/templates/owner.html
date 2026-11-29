@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block body %}
+<body data-type="owner">
+
+<h1>{{ member("name", r.name) }}</h1>
+<ul>
+  <li><a rel="card" href="{{ r.links.card.href }}">Your card</a></li>
+  <li><a rel="views" href="{{ r.links.views.href }}">Views</a></li>
+  <li><a rel="invites" href="{{ r.links.invites.href }}">Invites</a></li>
+  <li><a rel="connections" href="{{ r.links.connections.href }}">Connections</a></li>
+</ul>
+
+<h2>Your name</h2>
+{{ form("update", r.actions["update"], "Save", values={"name": r.name}) }}
+
+<h2>Moving</h2>
+{{ form("export", r.actions["export"], "Download an export") }}
+
+{{ form("import", r.actions["import"], "Import") }}
+
+<form method="post" action="{{ base }}/signout">
+  <p><button>Sign out</button></p>
+</form>
+
+</body>
+{% endblock %}

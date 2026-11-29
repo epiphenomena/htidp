@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block body %}
+<body data-type="connection">
+
+<h1>{{ member("name", r.name) }}</h1>
+<p>Connection: {{ member("state", r.state) }}</p>
+{% if r.peer %}
+<p>Peer digest: <data data-member="peer" value="{{ r.peer }}"><code>{{ r.peer }}</code></data></p>
+{% endif %}
+
+{% if r.card %}
+{{ card(r.card) }}
+{% endif %}
+
+{% if r.links.vcard %}
+<p><a rel="vcard" href="{{ r.links.vcard.href }}" type="text/vcard" download>Save to contacts</a></p>
+{% endif %}
+
+{% if r.actions.changed %}
+{{ form("changed", r.actions.changed, "Tell " ~ r.name ~ " your details changed") }}
+
+{{ form("moved", r.actions.moved, "Tell " ~ r.name ~ " you moved", labels={"side": "Your new side"}) }}
+
+{% endif %}
+{{ form("end", r.actions.end, "End this connection") }}
+
+</body>
+{% endblock %}

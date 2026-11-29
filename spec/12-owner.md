@@ -17,7 +17,8 @@ How an owner proves who they are is the host's business. Whatever the host does:
 - Every owner response carries `Cache-Control: private, no-cache` and `Referrer-Policy:
   no-referrer`.
 - A host that signs HTML requests in by cookie MUST refuse a POST whose `Origin` header names
-  another origin, or use a hidden form token (00, section 4, rule 10), or both.
+  another origin, or use a hidden form token (00, section 4, rule 10), or both. A refused POST is
+  treated as not signed in: `401`.
 
 The proof-of-concept hosts in this repository all do the following, and a client MAY rely on it
 with them:
@@ -319,6 +320,8 @@ Actions, and when each is shown. Posting an action that is not shown gets `409`.
 | `remove`  | `state` is `ended`                                       |
 | `forward` | optional (section 8); `state` is `pending` or `active`   |
 
+Once a connection has been forwarded (section 8), only `rename` and `remove` are shown.
+
 When a connection ends, by either owner, the host keeps the item with `state: "ended"` and what
 it last held of `theirs`, until the owner removes it.
 
@@ -341,7 +344,9 @@ The host does steps 2 to 4 of the handshake before it answers.
 | `invite` is not a URL the host may fetch; unknown view; a field too long. | `422`                         |
 | The invite could not be fetched, is not an invite, or `connect` failed.  | `502`, with `peer-status` when the other host answered (a dead invite gives `peer-status: 410`) |
 
-To an HTML request, success is `303` to the new connection. On `502` nothing is left behind.
+To an HTML request, success is `303` to the new connection. On `502` nothing is left behind but
+the side made for the attempt, which answers `410` from then on (10, section 3): no connection is
+listed.
 
 The new connection has `state: "active"`, and `theirs` filled from the side the other host
 returned: `theirs.state` is `pending` when the inviter reviews. `theirs.note` is the invite's
@@ -442,7 +447,8 @@ The request body may be up to 4 MiB plus 64 KiB.
 - `422` if `data` is not a dump, or refers to an entry or view it does not hold.
 - Otherwise the host sets `name`, replaces the views with those of the dump, and creates the
   entries and connections. It keeps the ids of the dump where it can; where it cannot, it keeps
-  every reference pointing at the same thing.
+  every reference pointing at the same thing. It revokes the owner's live invites first, since
+  they name views that are about to be replaced.
 
 For each connection the host makes a new side with a new secret URL, in the state the dump gives,
 with the dump's `peer` as its peer, so that the side's `peer` member is the digest of that URL
@@ -463,8 +469,13 @@ Example: [owner_import.json](examples/owner_import.json).
 | `side` | url  | yes      | 2,048 | The new URL of my side.              |
 
 From now on the old host answers a GET of the old side URL with `308` to `side`, and `404` on the
-old side's action URLs. It stops posting to the peer for this connection. Result: the connection,
-`200`. Example: [owner-connection_forward.json](examples/owner-connection_forward.json).
+old side's action URLs. It stops posting to the peer for this connection, and stops fetching
+theirs. Result: the connection, `200`. Example:
+[owner-connection_forward.json](examples/owner-connection_forward.json).
+
+A forwarded connection keeps its `state` and its links, and shows only `rename` and `remove`; every
+other action gets `409`. It is not exported again. `remove` ends the forwarding: the old side URL
+then answers `404`, not `410`, because the connection did not end.
 
 ### The move, start to finish
 

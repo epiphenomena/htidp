@@ -311,6 +311,10 @@ often than the caching rules allow (00, section 12). `changed` (section 5.1) is 
 
 Until the check of step 5 has passed, Alice's host goes by the table in that step, not this one.
 
+A `card` that breaks the rules of 11, section 1, or its limits, is not stored: the host keeps the
+rest of what the first row says, and holds no card for the peer until a later fetch brings a good
+one. A `state` it does not know is stored as `pending`. Neither makes the fetch fail.
+
 After a failed fetch the host keeps its last copy, does not treat the connection as ended, and
 tries again later: SHOULD after 1 minute, doubling to at most 24 hours. The owner can see how
 old the copy is (12, `theirs.fetched`).

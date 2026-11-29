@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% import "parts.html" as parts %}
+{% block body %}
+<body data-type="owner-invites">
+
+<h1>Invites</h1>
+<p><a rel="owner" href="{{ r.links.owner.href }}">Home</a></p>
+
+{% if r.invites %}
+<ul>
+{% for i in r.invites %}
+<li data-member="invites" data-type="owner-invite">
+{{ parts.invite(i, true, views) }}
+</li>
+{% endfor %}
+</ul>
+{% else %}
+<p>No open invites.</p>
+{% endif %}
+
+<h2>New invite</h2>
+{{ form("create", r.actions.create, "Create", hints={"uses": {"min": 1}, "expires": {"min": 60}},
+        labels={"name": "Your name on the invite"}) }}
+
+</body>
+{% endblock %}

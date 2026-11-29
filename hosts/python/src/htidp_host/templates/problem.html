@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block body %}
+<body data-type="problem">
+
+<h1>{{ member("title", r.title) }}</h1>
+<p>Status {{ member("status", r.status) }}.</p>
+{% if r.detail %}
+<p>{{ member("detail", r.detail) }}</p>
+{% endif %}
+{% if r.errors %}
+<ul>
+{% for e in r.errors %}
+  <li data-member="errors">{{ member("field", e.field, "code") }}: {{ member("detail", e.detail) }}</li>
+{% endfor %}
+</ul>
+{% endif %}
+{% if "peer-status" in r %}
+<p>The other host answered {{ member("peer-status", r["peer-status"]) }}.</p>
+{% endif %}
+{% if signin %}
+
+<h2>Sign in</h2>
+<form method="post" action="{{ base }}/signin">
+  <input type="hidden" name="next" value="{{ signin }}">
+  <p><label>Token <input name="token" type="password" required autocomplete="current-password"></label></p>
+  <p><button>Sign in</button></p>
+</form>
+{% endif %}
+
+</body>
+{% endblock %}

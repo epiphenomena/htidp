@@ -189,6 +189,37 @@ The brief is `bearings/steps/01b-spec-patch.md`.
     host still sends CRLF. *Why:* the HTML of the owner interface was the part least checked,
     and the vCard had no example. (README; check.py)
 
+### 2026-11-29 Step 2: what the first host found
+
+The brief is `bearings/steps/02-python-host.md`. Building `hosts/python` turned up these gaps.
+
+31. **The vCard URL of a side that is not active.** 11 §7 said a `pending` side has no vCard form
+    and no `vcard` link, but not what the URL answers if a host has one. It answers `404` while
+    the side is `pending` and `410` once the side has ended. *Why:* the link is gone, but a URL
+    that was shown once may still be asked for; it should not hand out a card the side does not
+    show. (11 §7)
+32. **What a failed `accept` leaves.** 12 said "nothing is left behind" on `502`, and 10 §3 said
+    Bob's side answers `410`. The two now say the same: no connection is listed, and the side made
+    for the attempt answers `410` for good. *Why:* a `connect` can land at the inviter after the
+    invited host has given up; the `410` is what ends it there at the check. (12 §7)
+33. **A forwarded connection.** 12 §8 said what the old side URL answers after `forward`, but not
+    what the owner's connection becomes. It keeps its `state` and links, shows only `rename` and
+    `remove` (the rest are `409`), is not exported again, and stops fetching the peer. `remove`
+    ends the forwarding, and the old URL then answers `404`, not `410`. *Why:* a forwarded
+    connection lives on at the new host; `410` from the old one would tell a late peer it ended.
+    (12 §7, §8)
+34. **`import` and live invites.** `import` replaces the views, and an owner with no entries and
+    no connections may still have invites, which name views. The host revokes them first.
+    *Why:* an invite whose view no longer exists cannot be accepted honestly. (12 §8)
+35. **A bad card from a peer.** 10 §5 said what a fetch that fails looks like, but not a side that
+    passes every check and carries a card that breaks 11 §1. The card is not stored, the rest of
+    the side is, and the fetch does not fail; a `state` the host does not know is stored as
+    `pending`. *Why:* failing the fetch would, during the check of step 5, end a connection over
+    one bad value; keeping the bad card would put it in front of the owner. (10 §5)
+36. **A refused cookie POST.** 12 §1 said a cookie-signed POST from another origin is refused,
+    without the status. It is `401`, as if not signed in. *Why:* every host answers it the same
+    way, and the suite can test it. (12 §1)
+
 ## Where the brief was changed, and why
 
 The brief is `bearings/steps/01-spec-level-1.md`. In six places the specification does not do

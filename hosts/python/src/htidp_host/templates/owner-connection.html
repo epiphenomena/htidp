@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% import "parts.html" as parts %}
+{% block body %}
+<body data-type="owner-connection">
+
+<p><a href="{{ connections_url }}">Connections</a></p>
+{{ parts.connection(r, false, labels, views) }}
+
+</body>
+{% endblock %}

@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% import "parts.html" as parts %}
+{% block body %}
+<body data-type="owner-invite">
+
+<p><a href="{{ invites_url }}">Invites</a></p>
+{{ parts.invite(r, false, views) }}
+
+</body>
+{% endblock %}

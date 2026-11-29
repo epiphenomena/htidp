@@ -1,0 +1,12 @@
+:root { color-scheme: light dark; --line: #8884; }
+body { font: 16px/1.5 system-ui, sans-serif; max-width: 42rem; margin: 0 auto; padding: 1rem; }
+h1 { font-size: 1.6rem; }
+h2 { font-size: 1.2rem; margin-top: 2rem; }
+form { margin: 0.5rem 0 1rem; }
+fieldset { border: 1px solid var(--line); border-radius: 6px; }
+input:not([type=checkbox]), textarea, select { font: inherit; width: 100%; box-sizing: border-box; }
+textarea { min-height: 4rem; }
+li[data-type] { border-top: 1px solid var(--line); padding: 0.5rem 0; list-style: none; }
+ol, ul { padding-left: 1.2rem; }
+.h-card { border: 1px solid var(--line); border-radius: 6px; padding: 0 1rem; }
+code, a[rel=side], a[rel=peer], a[data-member=url] { overflow-wrap: anywhere; }

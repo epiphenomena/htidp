@@ -196,7 +196,8 @@ two ways, both or neither:
 
 The response is `Content-Type: text/vcard; charset=utf-8`, with `Content-Disposition: attachment;
 filename="<name>.vcf"` and the headers of any secret URL. A `pending` side has no vCard form and
-no `vcard` link.
+no `vcard` link. A host that has a `vcard` URL for such a side answers it `404` while the side is
+`pending`, and `410` once it has ended, as the side does.
 
 | property    | vCard                                                                              |
 |-------------|------------------------------------------------------------------------------------|
