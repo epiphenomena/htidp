@@ -28,6 +28,18 @@ on `SIGTERM` or `SIGINT`. It writes its log to standard error.
 resource (12, section 3), or redirects to it. Without a token, an HTML request gets the sign-in
 page and a JSON request gets `401`.
 
+**Sign-in page.** Without a session, an owner page answers `401` with the sign-in page, or
+`303` to it. The page holds a `<form method="post">` with a field named `token`; the right
+token answers `303` and sets the session cookie (12, section 1). The suite's HTML run signs in
+through this form.
+
+**Rate limits.** With `HTIDP_DEV=1` a host raises or turns off its rate limits (10, section
+9), so a suite run never meets a `429`.
+
+**Conformance.** `cd suite && uv run pytest --hosts <name>` must pass. A failed SHOULD fails
+the suite too, where the suite README lists it: the conformance bar is higher than the
+spec's MUST.
+
 **Ready.** `GET <base>/healthz` answers `200` once the host takes requests.
 
 ## Two hosts for a test

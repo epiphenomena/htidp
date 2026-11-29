@@ -219,6 +219,16 @@ The brief is `bearings/steps/02-python-host.md`. Building `hosts/python` turned 
 36. **A refused cookie POST.** 12 §1 said a cookie-signed POST from another origin is refused,
     without the status. It is `401`, as if not signed in. *Why:* every host answers it the same
     way, and the suite can test it. (12 §1)
+37. **The proof-of-concept sign-in page.** 12 §1 said the hosts here start an HTML session on "a
+    sign-in page that takes the same token", but not where the page is or what the field is
+    called. Without a session an owner page answers `401` with the page (or `303` to it); its POST
+    form has a field named `token`. *Why:* the conformance suite signs in as a browser would, and
+    must find the form on any of the three hosts. (12 §1)
+38. **A refused address in `accept`.** 12 §7 gave `422` for an invite URL the host may not fetch
+    and `502` for one it could not fetch, which left an address literal such as
+    `https://127.0.0.1/` between the two. It is `422`: the host knows without a lookup. A name
+    that resolves to a refused address is found only on connecting, and is `502`. *Why:* the
+    cause is in the URL the owner typed, and two hosts should answer it alike. (12 §7)
 
 ## Where the brief was changed, and why
 

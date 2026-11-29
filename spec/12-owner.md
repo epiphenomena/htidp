@@ -24,7 +24,9 @@ The proof-of-concept hosts in this repository all do the following, and a client
 with them:
 
 - JSON: `Authorization: Bearer <token>`. The token is set in the host's configuration.
-- HTML: a cookie session, started on a sign-in page that takes the same token.
+- HTML: a cookie session, started on a sign-in page that takes the same token. Without a session
+  an owner page answers `401` with that page (or `303` to it, as above). It holds a POST form
+  with a field named `token`; a right token answers `303` and sets the session cookie.
 - CORS, for one client origin named in the host's configuration: `Access-Control-Allow-Origin:
   <that origin>`, `Access-Control-Allow-Headers: Authorization, Content-Type, If-None-Match`,
   `Access-Control-Allow-Methods: GET, HEAD, POST`, `Access-Control-Expose-Headers: ETag,
@@ -341,7 +343,7 @@ The host does steps 2 to 4 of the handshake before it answers.
 | outcome                                                                  | answer                         |
 |--------------------------------------------------------------------------|--------------------------------|
 | The handshake worked.                                                    | `201`, the new connection      |
-| `invite` is not a URL the host may fetch; unknown view; a field too long. | `422`                         |
+| `invite` is not a URL the host may fetch (it fails rule 1 of 00 §11, or its host is an address literal that rule 2 refuses); unknown view; a field too long. | `422` |
 | The invite could not be fetched, is not an invite, or `connect` failed.  | `502`, with `peer-status` when the other host answered (a dead invite gives `peer-status: 410`) |
 
 To an HTML request, success is `303` to the new connection. On `502` nothing is left behind but
