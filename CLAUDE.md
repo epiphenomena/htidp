@@ -1,0 +1,3 @@
+# CLAUDE.md
+
+@BEARINGS.md

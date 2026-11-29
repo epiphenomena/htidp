@@ -56,7 +56,7 @@ docs/_build/
 .mypy_cache/
 
 # Go
-/htidp-server
+htidp-server
 *.exe
 *.test
 *.prof
