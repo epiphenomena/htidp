@@ -56,6 +56,17 @@ Rules for all of them:
 - Any change that alters what a peer would see on a side (an entry, a view, a connection's
   `share`) takes effect on that side at once: its `ETag` changes, and the host posts `changed` to
   the peer (10, section 5.1).
+- A field that chooses entries or a view carries `options` (00, section 3), so that a page
+  offers checkboxes or a menu and nobody types an id:
+  - **Entries** (`list`): one option per entry of the card, in the card's order. The value is the
+    entry's id. The label SHOULD be the property, the entry's label in brackets when it has one,
+    a colon, a space, and the value; an address gives its parts joined by a comma and a space:
+    `tel (mobile): +15555550100`, `adr (home): 1 Main Street, Springfield, IL, 62701, USA`.
+  - **A view** (`text`): one option per view, in the order of the views list. The value is the
+    view's id; the label is its name.
+
+  Because the options name every entry or view, a resource that carries such a field changes
+  (and its `ETag` with it) whenever an entry or view is added, changed or removed.
 
 ## 3. Owner
 
@@ -178,15 +189,16 @@ live invite that uses it. Taking it out stops showing it from the next fetch on.
 | field     | type | required | max    | meaning                                       |
 |-----------|------|----------|--------|-----------------------------------------------|
 | `name`    | text | yes      | 40     |                                               |
-| `entries` | json | no       | 16,384 | A JSON list of entry ids. Default: empty.     |
+| `entries` | list | no       |        | Entry ids, with options (section 2). Default: empty. |
 
 Result: the new view, `201`. To an HTML request, `303` to the views list. `422` when an id in
 `entries` is not an entry of the card.
 
 ### `update` (on a view)
 
-Fields `name` (text, max 40) and `entries` (json), neither required. A field left out stays as it
-was. `entries` replaces the whole set. An empty `name` gets `422`.
+Fields `name` (text, max 40) and `entries` (list, with options), neither required. A field left
+out stays as it was. `entries` replaces the whole set; its current value is the view's
+`entries`, so the page shows the view's entries ticked. An empty `name` gets `422`.
 
 Result: the view, `200`. To an HTML request, `303` to the views list.
 
@@ -228,7 +240,7 @@ and what its connections will get.
 
 | field     | type    | required | max       | default        | meaning                             |
 |-----------|---------|----------|-----------|----------------|-------------------------------------|
-| `view`    | text    | yes      | 64        |                | A view id.                          |
+| `view`    | text    | yes      |           |                | A view id, with options (section 2). |
 | `name`    | text    | no       | 80        | the owner's `name` | What the invite calls the owner. |
 | `uses`    | integer | no       | 1,000     | 1              | At least 1.                         |
 | `expires` | integer | no       | 2,592,000 | 604,800        | Seconds from now. At least 60.      |
@@ -293,7 +305,7 @@ Links:
 |--------|----------------------------------------|--------------------------------------|
 | `self` | always                                 | this connection                      |
 | `side` | unless ended                           | my side, as they see it (10, section 4) |
-| `peer` | when the peer is known and not ended   | their side                           |
+| `peer` | when the peer is known and not ended   | their side. The owner interface shows the URL; a side shows only its digest (10, section 4.2). |
 
 Actions, and when each is shown. Posting an action that is not shown gets `409`.
 
@@ -317,7 +329,7 @@ Runs the handshake of 10, section 3, as the invited side.
 | field    | type | required | max   | default            | meaning                                |
 |----------|------|----------|-------|--------------------|----------------------------------------|
 | `invite` | url  | yes      | 2,048 |                    | The invite URL the owner was given.    |
-| `view`   | text | yes      | 64    |                    | The view the inviter will get.         |
+| `view`   | text | yes      |       |                    | The view the inviter will get, with options (section 2). |
 | `name`   | text | no       | 80    | the owner's `name` | What I call myself to them.            |
 | `note`   | text | no       | 240   | none               | A line to them.                        |
 
@@ -344,14 +356,18 @@ No fields. My side goes from `pending` to `active` and shows its card. Result: t
 
 ### `share`
 
-| field    | type | required | max    | meaning                               |
-|----------|------|----------|--------|---------------------------------------|
-| `view`   | text | no       | 64     | A view id.                            |
-| `also`   | json | no       | 16,384 | A JSON list of entry ids.             |
-| `except` | json | no       | 16,384 | A JSON list of entry ids.             |
+| field    | type | required | meaning                                          |
+|----------|------|----------|--------------------------------------------------|
+| `view`   | text | no       | A view id, with options (section 2).             |
+| `also`   | list | no       | Entry ids, with options (section 2).             |
+| `except` | list | no       | Entry ids, with options (section 2).             |
 
-A field left out stays as it was. A list replaces the old list. `422` for an unknown view or
-entry id. Result: the connection, `200`. On a `pending` connection it sets what will show once
+A field left out stays as it was. A list replaces the old list. The current values are the
+connection's `view`, `also` and `except`: the page shows the connection's view selected and its
+`also` and `except` entries ticked. An empty `view` is the same as leaving it out; a connection
+always has a view. `422` for an unknown view or entry id. The HTML form carries
+`_lists=also` and `_lists=except` (00, section 4, rule 10), so that unticking every box empties
+the list. Result: the connection, `200`. On a `pending` connection it sets what will show once
 approved.
 
 Example: [owner-connection_share.json](examples/owner-connection_share.json).
@@ -429,7 +445,8 @@ The request body may be up to 4 MiB plus 64 KiB.
   every reference pointing at the same thing.
 
 For each connection the host makes a new side with a new secret URL, in the state the dump gives,
-with `links.peer` set to the dump's `peer`. It records the dump's `side`, and anything in the
+with the dump's `peer` as its peer, so that the side's `peer` member is the digest of that URL
+(10, section 4.2). It records the dump's `side`, and anything in the
 dump's `was`, in the connection's `was`.
 
 Result: the owner, `200`. To an HTML request, `303` to the owner.

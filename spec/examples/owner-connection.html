@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bob (bikes)</title>
+<link rel="self" href="https://a.example/me/connections/k1">
+</head>
+<body data-type="owner-connection">
+
+<h1 data-member="petname">Bob (bikes)</h1>
+<p>Connection <code data-member="id">k1</code>: <span data-member="state">active</span>,
+  made <time data-member="created" datetime="2026-11-29T18:31:10Z">29 November 2026, 12:31 CST</time>.
+  One-sided: <span data-member="one-sided">false</span>.</p>
+<p>Your name on your side: <span data-member="name">Alice</span>.</p>
+
+<h2>Their side</h2>
+<div data-member="theirs">
+  <p><span data-member="name">Bob</span>, side <span data-member="state">active</span>.</p>
+  <p>Note: <span data-member="note">Bob from the bike swap.</span></p>
+  <section class="h-card" data-member="card">
+    <p class="p-name">Bob Sample</p>
+    <p><a class="p-tel" href="tel:+15555550142">+15555550142</a></p>
+    <p><a class="p-email" href="mailto:bob@b.example">bob@b.example</a></p>
+  </section>
+  <p>Fetched <time data-member="fetched" datetime="2026-11-30T09:15:00Z">30 November 2026, 03:15 CST</time>.</p>
+</div>
+
+<h2>What they see</h2>
+<p>View <code data-member="view">v2</code>,
+  also <data data-member="also" value="e4">email (work): alice@work.example</data>,
+  except <data data-member="except" value="e5">adr (home): 1 Main Street, Springfield, IL, 62701, USA</data>.</p>
+
+<form method="post" action="https://a.example/me/connections/k1/share" data-action="share">
+  <input type="hidden" name="_lists" value="also">
+  <input type="hidden" name="_lists" value="except">
+  <p><label>View
+    <select name="view">
+      <option value="v1">Everyone</option>
+      <option value="v2" selected>Friends</option>
+      <option value="v3">Work</option>
+    </select></label></p>
+  <fieldset>
+    <legend>Also show</legend>
+    <p><label><input type="checkbox" name="also" value="e1"> name: Alice Example</label></p>
+    <p><label><input type="checkbox" name="also" value="e2"> tel (mobile): +15555550100</label></p>
+    <p><label><input type="checkbox" name="also" value="e3"> email: alice@a.example</label></p>
+    <p><label><input type="checkbox" name="also" value="e4" checked> email (work): alice@work.example</label></p>
+    <p><label><input type="checkbox" name="also" value="e5"> adr (home): 1 Main Street, Springfield, IL, 62701, USA</label></p>
+  </fieldset>
+  <fieldset>
+    <legend>Never show</legend>
+    <p><label><input type="checkbox" name="except" value="e1"> name: Alice Example</label></p>
+    <p><label><input type="checkbox" name="except" value="e2"> tel (mobile): +15555550100</label></p>
+    <p><label><input type="checkbox" name="except" value="e3"> email: alice@a.example</label></p>
+    <p><label><input type="checkbox" name="except" value="e4"> email (work): alice@work.example</label></p>
+    <p><label><input type="checkbox" name="except" value="e5" checked> adr (home): 1 Main Street, Springfield, IL, 62701, USA</label></p>
+  </fieldset>
+  <p><button>Save</button></p>
+</form>
+
+<h2>Links</h2>
+<ul>
+  <li>Your side: <a rel="side" href="https://a.example/c/p7Qm2VxK9sJd4LwT8nRb6g">https://a.example/c/p7Qm2VxK9sJd4LwT8nRb6g</a></li>
+  <li>Their side: <a rel="peer" href="https://b.example/c/Xh5cN1tGy8Wq3ZfB7mKa2Q">https://b.example/c/Xh5cN1tGy8Wq3ZfB7mKa2Q</a></li>
+</ul>
+
+<h2>Change</h2>
+<form method="post" action="https://a.example/me/connections/k1/rename" data-action="rename">
+  <p><label>Your name for them <input name="petname" maxlength="80" value="Bob (bikes)"></label></p>
+  <p><button>Rename</button></p>
+</form>
+
+<form method="post" action="https://a.example/me/connections/k1/refresh" data-action="refresh">
+  <p><button>Fetch their card now</button></p>
+</form>
+
+<form method="post" action="https://a.example/me/connections/k1/forward" data-action="forward">
+  <p><label>New URL of your side <input name="side" type="url" required maxlength="2048"></label></p>
+  <p><button>Forward</button></p>
+</form>
+
+<form method="post" action="https://a.example/me/connections/k1/end" data-action="end">
+  <p><button>End this connection</button></p>
+</form>
+
+</body>
+</html>

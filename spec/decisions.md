@@ -19,21 +19,26 @@ Numbers in brackets say where the rule now lives.
    `415` for another type, `400` for a body that cannot be read, `413` over 64 KiB, `422` with an
    `errors` list for bad fields. An action with no fields accepts any body or none. *Why:* the
    brief named the two encodings but no failure codes. (00 §5, §7)
-3. **Field values in a form body.** How a boolean, an integer and a JSON value are written in
-   `application/x-www-form-urlencoded`; an unticked checkbox is `false`; text is trimmed; an empty
-   field equals an absent one when creating and clears the value when updating; an absent field
-   leaves the value as it was. *Why:* an HTML form cannot send `null` or leave a field out. (00 §5)
+3. **Field values in a form body.** How a boolean, an integer, a JSON value and a list (amended
+   by 28) are written in `application/x-www-form-urlencoded`; an unticked checkbox is `false`;
+   text is trimmed; an empty field equals an absent one when creating and clears the value when
+   updating; an absent field leaves the value as it was. A name may repeat only for a `list`
+   field; any other repeated field is `422`. *Why:* an HTML form cannot send `null` or leave a
+   field out. (00 §5)
 4. **What `max` means.** Code points for text and URLs, bytes for JSON, the largest value for an
-   integer. An unknown field type is treated as text. Each action has its own `href`. *Why:*
-   `max` was listed without a unit, and one URL per action lets a host route without reading the
-   body. (00 §3)
+   integer. A `list`, and a field with `options`, has no `max` (28). An unknown field type is
+   treated as text. Each action has its own `href`. *Why:* `max` was listed without a unit, and
+   one URL per action lets a host route without reading the body. (00 §3)
 5. **Reading the HTML form.** The rules a program follows to get the same members, links and
    actions out of a page as out of the JSON: the root is the first `data-type` element; `<time
    datetime>` and `<data value>`; nested objects; lists as repeated `data-member`; scope; which
    control gives which field type, with `data-field-type="json"`; hidden inputs are not fields
    and are sent back as they are; a form may leave out fields that are not required; a page may
-   carry `rel` values the JSON does not. *Why:* "the same information" has to be checkable, and
-   HTML has `rel` values of its own (`stylesheet`, `icon`). (00 §4)
+   carry `rel` values the JSON does not. Amended by 28: which members are integers, booleans or
+   lists is read from the table in names.md, since a page cannot show it; checkboxes named in
+   `_lists`, `<select>` and radio groups are fields with options, and every checkbox and radio
+   has a label. *Why:* "the same information" has to be checkable, and HTML has `rel` values of
+   its own (`stylesheet`, `icon`). (00 §4)
 6. **`204` in JSON is `303` in HTML.** Where an action answers `204`, an HTML request gets `303`
    to a stated page. *Why:* a browser that posts a form must land somewhere. (00 §6)
 7. **Errors.** Problem `type` is `about:blank`; no problem types are defined. Extension members
@@ -75,23 +80,23 @@ Numbers in brackets say where the rule now lives.
     the secret URL. A pending side has no vCard. *Why:* a page with no script cannot set an
     `Accept` header, so "offers the vCard" needs a link. (11 §7)
 16. **`connect` in detail.** The order of the checks; `422` for a `side` the host may not fetch;
-    Alice's side shows `links.peer` from the moment it is made; Bob's host takes the peer URL
+    Alice's side shows the `peer` digest (29) from the moment it is made; Bob's host takes the peer URL
     from `Location`, or from `links.self`; Bob's host retries `connect` twice and ends its side
     if all fail; Alice's host does not fetch before it answers; a repeat with the same `side`
     returns the same side, even after the invite is spent, and ignores the other fields; `keys`
     is at most 16,384 bytes. *Why:* these are the points where the two hosts' code meets. (10 §3)
 17. **The check of Bob's side.** First try within 10 seconds; at least 5 tries over at least 10
-    minutes; give up, and end, after 24 hours; a `links.peer` that differs ends the connection at
-    once; the use is not given back; Alice's card is served meanwhile. *Why:* "fetches Bob's
+    minutes; give up, and end, after 24 hours; a `peer` digest that is not the digest of Alice's
+    side URL ends the connection at once; the use is not given back; Alice's card is served meanwhile. *Why:* "fetches Bob's
     side" had no schedule and no failure rule. (10 §3, step 5)
 18. **What a fetch of the other side means.** `410` is ended. `404`, `5xx`, a timeout, a body
     that is not a `connection`: failed, keep the last copy, try again from 1 minute up to 24
-    hours apart. `301` and `308` update the stored peer URL once the new side's `links.peer`
+    hours apart. `301` and `308` update the stored peer URL once the new side's `peer` digest
     checks out. A side that turns `pending` has its card dropped. *Why:* only `410` was defined.
     (10 §5)
 19. **`changed`.** The receiver fetches within 60 seconds, may fold several into one, and may
     limit to one a minute; it answers `204` or `429`. The sender does not retry. It is sent when
-    the card, state, name or peer link changes. *Why:* `changed` is a hint; polling is the
+    the card, state, name or `peer` digest changes. *Why:* `changed` is a hint; polling is the
     safety net. (10 §5.1)
 20. **`end`.** `204`. The ender tries up to 3 times in an hour and counts `204`, `410` and `404`
     as done. An ended side answers `410` on its action URLs too. *Why:* the other host may be
@@ -99,7 +104,8 @@ Numbers in brackets say where the rule now lives.
 21. **`moved`.** `204` on success, `422` for a bad URL, `409` when the new side does not check
     out. The fetch is done before answering. A repeat with the same URL is `204`. The sender
     retries for 7 days. The old host must not answer `410` for a side that moved. The new side's
-    `links.peer` may name any URL the receiver's side has had, not only the present one. *Why:*
+    `peer` digest may be the digest of any URL the receiver's side has had, not only the present
+    one. *Why:*
     without the last rule, two people who move at the same time lock each other out. (10 §7)
 22. **Which actions a side shows.** `changed` and `moved` only when there is a peer; a one-sided
     side shows only `end`. A pending side may time out after 30 days. (10 §4)
@@ -133,8 +139,9 @@ Numbers in brackets say where the rule now lives.
     - `theirs.note`. *Why:* the note sent with `connect` had nowhere to be shown.
     - `state: "ended"` and `remove` on a connection. *Why:* an owner should see that someone
       ended a connection, not find it gone.
-    - Links `side` and `peer`; the `was` list; the optional `forward` action. *Why:* a move
-      needs them; see the note on the brief below.
+    - Links `side` and `peer` on the owner's connection (only the owner sees the peer URL; see
+      29); the `was` list; the optional `forward` action. *Why:* a move needs them; see the note
+      on the brief below.
     - `export` is a POST that answers with a download; `import` answers `409` unless the owner
       is empty; ended connections and invites are not exported. *Why:* merging two address books
       is a different and harder job.
@@ -148,7 +155,39 @@ Numbers in brackets say where the rule now lives.
 27. **File names.** A request schema is `<type>_<action>.json`. An example is checked against
     the schema whose name is the example's name up to the first dot. `links` and `actions` have
     schemas and examples of their own. An HTML example has a JSON twin and must agree with it.
-    (README)
+    So does a `.vcf` example (30). (README)
+
+### Step 1b: lists, the peer digest, owner pages
+
+The brief is `bearings/steps/01b-spec-patch.md`.
+
+28. **Lists are clicked, not typed.** A new field type `list` and a field member `options`, an
+    array of `{value, label}`. A `list` has options and is shown as checkboxes; a `text` field
+    with options is a `<select>` or radios. A hidden `_lists` input names each list field in a
+    form, so a host can tell "none ticked" from "left out". Values outside the options are `422`.
+    A list is never required and has no `max`; a field with options has no `max`. The form shows
+    the current value, the member of the same name on the resource, ticked or selected. Entry
+    labels are built one way (`tel (mobile): +15555550100`) so two hosts show the same page.
+    Used for `entries` of a view, `also` and `except` of `share`, and every `view` field: `share`,
+    invite `create` and `accept`. The `json` type stays for `keys`, `card`, `data` and `extra`.
+    *Why:* in a page with no script the owner had to type a JSON list of ids. Amends 3, 4 and 5.
+    (00 §3, §4, §5; 12 §2; names.md)
+29. **A side shows a digest of the peer URL, not the URL.** The side's `peer` member is `sha256:`
+    and the unpadded base64url SHA-256 of the exact peer URL string, in UTF-8. The `peer` link is
+    gone from sides; a side MUST NOT show the peer URL in any form. Every check that compared
+    `links.peer` with a URL now compares the digest with the digest of that URL. The owner's own
+    connection still shows both URLs. The digest has no salt; a 128-bit secret cannot be guessed
+    from it. *Why:* one leaked side URL gave away the other side's URL too, so one leak exposed
+    both people. Now the holder of a leaked side can read that card and end or move that side,
+    and no more. Amends 16, 17, 18, 19, 21 and 26. (10 §1, §3, §4.2, §5, §7, §8, §9; 12 §7, §8)
+30. **Owner pages and vCard examples are checked.** HTML twins for `owner-card`, `owner-view` and
+    `owner-connection`; vCard twins for `connection.active` and `connection.labelled`. The
+    checker reads nested resources, objects, lists, options, `_lists` and `<select>`, checks that
+    the current value is ticked, and reads a vCard strictly: line ends, 75-byte folding,
+    unfolding and unescaping, then compares it with the mapping of 11 §7. The `.vcf` files in
+    the repository end lines in LF; the checker accepts LF or CRLF in a file but not both, and a
+    host still sends CRLF. *Why:* the HTML of the owner interface was the part least checked,
+    and the vCard had no example. (README; check.py)
 
 ## Where the brief was changed, and why
 
@@ -171,11 +210,11 @@ what it says.
 ## Known to be thin
 
 - A leaked side URL lets its holder read the card, end the connection, and take it over with
-  `moved`. It also gives the URL of the other side. Nothing at this level stops that. (10 §9)
-- The `entries`, `also` and `except` fields are JSON lists. In a page with no script the owner
-  types a list of ids. A host may offer friendlier pages of its own beside the specified forms.
+  `moved`. It no longer gives the URL of the other side (29). After such a takeover the other
+  person's fetches fail and their copy grows old without warning. Nothing at this level stops
+  that. (10 §9)
 - Entries cannot be reordered.
-- There are HTML examples for the invite and for sides only, and no vCard example file. The
-  checker's HTML reader handles text members, cards, links and actions, not nested objects or
-  lists.
+- There are no HTML examples for `owner`, `owner-views`, `owner-invites`, `owner-connections` or
+  the problem page. The checker's vCard reader handles the properties of 11 §7 only, and does
+  not check parameter order or case beyond what it reads.
 - How an owner signs in is left to the host.

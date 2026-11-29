@@ -9,7 +9,18 @@
     "state": { "enum": ["pending", "active"] },
     "name": { "type": "string", "minLength": 1, "maxLength": 80 },
     "card": { "$ref": "card.json" },
-    "links": { "allOf": [{ "$ref": "links.json" }, { "required": ["self"] }] },
+    "peer": {
+      "description": "sha256: and the unpadded base64url SHA-256 of the peer URL. Never the URL itself.",
+      "type": "string",
+      "pattern": "^sha256:[A-Za-z0-9_-]{43}$"
+    },
+    "links": {
+      "allOf": [
+        { "$ref": "links.json" },
+        { "required": ["self"] },
+        { "not": { "required": ["peer"] } }
+      ]
+    },
     "actions": { "$ref": "actions.json" }
   },
   "if": { "properties": { "state": { "const": "active" } } },

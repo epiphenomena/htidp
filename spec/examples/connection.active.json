@@ -10,9 +10,9 @@
       "email": ["alice@a.example"]
     }
   },
+  "peer": "sha256:ZYI8sYxqDcggYR1-O6cTO82vAL7acHSRD2rWaG8mpok",
   "links": {
     "self": { "href": "https://a.example/c/p7Qm2VxK9sJd4LwT8nRb6g" },
-    "peer": { "href": "https://b.example/c/Xh5cN1tGy8Wq3ZfB7mKa2Q" },
     "vcard": { "href": "https://a.example/c/p7Qm2VxK9sJd4LwT8nRb6g/card.vcf" }
   },
   "actions": {

@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Your card</title>
+<link rel="self" href="https://a.example/me/card">
+</head>
+<body data-type="owner-card">
+
+<h1>Your card</h1>
+<p><a rel="owner" href="https://a.example/me">Home</a></p>
+
+<ol>
+  <li data-member="entries" data-type="owner-entry">
+    <h2><a rel="self" href="https://a.example/me/card/e1"><span data-member="property">name</span></a></h2>
+    <p><span data-member="value">Alice Example</span> (id <code data-member="id">e1</code>)</p>
+    <form method="post" action="https://a.example/me/card/e1/update" data-action="update">
+      <p><label>Value <input name="value" maxlength="1024" value="Alice Example"></label></p>
+      <p><label>Label <input name="label" maxlength="40"></label></p>
+      <p><button>Save</button></p>
+    </form>
+    <form method="post" action="https://a.example/me/card/e1/remove" data-action="remove">
+      <p><button>Remove</button></p>
+    </form>
+  </li>
+
+  <li data-member="entries" data-type="owner-entry">
+    <h2><a rel="self" href="https://a.example/me/card/e2"><span data-member="property">tel</span></a> (<span data-member="label">mobile</span>)</h2>
+    <p><span data-member="value">+15555550100</span> (id <code data-member="id">e2</code>)</p>
+    <form method="post" action="https://a.example/me/card/e2/update" data-action="update">
+      <p><label>Value <input name="value" maxlength="1024" value="+15555550100"></label></p>
+      <p><label>Label <input name="label" maxlength="40" value="mobile"></label></p>
+      <p><button>Save</button></p>
+    </form>
+    <form method="post" action="https://a.example/me/card/e2/remove" data-action="remove">
+      <p><button>Remove</button></p>
+    </form>
+  </li>
+
+  <li data-member="entries" data-type="owner-entry">
+    <h2><a rel="self" href="https://a.example/me/card/e3"><span data-member="property">email</span></a></h2>
+    <p><span data-member="value">alice@a.example</span> (id <code data-member="id">e3</code>)</p>
+    <form method="post" action="https://a.example/me/card/e3/update" data-action="update">
+      <p><label>Value <input name="value" maxlength="1024" value="alice@a.example"></label></p>
+      <p><label>Label <input name="label" maxlength="40"></label></p>
+      <p><button>Save</button></p>
+    </form>
+    <form method="post" action="https://a.example/me/card/e3/remove" data-action="remove">
+      <p><button>Remove</button></p>
+    </form>
+  </li>
+
+  <li data-member="entries" data-type="owner-entry">
+    <h2><a rel="self" href="https://a.example/me/card/e4"><span data-member="property">email</span></a> (<span data-member="label">work</span>)</h2>
+    <p><span data-member="value">alice@work.example</span> (id <code data-member="id">e4</code>)</p>
+    <form method="post" action="https://a.example/me/card/e4/update" data-action="update">
+      <p><label>Value <input name="value" maxlength="1024" value="alice@work.example"></label></p>
+      <p><label>Label <input name="label" maxlength="40" value="work"></label></p>
+      <p><button>Save</button></p>
+    </form>
+    <form method="post" action="https://a.example/me/card/e4/remove" data-action="remove">
+      <p><button>Remove</button></p>
+    </form>
+  </li>
+
+  <li data-member="entries" data-type="owner-entry">
+    <h2><a rel="self" href="https://a.example/me/card/e5"><span data-member="property">adr</span></a> (<span data-member="label">home</span>)</h2>
+    <address data-member="value">
+      <span data-member="street-address">1 Main Street</span><br>
+      <span data-member="locality">Springfield</span>, <span data-member="region">IL</span> <span data-member="postal-code">62701</span><br>
+      <span data-member="country-name">USA</span>
+    </address>
+    <p>Id <code data-member="id">e5</code></p>
+    <form method="post" action="https://a.example/me/card/e5/update" data-action="update">
+      <p><label>Label <input name="label" maxlength="40" value="home"></label></p>
+      <p><label>Street <input name="street-address" maxlength="200" value="1 Main Street"></label></p>
+      <p><label>City <input name="locality" maxlength="200" value="Springfield"></label></p>
+      <p><label>State or region <input name="region" maxlength="200" value="IL"></label></p>
+      <p><label>Postal code <input name="postal-code" maxlength="200" value="62701"></label></p>
+      <p><label>Country <input name="country-name" maxlength="200" value="USA"></label></p>
+      <p><button>Save</button></p>
+    </form>
+    <form method="post" action="https://a.example/me/card/e5/remove" data-action="remove">
+      <p><button>Remove</button></p>
+    </form>
+  </li>
+</ol>
+
+<h2>Add an entry</h2>
+<form method="post" action="https://a.example/me/card/add-entry" data-action="add-entry">
+  <p><label>Property <input name="property" required maxlength="64"></label></p>
+  <p><label>Value <input name="value" maxlength="1024"></label></p>
+  <p><label>Label <input name="label" maxlength="40"></label></p>
+  <fieldset>
+    <legend>Address (for adr only)</legend>
+    <p><label>Street <input name="street-address" maxlength="200"></label></p>
+    <p><label>City <input name="locality" maxlength="200"></label></p>
+    <p><label>State or region <input name="region" maxlength="200"></label></p>
+    <p><label>Postal code <input name="postal-code" maxlength="200"></label></p>
+    <p><label>Country <input name="country-name" maxlength="200"></label></p>
+  </fieldset>
+  <p><button>Add</button></p>
+</form>
+
+</body>
+</html>

@@ -12,10 +12,30 @@
   "create": {
     "href": "https://a.example/me/invites/create",
     "fields": {
-      "view": { "type": "text", "required": true, "max": 64 },
+      "view": {
+        "type": "text",
+        "required": true,
+        "options": [
+          { "value": "v1", "label": "Everyone" },
+          { "value": "v2", "label": "Friends" }
+        ]
+      },
       "uses": { "type": "integer", "max": 1000 },
       "review": { "type": "boolean" },
       "extra": { "type": "json", "max": 16384 }
+    }
+  },
+  "update": {
+    "href": "https://a.example/me/views/v2/update",
+    "fields": {
+      "name": { "type": "text", "max": 40 },
+      "entries": {
+        "type": "list",
+        "options": [
+          { "value": "e1", "label": "name: Alice Example" },
+          { "value": "e2", "label": "tel (mobile): +15555550100" }
+        ]
+      }
     }
   }
 }

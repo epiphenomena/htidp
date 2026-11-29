@@ -34,9 +34,34 @@
     "share": {
       "href": "https://a.example/me/connections/k3/share",
       "fields": {
-        "view": { "type": "text", "max": 64 },
-        "also": { "type": "json", "max": 16384 },
-        "except": { "type": "json", "max": 16384 }
+        "view": {
+          "type": "text",
+          "options": [
+            { "value": "v1", "label": "Everyone" },
+            { "value": "v2", "label": "Friends" },
+            { "value": "v3", "label": "Work" }
+          ]
+        },
+        "also": {
+          "type": "list",
+          "options": [
+            { "value": "e1", "label": "name: Alice Example" },
+            { "value": "e2", "label": "tel (mobile): +15555550100" },
+            { "value": "e3", "label": "email: alice@a.example" },
+            { "value": "e4", "label": "email (work): alice@work.example" },
+            { "value": "e5", "label": "adr (home): 1 Main Street, Springfield, IL, 62701, USA" }
+          ]
+        },
+        "except": {
+          "type": "list",
+          "options": [
+            { "value": "e1", "label": "name: Alice Example" },
+            { "value": "e2", "label": "tel (mobile): +15555550100" },
+            { "value": "e3", "label": "email: alice@a.example" },
+            { "value": "e4", "label": "email (work): alice@work.example" },
+            { "value": "e5", "label": "adr (home): 1 Main Street, Springfield, IL, 62701, USA" }
+          ]
+        }
       }
     },
     "rename": {

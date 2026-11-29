@@ -235,7 +235,10 @@ BDAY:19900412
 END:VCARD
 ```
 
-That is the vCard of [examples/connection.labelled.json](examples/connection.labelled.json).
+That is the vCard of [examples/connection.labelled.json](examples/connection.labelled.json),
+and is kept as [examples/connection.labelled.vcf](examples/connection.labelled.vcf). The vCard
+of [examples/connection.active.json](examples/connection.active.json) is
+[examples/connection.active.vcf](examples/connection.active.vcf).
 
 ## 8. Showing a card from someone else
 

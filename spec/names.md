@@ -44,7 +44,7 @@ Inside a card, `type` is a list, as microformats2 has it:
 | name          | on                                    | target                                              | where  |
 |---------------|---------------------------------------|-----------------------------------------------------|--------|
 | `self`        | every resource                        | The resource itself.                                | 00 §3  |
-| `peer`        | `connection`, `owner-connection`      | The other person's side of this connection.         | 10 §3  |
+| `peer`        | `owner-connection`                    | The other person's side of this connection. A side (`connection`) never has this link; it has the `peer` member. | 12 §7  |
 | `vcard`       | `invite`, `connection`                | The card as vCard, whatever `Accept` says.          | 11 §7  |
 | `owner`       | every owner resource but `owner`      | The owner resource.                                 | 12 §2  |
 | `card`        | `owner`                               | The `owner-card`.                                   | 12 §3  |
@@ -96,9 +96,12 @@ A field description:
 
 | name       | value                                                          | where |
 |------------|----------------------------------------------------------------|-------|
-| `type`     | `text`, `url`, `json`, `boolean` or `integer`                  | 00 §3 |
-| `required` | boolean; default `false`                                       | 00 §3 |
+| `type`     | `text`, `url`, `json`, `boolean`, `integer` or `list`          | 00 §3 |
+| `required` | boolean; default `false`; never `true` on a `list`             | 00 §3 |
 | `max`      | integer: longest text, largest number, most bytes of JSON      | 00 §3 |
+| `options`  | list of `{value, label}`: the values allowed, in order         | 00 §3 |
+| `value`    | string: in an option, the value sent                           | 00 §3 |
+| `label`    | string: in an option, the words a person sees                  | 00 §3 |
 
 ## Members of an error
 
@@ -128,6 +131,7 @@ A field description:
 | `state` | `pending` or `active`                             | 10 §4.3 |
 | `name`  | string: what this side's owner calls themselves   | 10 §4.2 |
 | `card`  | card: shown only when `active`                    | 10 §4.2 |
+| `peer`  | string: `sha256:` and the base64url SHA-256 of the peer URL | 10 §4.2 |
 
 ## Members of a card
 
@@ -231,14 +235,14 @@ Members of `export` beyond those above:
 | `region`         | `add-entry`, `update` on an entry         | text    | 12 §4   |
 | `postal-code`    | `add-entry`, `update` on an entry         | text    | 12 §4   |
 | `country-name`   | `add-entry`, `update` on an entry         | text    | 12 §4   |
-| `entries`        | `create` on views, `update` on a view     | json    | 12 §5   |
-| `view`           | `create` on invites, `accept`, `share`    | text    | 12 §6   |
+| `entries`        | `create` on views, `update` on a view     | list, with options | 12 §5 |
+| `view`           | `create` on invites, `accept`, `share`    | text, with options | 12 §6 |
 | `uses`           | `create` on invites                       | integer | 12 §6   |
 | `expires`        | `create` on invites                       | integer | 12 §6   |
 | `review`         | `create` on invites                       | boolean | 12 §6   |
 | `invite`         | `accept`                                  | url     | 12 §7   |
-| `also`           | `share`                                   | json    | 12 §7   |
-| `except`         | `share`                                   | json    | 12 §7   |
+| `also`           | `share`                                   | list, with options | 12 §7 |
+| `except`         | `share`                                   | list, with options | 12 §7 |
 | `petname`        | `rename`                                  | text    | 12 §7   |
 | `data`           | `import`                                  | json    | 12 §8   |
 
@@ -251,4 +255,19 @@ Members of `export` beyond those above:
 | `data-action`      | On a `<form>`: the action of that name.                      | 00 §4 |
 | `data-field-type`  | On a control: `json`, where the control alone cannot say so. | 00 §4 |
 | `rel`              | On `<a>` or `<link>`: the link of that name.                 | 00 §4 |
+| `_lists`           | The name of a hidden input; its value names a `list` field of the form. Not a field. | 00 §4, §5 |
+
+## Member types a page does not show
+
+A page writes every scalar member as text (00 §4). A reader knows the rest from these lists.
+
+| kind                        | members                                                                      |
+|-----------------------------|------------------------------------------------------------------------------|
+| integer                     | `uses-left` (`owner-invite`); `status`, `peer-status` (error)               |
+| boolean                     | `review` (`owner-invite`); `one-sided` (`owner-connection`)                 |
+| list, always carried        | `entries` (`owner-card`, `owner-view`); `views` (`owner-views`); `invites` (`owner-invites`); `connections` (`owner-connections`); `also`, `except` (`owner-connection`); `entries`, `views`, `connections` (`export`) |
+| list, may be absent         | `was` (`owner-connection`); `errors` (error)                                 |
+
+An always-carried list with no elements in a page is the empty list; a list that may be absent
+is absent (00 §4, rule 5). Inside a card, the microformats2 parsing rules apply instead.
 | `h-card`, `h-adr`, `h-x-labeled`, `p-*`, `u-*`, `dt-*` | microformats2 classes of a card. | 11 §5 |

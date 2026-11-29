@@ -1,0 +1,6 @@
+BEGIN:VCARD
+VERSION:4.0
+FN:Alice Example
+TEL;VALUE=uri:tel:+15555550100
+EMAIL:alice@a.example
+END:VCARD

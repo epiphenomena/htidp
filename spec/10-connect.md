@@ -10,6 +10,8 @@ who has no host. The rules of [00-principles.md](00-principles.md) apply through
 - **Side.** A connection has two sides. Alice's side is a resource on Alice's host with a secret
   URL, made for Bob alone. Bob's host reads it and posts actions to it. Bob's side is the mirror.
 - **Peer.** Each host stores its own side and the URL of the other side. That URL is the peer.
+  A side never shows its peer URL. It shows a digest of it (section 4.2), which is enough to
+  check that the two sides belong together and not enough to reach the other side.
 - **Invite.** A short-lived, limited-use secret URL that lets its holder start a connection.
 - **Visitor.** A person with a browser and no host.
 - **One-sided connection.** A connection with a visitor. It has one side and no peer.
@@ -127,7 +129,8 @@ Alice's host works through these in order:
 6. Otherwise it spends one use and creates Alice's side for Bob:
    - a new secret URL;
    - state `active`, or `pending` when the invite has review on;
-   - `links.peer.href` set to the `side` it was given, from the first moment;
+   - the `side` it was given stored as the peer, and the `peer` member (the digest of that URL,
+     section 4.2) shown from the first moment;
    - `name` from the invite; the card from the invite's view.
 
    It stores `name` and `note` from the request for Alice to see.
@@ -156,7 +159,7 @@ Alice's host does not fetch Bob's side before it answers.
 
 Bob's host takes the URL from `Location` (or, if the header is missing, from `links.self.href`
 of the body), checks it by rule 1 of the fetch rules, and stores it as the peer. Bob's side shows
-`links.peer` from then on. It MAY keep the body as its first copy of Alice's side.
+the `peer` member, the digest of that URL, from then on. It MAY keep the body as its first copy of Alice's side.
 
 If the POST fails:
 
@@ -168,18 +171,18 @@ If the POST fails:
 ### Step 5. Alice's host checks Bob's side
 
 Alice's host MUST fetch Bob's side, as JSON, soon after it answers: the first try SHOULD come
-within 10 seconds. It looks for `type: "connection"` and `links.peer.href` equal to the URL of
-Alice's side.
+within 10 seconds. It looks for `type: "connection"` and a `peer` member equal to the digest of
+the URL of Alice's side (section 4.2).
 
 | what the fetch finds                              | Alice's host                                    |
 |---------------------------------------------------|-------------------------------------------------|
-| the peer link, equal to Alice's side URL          | The connection is checked. Store the copy.      |
-| the peer link, with a different URL               | The connection is ended, at once.               |
+| `peer`, equal to the digest of Alice's side URL   | The connection is checked. Store the copy.      |
+| `peer`, with a different value                    | The connection is ended, at once.               |
 | `410`                                             | The connection is ended.                        |
-| no peer link yet, or a failed fetch               | Try again later.                                |
+| no `peer` yet, or a failed fetch                  | Try again later.                                |
 
 It tries again with growing gaps, at least 5 times over at least 10 minutes (for example after
-5 s, 30 s, 2 min, 10 min, 1 h). If 24 hours pass without the link being found, the connection is
+5 s, 30 s, 2 min, 10 min, 1 h). If 24 hours pass without the digest being found, the connection is
 ended. "Ended" here is section 6: Alice's side answers `410`. The use of the invite is not given
 back.
 
@@ -234,14 +237,29 @@ A host MUST keep the JSON form of a side under 64 KiB, the most a peer will read
 | `state` | string | yes           | `pending` or `active`                                           |
 | `name`  | string | yes           | What this side's owner calls themselves to this peer. 1 to 80.  |
 | `card`  | card   | when `active` | The card this owner chose for this peer (11). Absent when `pending`. |
+| `peer`  | string | once known    | The digest of the peer URL (below). Shown once this host knows the other side's URL. Never on a one-sided connection. |
 
 Links:
 
 | link    | when shown                                                                  |
 |---------|-----------------------------------------------------------------------------|
 | `self`  | always                                                                      |
-| `peer`  | once this host knows the other side's URL. Never on a one-sided connection. |
 | `vcard` | when the side is `active` and the host has a vCard form                     |
+
+**The peer digest.** `peer` is `sha256:` followed by the SHA-256 hash of the peer URL, written
+in base64url with no padding (RFC 4648, section 5): 43 characters. The hash is taken over the
+UTF-8 bytes of the URL exactly as stored, with nothing normalised (00, section 10, rule 6). A
+side MUST NOT show the peer URL itself, in any form: no `peer` link, no URL in the page, the
+JSON or the vCard. The owner interface does show it (12, section 7).
+
+Test vector. The peer URL `https://b.example/c/Xh5cN1tGy8Wq3ZfB7mKa2Q` has the digest
+`sha256:ZYI8sYxqDcggYR1-O6cTO82vAL7acHSRD2rWaG8mpok`.
+
+In HTML, `peer` is `<data data-member="peer" value="sha256:...">`, by the rule for scalar
+members (00, section 4).
+
+To check a digest, a host computes the digest of each URL it would accept and compares
+strings. It never needs to reverse one, and cannot: the URL holds a secret of at least 128 bits.
 
 Actions:
 
@@ -284,12 +302,12 @@ often than the caching rules allow (00, section 12). `changed` (section 5.1) is 
 
 | the fetch finds                                                  | the host                                          |
 |------------------------------------------------------------------|---------------------------------------------------|
-| `200`, `type: "connection"`, `links.peer.href` equal to its own side URL | Stores `state`, `name` and `card`, and the time. |
+| `200`, `type: "connection"`, `peer` equal to the digest of its own side URL | Stores `state`, `name` and `card`, and the time. |
 | `304`                                                            | Keeps its copy and notes the time.                |
 | `410`                                                            | The connection has ended. It ends its own side.   |
 | `301` or `308`, and the final resource passes the first row      | As the first row, and stores the final URL as the peer. |
 | `302`, `303` or `307`                                            | Follows it; does not change the stored peer.      |
-| anything else: `404`, `5xx`, a timeout, a body that is too large or not JSON, another `type`, a missing or different peer link | The fetch has failed. |
+| anything else: `404`, `5xx`, a timeout, a body that is too large or not JSON, another `type`, a missing or different `peer` | The fetch has failed. |
 
 Until the check of step 5 has passed, Alice's host goes by the table in that step, not this one.
 
@@ -297,7 +315,8 @@ After a failed fetch the host keeps its last copy, does not treat the connection
 tries again later: SHOULD after 1 minute, doubling to at most 24 hours. The owner can see how
 old the copy is (12, `theirs.fetched`).
 
-"Its own side URL" means the URL the side has now, or one it had before a move (section 7).
+"The digest of its own side URL" means the digest of the URL the side has now, or of any URL it
+had before a move (section 7, and 12, `was`). The host compares the fetched `peer` with each.
 
 When the copy shows `state: "pending"`, the host drops any card it held for that peer.
 
@@ -311,7 +330,7 @@ convenient."
   `max-age` it holds. Several `changed` in that time need one fetch.
 - A receiver MAY rate limit: it need not fetch more than once a minute for one side. It answers
   `204` or `429`; either way the sender does nothing more.
-- A sender SHOULD post `changed` when its side's `card`, `state`, `name` or peer link changes. It
+- A sender SHOULD post `changed` when its side's `card`, `state`, `name` or `peer` changes. It
   does not retry a failed one. The peer finds out at its next fetch.
 
 `changed` carries no data. A forged or replayed one costs the receiver one conditional GET of a
@@ -349,8 +368,9 @@ The receiver, before it answers:
 
 1. Checks `side` by rule 1 of the fetch rules. If it fails: `422`.
 2. Fetches `side` as JSON, by the fetch rules.
-3. Needs `200`, `type: "connection"` and `links.peer.href` equal to the URL of the side the
-   `moved` was posted to, or to a URL that side had before a move of its own.
+3. Needs `200`, `type: "connection"` and a `peer` member equal to the digest of the URL of the
+   side the `moved` was posted to, or to the digest of any URL that side had before a move of
+   its own. The receiver computes each of those digests and compares.
 4. If so, it replaces the stored peer with `side`, keeps the fetched copy, and answers `204` (to
    an HTML request, `303` to its side). If not, for any reason, it changes nothing and answers
    `409`.
@@ -359,7 +379,7 @@ A `moved` naming the peer URL the receiver already holds answers `204` and chang
 
 The sender:
 
-- MUST have the new side serving, with its peer link in place, before it posts `moved`.
+- MUST have the new side serving, with its `peer` member in place, before it posts `moved`.
 - SHOULD repeat a `moved` that got `409`, `429`, `5xx` or no answer, with growing gaps, for up to
   7 days.
 - on `410`, treats the connection as ended.
@@ -372,7 +392,7 @@ The old host, while it still cooperates:
   peer's side again, which follows the `308`, and posts to the `href` it finds there.
 
 When both owners move at the same time, each new host is posted a `moved` whose target still
-names its old URL as peer. Rule 3 accepts that, because a host that imported a connection knows
+shows the digest of its old URL as `peer`. Rule 3 accepts that, because a host that imported a connection knows
 the URL its side had before (12, `was`).
 
 Schema: [schemas/connection_moved.json](schemas/connection_moved.json).
@@ -402,7 +422,7 @@ card from `name`, `tel` and `email`.
 Alice's host answers in this order: `404`; `410` when the invite is dead; `422` for a bad field;
 otherwise it spends one use and creates a side:
 
-- a new secret URL; no peer; no `peer` link; the only action is `end`;
+- a new secret URL; no peer; no `peer` member; the only action is `end`;
 - state `active`, or `pending` when the invite has review on;
 - `name` and card as for any side made from this invite.
 
@@ -423,14 +443,22 @@ Schema: [schemas/invite_leave-card.json](schemas/invite_leave-card.json). Exampl
 **What a side URL is worth.** Whoever holds the URL of Alice's side for Bob can:
 
 - read the card Alice shows Bob, for as long as the connection lasts;
-- read `links.peer`, which is the URL of Bob's side for Alice, and so read Bob's card for Alice
-  and act as Alice towards Bob;
 - end the connection;
 - post `moved` and put a side of their own in Bob's place. The check in section 7 needs only a
-  resource that names Alice's side as its peer, and the thief knows that URL.
+  resource whose `peer` is the digest of Alice's side URL, and the thief knows that URL. Alice's
+  host then reads the thief's side as Bob's. Bob's host goes on fetching Alice's side, finds a
+  `peer` that is not the digest of Bob's side, and counts each fetch as failed; Bob sees his
+  copy of Alice's card grow old (12, `theirs.fetched`) and is not told why.
 
-So one leaked side URL exposes both cards and lets the thief stand in for either owner. The
-remedy is to end the connection and make a new one from a new invite. Ending kills both URLs.
+The thief cannot:
+
+- learn the URL of Bob's side for Alice. Alice's side shows only its digest, and the digest of a
+  URL holding a 128-bit secret cannot be turned back into the URL;
+- read the card Bob shows Alice, or post anything to Bob's side.
+
+So one leaked side URL exposes one card, and lets the thief end the connection or stand in for
+the reader of that side. The remedy is to end the connection and make a new one from a new
+invite. Ending kills both URLs.
 
 **What ending does not do.** A card that was fetched is held by the other host and perhaps by the
 other person's address book. Ending stops the next fetch. It cannot take back a phone number.

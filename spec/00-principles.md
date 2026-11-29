@@ -66,9 +66,10 @@ field declaration, and is `{}` when the action takes no fields:
 
 | member     | value                                                                         |
 |------------|-------------------------------------------------------------------------------|
-| `type`     | `text`, `url`, `json`, `boolean` or `integer`. Required.                      |
+| `type`     | `text`, `url`, `json`, `boolean`, `integer` or `list`. Required.              |
 | `required` | boolean. `true`: the request MUST carry the field, not empty. Default `false`. |
 | `max`      | integer. The limit, by type (below). Optional.                                |
+| `options`  | list of `{"value": string, "label": string}`. The values allowed. Optional; on `text` and `list` only. |
 
 | field type | value                                   | `max` limits                              |
 |------------|-----------------------------------------|-------------------------------------------|
@@ -77,8 +78,26 @@ field declaration, and is `{}` when the action takes no fields:
 | `json`     | any JSON value; each action says which  | length in bytes of the UTF-8 JSON text    |
 | `boolean`  | true or false                           | not used                                  |
 | `integer`  | a whole number, base 10                 | the largest value allowed                 |
+| `list`     | a list of strings, in order             | not used                                  |
 
 A field type a client does not know is treated as `text`.
+
+**Lists.** A `list` field is never `required`; the empty list is a value like any other. Each
+item is a string that is not empty. A host removes empty items and keeps only the first of any
+item that repeats, then checks what is left.
+
+**Options.** A field with `options` takes only the values listed, and a host answers `422` to
+any other: for `text`, the value; for `list`, every item. A `text` field that is not required
+may also be empty or left out, as section 5, rule 8 says. The options are the values allowed when the
+resource was served; the host checks against the values it would list at the moment the
+request arrives. `options` is in the order a person should see. Values are unique within one
+field. `label` is text for a person, 1 to 200 code points, chosen by the host; a client MAY show
+its own words instead. A field with `options` has no `max`. A `list` field SHOULD carry
+`options`: without them a page has no way to offer the field (section 4, rule 9).
+
+**Current value.** Where an action changes a resource, and that resource has a member with the
+same name as a field with `options`, the member's value is the field's current value. A page
+shows it ticked or selected (section 4, rule 9). Otherwise the field has no current value.
 
 Schema: [schemas/links.json](schemas/links.json), [schemas/actions.json](schemas/actions.json).
 
@@ -99,12 +118,19 @@ read one out of the other by these rules. A person can use the page as it is.
      white space made one space.
 
    Integers are written in base 10. Booleans are written `true` and `false`. This lets a page
-   show "6 December 2026" to a person and `2026-12-06T18:30:00Z` to a program.
+   show "6 December 2026" to a person and `2026-12-06T18:30:00Z` to a program. The page does not
+   mark which members are integers or booleans; a reader knows that from the member's name and
+   the type it is on (rule 5).
 4. **Object members.** A member whose value is an object is an element with `data-member` that
-   contains the `data-member` elements of its own members.
+   contains the `data-member` elements of its own members. An element with `data-member` that
+   has `data-member` elements in its scope (rule 6) is an object; one with none is a scalar.
 5. **List members.** A member whose value is a list is written as one `data-member` element per
-   item, all with the same name, in order. An empty list has no elements. [names.md](names.md)
-   says which members are lists.
+   item, all with the same name, in order. Each item is read by rules 2, 3, 4 and 7. A list of
+   one item is one element. An empty list has no elements, so the page cannot tell it from a
+   member left out. A reader takes a list member that its type always carries to be the empty
+   list when no element names it, and any other list member to be absent. [names.md](names.md)
+   says which members are lists, which of them are always carried, and which members are
+   integers and booleans.
 6. **Scope.** A `data-member` element belongs to the nearest ancestor that has `data-type` or
    `data-member`.
 7. **Cards.** A member whose value is a card is an element with `data-member="<name>"` and the
@@ -116,21 +142,44 @@ read one out of the other by these rules. A person can use the page as it is.
    against the URL of the page.
 9. **Actions.** An action is `<form method="post" action="..." data-action="<name>">`. It belongs
    to the nearest ancestor that has `data-type`. Its fields are its controls (`input`, `textarea`,
-   `select`) that have a `name`, except `type="hidden"` and `type="submit"`:
+   `select`) that have a `name`, except `type="hidden"`, `type="submit"` and `<button>`. Controls
+   of one form that share a `name` make one field:
 
-   | control                                   | field type |
-   |-------------------------------------------|------------|
-   | any control with `data-field-type="json"` | `json`     |
-   | `<input type="url">`                      | `url`      |
-   | `<input type="number">`                   | `integer`  |
-   | `<input type="checkbox" value="true">`    | `boolean`  |
-   | anything else                             | `text`     |
+   | control                                                        | field type          |
+   |----------------------------------------------------------------|---------------------|
+   | `<input type="checkbox">` controls whose name is in `_lists` (rule 10) | `list`, with `options` |
+   | any control with `data-field-type="json"`                      | `json`              |
+   | `<input type="url">`                                           | `url`               |
+   | `<input type="number">`                                        | `integer`           |
+   | `<input type="checkbox" value="true">`                         | `boolean`           |
+   | `<select>` without `multiple`                                  | `text`, with `options` |
+   | `<input type="radio">` controls                                | `text`, with `options` |
+   | anything else                                                  | `text`              |
 
-   The `required` attribute is `required: true`. `maxlength` is `max` for `text`, `url` and
-   `json`; the `max` attribute is `max` for `integer`.
+   The `required` attribute is `required: true`; on radios, on any radio of the group.
+   `maxlength` is `max` for `text`, `url` and `json`; the `max` attribute is `max` for `integer`.
+
+   **Options.** The options of a field are read in document order:
+   - From a `<select>`: each `<option>`. Its value is its `value` attribute, or its text when it
+     has none. Its label is its text. An `<option>` whose value is empty is not an option; it
+     stands for "no value" and is only allowed on a field that is not required.
+   - From checkboxes or radios: each control. Its value is its `value` attribute, which it MUST
+     have. Its label is the text of the `<label>` element that contains it, or else of the
+     `<label>` whose `for` names the control's `id`. Every such control MUST have a label.
+
+   Texts are read as in rule 3: trimmed, inner runs of white space made one space.
+
+   **Current value.** A field with a current value (section 3) shows it: the checkboxes of the
+   items in the list have `checked`, the radio of the value has `checked`, the `<option>` of the
+   value has `selected`, and no other control or option has either. A field without one ticks
+   nothing; a `<select>` then shows its first option, as a browser does, and a host that wants
+   the owner to choose puts an empty `<option>` first (only where the field is not required).
+   A `list` field without `options` cannot be shown in a page; the form leaves it out.
 10. **Hidden inputs.** A form MAY hold `<input type="hidden">` controls that are not fields (a
     request-forgery token, for one). A program that submits the form MUST send them back as
-    found.
+    found. One name is set apart: a form that holds a `list` field MUST also hold
+    `<input type="hidden" name="_lists" value="<field name>">`, one for each `list` field. No
+    field is ever named `_lists`; names defined here never start with `_` (section 8).
 11. **No script, nothing from elsewhere.** A page MUST work with scripting off. It MUST NOT load
     scripts, styles, fonts or images from a third party. Styles are inline or from the same host.
     The one exception is a `photo` in a card, which is wherever its owner put it.
@@ -143,11 +192,16 @@ What "the same" means, for a host and for a test:
   the resource.
 - Every action in the JSON form is a form in the HTML, and the other way round, with the same URL.
   The form holds every `required` field, declared the same way. It MAY leave out fields that are
-  not required (`keys`, or a `json` field that only a program would fill).
+  not required (`keys`, or a `json` field that only a program would fill). A field it holds is
+  declared the same way, with the same `options` (values and labels) in the same order.
+- Nested resources are compared by the same rules, each with its own links and actions.
 
 Examples with real markup: [examples/invite.html](examples/invite.html),
 [examples/connection.active.html](examples/connection.active.html),
-[examples/connection.labelled.html](examples/connection.labelled.html).
+[examples/connection.labelled.html](examples/connection.labelled.html), and for the owner
+interface [examples/owner-card.html](examples/owner-card.html),
+[examples/owner-view.html](examples/owner-view.html) and
+[examples/owner-connection.html](examples/owner-connection.html).
 
 ## 5. Action requests
 
@@ -156,19 +210,34 @@ Examples with real markup: [examples/invite.html](examples/invite.html),
    told apart by the request's `Content-Type`. It MAY accept `multipart/form-data`. Any other
    `Content-Type` on a body that is not empty gets `415`.
 3. A JSON body is one object, field name to value. `text` and `url` are strings, `integer` a
-   number, `boolean` `true` or `false`, and `json` the value itself, not a string holding it.
+   number, `boolean` `true` or `false`, `list` an array of strings, and `json` the value itself,
+   not a string holding it. A `list` is never written as one string. A JSON body needs no
+   `_lists`; a `_lists` member in one is ignored. A `list` field left out of a JSON body is left
+   as it was (rule 8).
 4. A form body carries each field as a string: `integer` in base 10; `boolean` as `true` or
    `false`; `json` as JSON text. A `boolean` field left out of a form is `false`, which is what a
    browser sends for an unticked checkbox.
-5. An action with no fields takes an empty body. The host MUST accept it with any `Content-Type`
+5. A `list` field in a form body is its name repeated, once for each item, in order:
+   `entries=e1&entries=e3`. A browser sends only the ticked boxes, so "none ticked" and "not on
+   the form" look the same. The `_lists` values (section 4, rule 10) tell them apart:
+   - a list field named in `_lists` and present: the items present;
+   - named in `_lists` and absent: the empty list;
+   - not named in `_lists` and present: the items present;
+   - neither: left out, as rule 8 says.
+
+   A field that is not a `list` and appears more than once in a form body gets `422`. These
+   rules hold for `multipart/form-data` too.
+6. An action with no fields takes an empty body. The host MUST accept it with any `Content-Type`
    or none, and MUST also accept `{}`.
-6. Before checking, a host removes leading and trailing white space from `text` and `url` values.
-7. **Empty and absent.** A field that is not `required` and arrives as an empty string means "no
+7. Before checking, a host removes leading and trailing white space from `text` and `url` values
+   and from each item of a `list`.
+8. **Empty and absent.** A field that is not `required` and arrives as an empty string means "no
    value". Where the action creates something, that is the same as leaving the field out. Where
    the action changes something, an empty string clears the value and a field left out leaves it
-   as it was.
-8. A field the host does not know is ignored.
-9. A request body is at most 64 KiB (65,536 bytes) unless the action says otherwise. A larger one
+   as it was. A `list` is never an empty string; it is empty or it has items. A `list` left out
+   of an action that creates something is the empty list unless the action says otherwise.
+9. A field the host does not know is ignored.
+10. A request body is at most 64 KiB (65,536 bytes) unless the action says otherwise. A larger one
    gets `413`.
 
 ## 6. Action responses

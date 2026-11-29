@@ -10,19 +10,51 @@
       "href": { "type": "string", "pattern": "^https?://", "maxLength": 2048 },
       "fields": {
         "type": "object",
-        "additionalProperties": {
-          "type": "object",
-          "required": ["type"],
-          "properties": {
-            "type": {
-              "description": "text, url, json, boolean or integer. An unknown value is treated as text.",
-              "type": "string"
-            },
-            "required": { "type": "boolean" },
-            "max": { "type": "integer", "minimum": 0 }
+        "additionalProperties": { "$ref": "#/$defs/field" }
+      }
+    }
+  },
+  "$defs": {
+    "field": {
+      "type": "object",
+      "required": ["type"],
+      "properties": {
+        "type": {
+          "description": "text, url, json, boolean, integer or list. An unknown value is treated as text.",
+          "type": "string"
+        },
+        "required": { "type": "boolean" },
+        "max": { "type": "integer", "minimum": 0 },
+        "options": {
+          "description": "The values allowed, in the order a person should see. Values are unique within the field.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["value", "label"],
+            "properties": {
+              "value": { "type": "string", "minLength": 1 },
+              "label": { "type": "string", "minLength": 1, "maxLength": 200 }
+            }
           }
         }
-      }
+      },
+      "allOf": [
+        {
+          "description": "A list is never required and has no max.",
+          "if": { "properties": { "type": { "const": "list" } } },
+          "then": {
+            "not": { "anyOf": [{ "required": ["max"] }, { "properties": { "required": { "const": true } }, "required": ["required"] }] }
+          }
+        },
+        {
+          "description": "options only on text and list, and a field with options has no max.",
+          "if": { "required": ["options"] },
+          "then": {
+            "properties": { "type": { "enum": ["text", "list"] } },
+            "not": { "required": ["max"] }
+          }
+        }
+      ]
     }
   }
 }

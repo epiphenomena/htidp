@@ -1,0 +1,11 @@
+BEGIN:VCARD
+VERSION:4.0
+FN:Alice Example
+PHOTO:https://a.example/p/Tn4bV7cXq2Mw9KjR5sLh8A.jpg
+TEL;VALUE=uri;TYPE=cell:tel:+15555550100
+EMAIL:alice@a.example
+EMAIL;TYPE=work:alice@work.example
+ADR;TYPE=home:;;1 Main Street;Springfield;IL;62701;USA
+URL:https://alice.example/
+BDAY:19900412
+END:VCARD
