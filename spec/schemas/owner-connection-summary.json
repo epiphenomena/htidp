@@ -1,0 +1,43 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "owner-connection-summary",
+  "description": "A connection as the connections list holds it: what a list row shows, and a self link to the connection.",
+  "type": "object",
+  "required": ["type", "id", "state", "one-sided", "theirs", "links", "actions"],
+  "properties": {
+    "type": { "const": "owner-connection-summary" },
+    "id": { "$ref": "#/$defs/id" },
+    "state": { "enum": ["pending", "active", "ended"] },
+    "one-sided": { "type": "boolean" },
+    "petname": { "type": "string", "minLength": 1, "maxLength": 80 },
+    "theirs": {
+      "type": "object",
+      "required": ["name"],
+      "properties": {
+        "state": { "enum": ["pending", "active", "ended"] },
+        "name": { "type": "string", "maxLength": 80 },
+        "note": { "type": "string", "maxLength": 240 },
+        "summary": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "photo": { "type": "string", "pattern": "^https://", "maxLength": 2048 },
+        "fetched": { "$ref": "#/$defs/time" }
+      }
+    },
+    "was": { "type": "array", "items": { "type": "string", "pattern": "^https?://", "maxLength": 2048 } },
+    "links": { "allOf": [{ "$ref": "links.json" }, { "required": ["self"] }] },
+    "actions": { "$ref": "actions.json", "description": "{} (12 §2): the actions are at self." }
+  },
+  "allOf": [
+    {
+      "if": { "properties": { "state": { "const": "ended" } } },
+      "else": { "properties": { "links": { "required": ["side"] } } }
+    },
+    {
+      "if": { "properties": { "one-sided": { "const": true } } },
+      "then": { "properties": { "links": { "not": { "required": ["peer"] } } } }
+    }
+  ],
+  "$defs": {
+    "id": { "type": "string", "pattern": "^[A-Za-z0-9_-]{1,64}$" },
+    "time": { "type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$" }
+  }
+}

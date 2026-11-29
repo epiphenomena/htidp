@@ -40,16 +40,29 @@ with them:
 | card         | `owner-card`        | link `card`                   | `add-entry`                               |
 | entry        | `owner-entry`       | item of the card; link `self` | `update`, `remove`                        |
 | views        | `owner-views`       | link `views`                  | `create`                                  |
-| view         | `owner-view`        | item of views; link `self`    | `update`, `remove`                        |
+| view summary | `owner-view-summary` | item of views                | none                                      |
+| view         | `owner-view`        | link `self` of its summary    | `update`, `remove`                        |
 | invites      | `owner-invites`     | link `invites`                | `create`                                  |
 | invite       | `owner-invite`      | item of invites; link `self`  | `revoke`                                  |
 | connections  | `owner-connections` | link `connections`            | `accept`                                  |
-| connection   | `owner-connection`  | item of connections; link `self` | `approve`, `share`, `rename`, `refresh`, `end`, `remove`, `forward` |
+| connection summary | `owner-connection-summary` | item of connections | none                                |
+| connection   | `owner-connection`  | link `self` of its summary    | `approve`, `share`, `rename`, `refresh`, `end`, `remove`, `forward` |
 
 Rules for all of them:
 
-- A list resource holds its items whole. An item in a list is the same object a GET of the
-  item's `self` gives. Lists are not paged at this level.
+- A list resource holds either its items whole or **summaries** of them; each list says which.
+  An item held whole is the same object a GET of the item's `self` gives.
+- A **summary** is what a list screen needs to show an item, and a `self` link to the full item.
+  Its `type` is the item's `type` with `-summary` added (`owner-connection-summary`). Its
+  `actions` is `{}`: the actions, and their options, are on the full item, where they can be
+  used. A client that wants to act on an item, or to show more of it, GETs its `self`.
+- A list holds summaries where whole items would carry something that grows with anything but
+  the item itself: the connections list and the views list, whose items carry one option per
+  entry of the card. The card's entries and the invites are held whole; their actions grow with
+  nothing. So the size of every list is bounded by its length.
+- A list's `ETag` changes whenever any item or summary in it changes, so that a client that
+  polls the list sees every change it shows.
+- Lists are not paged at this level.
 - Every list resource has the links `self` and `owner`.
 - Every resource carries an `ETag`. A client learns of changes by asking again with
   `If-None-Match`; there is no push at this level. A client SHOULD NOT poll one resource more
@@ -69,7 +82,9 @@ Rules for all of them:
     view's id; the label is its name.
 
   Because the options name every entry or view, a resource that carries such a field changes
-  (and its `ETag` with it) whenever an entry or view is added, changed or removed.
+  (and its `ETag` with it) whenever an entry or view is added, changed or removed. A summary
+  carries no fields, so a list of summaries changes only when one of its summaries, or one of
+  the list's own actions, does.
 
 ## 3. Owner
 
@@ -169,10 +184,14 @@ No fields. The entry is deleted, and its id is taken out of every view and every
 ## 5. Views
 
 A view is a named set of entries. Every invite and every connection has one view. Schema
-[schemas/owner-views.json](schemas/owner-views.json), [schemas/owner-view.json](schemas/owner-view.json);
-examples [owner-views.json](examples/owner-views.json), [owner-view.json](examples/owner-view.json).
+[schemas/owner-views.json](schemas/owner-views.json), [schemas/owner-view.json](schemas/owner-view.json),
+[schemas/owner-view-summary.json](schemas/owner-view-summary.json);
+examples [owner-views.json](examples/owner-views.json), [owner-view.json](examples/owner-view.json),
+[owner-view-summary.json](examples/owner-view-summary.json).
 
-The list: `type: "owner-views"`, `views`: list of views.
+The list: `type: "owner-views"`, `views`: list of view summaries (section 2). A view summary
+has `type: "owner-view-summary"` and the view's `id`, `name` and `entries`, as below; its one
+link is `self`, the view. The view's `update` and `remove` are on the view itself.
 
 | member    | type        | meaning                                                  |
 |-----------|-------------|----------------------------------------------------------|
@@ -264,15 +283,47 @@ the invites list.
 ## 7. Connections
 
 Schema [schemas/owner-connections.json](schemas/owner-connections.json),
+[schemas/owner-connection-summary.json](schemas/owner-connection-summary.json),
 [schemas/owner-connection.json](schemas/owner-connection.json). Examples
-[owner-connections.json](examples/owner-connections.json),
+[owner-connections.json](examples/owner-connections.json) (and its HTML twin
+[owner-connections.html](examples/owner-connections.html)),
+[owner-connection-summary.json](examples/owner-connection-summary.json),
 [owner-connection.json](examples/owner-connection.json),
 [owner-connection.pending.json](examples/owner-connection.pending.json),
 [owner-connection.one-sided.json](examples/owner-connection.one-sided.json),
 [owner-connection.ended.json](examples/owner-connection.ended.json).
 
-The list: `type: "owner-connections"`, `connections`: list of connections, newest first. It
-holds ended connections too, until the owner removes them.
+The list: `type: "owner-connections"`, `connections`: list of connection summaries (section 2),
+newest first. It holds ended connections too, until the owner removes them.
+
+A **connection summary** is what a contacts list shows:
+
+| member      | type        | required | meaning                                                       |
+|-------------|-------------|----------|---------------------------------------------------------------|
+| `type`      | string      | yes      | `owner-connection-summary`                                    |
+| `id`        | id          | yes      | The connection's id.                                          |
+| `state`     | string      | yes      | As on the connection.                                         |
+| `one-sided` | boolean     | yes      | As on the connection.                                         |
+| `petname`   | string      | no       | As on the connection.                                         |
+| `theirs`    | object      | yes      | Cut down (below).                                             |
+| `was`       | list of URLs | no      | As on the connection.                                         |
+
+Its `theirs` holds `name`, `state`, `note` and `fetched` as the connection's `theirs` does, and
+two members made from their card in place of the card itself:
+
+| member    | type   | required | meaning                                                          |
+|-----------|--------|----------|------------------------------------------------------------------|
+| `summary` | string | no       | One line about them, 1 to 120 code points, for a list row: for example their organisation and first phone number. The host makes it from their card; when the card gives nothing, it MAY use `theirs.note`. How the line is made is the host's choice, and a client shows it as it is. |
+| `photo`   | URL    | no       | The URL of the first `photo` of their card, when it is an `https` URL. |
+
+Its links are the connection's `self`, `side` and `peer`, shown when the connection shows them.
+They and `was` are carried so that a client can find a connection by its side (section 8)
+without a GET for each item. Its `actions` is `{}`.
+
+A summary changes whenever what it carries changes: a petname, a state, a fetch that changes
+their card, a move. The list's `ETag` changes with it.
+
+A **connection**, at the `self` of its summary:
 
 | member      | type        | required | meaning                                                       |
 |-------------|-------------|----------|---------------------------------------------------------------|
@@ -483,10 +534,10 @@ then answers `404`, not `410`, because the connection did not end.
 
 1. The client posts `export` at the old host and keeps the dump.
 2. The client posts `import` at the new host with the dump.
-3. The client reads the connections at the new host. Each has a `side` link (the new URL) and a
-   `was` list (the old URL).
-4. For each, the client finds the connection at the old host whose `side` link is in `was`, and
-   posts `forward` there with the new URL.
+3. The client reads the connections list at the new host. Each summary has a `side` link (the
+   new URL) and a `was` list (the old URL).
+4. For each, the client finds the summary in the old host's list whose `side` link is in `was`,
+   follows its `self`, and posts `forward` there with the new URL.
 5. The new host tells every peer with `moved`. Peers that fetch the old URL in the meantime are
    sent on by the `308`.
 

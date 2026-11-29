@@ -53,6 +53,7 @@ BOOLEANS = {"review", "one-sided"}
 LISTS_ALWAYS = {
     "owner-card": {"entries"},
     "owner-view": {"entries"},
+    "owner-view-summary": {"entries"},
     "owner-views": {"views"},
     "owner-invites": {"invites"},
     "owner-connections": {"connections"},
@@ -61,6 +62,7 @@ LISTS_ALWAYS = {
 }
 LISTS_MAYBE = {
     "owner-connection": {"was"},
+    "owner-connection-summary": {"was"},
     "problem": {"errors"},
 }
 

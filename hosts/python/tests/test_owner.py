@@ -78,7 +78,8 @@ async def test_every_owner_action(net, alice, bob, mode):
                   lists=("entries",)), mode, 201)
     views = await get(alice, u + "/views")
     fam = [v for v in views["views"] if v["name"] == "Family"][0]
-    assert fam["entries"] == [e1, e3]
+    assert fam["entries"] == [e1, e3] and fam["actions"] == {}
+    fam = await get(alice, fam["links"]["self"]["href"])  # the actions are at self (12, section 2)
     ok(await send(alice, fam["actions"]["update"]["href"], mode, {"entries": [e1, e2]}, lists=("entries",)),
        mode, 200)
     assert (await get(alice, fam["links"]["self"]["href"]))["entries"] == [e1, e2]
@@ -98,7 +99,8 @@ async def test_every_owner_action(net, alice, bob, mode):
     await net.tick(1)
     conns = (await get(alice, u + "/connections"))["connections"]
     assert [c["theirs"]["name"] for c in conns] == ["Bob", "Carol"]  # newest first
-    bob_c, carol = conns
+    assert all(c["actions"] == {} for c in conns)
+    bob_c, carol = [await get(alice, c["links"]["self"]["href"]) for c in conns]
 
     ok(await send(alice, bob_c["actions"]["approve"]["href"], mode), mode, 200, bob_c["links"]["self"]["href"])
     ok(await send(alice, bob_c["actions"]["share"]["href"], mode,
@@ -111,6 +113,7 @@ async def test_every_owner_action(net, alice, bob, mode):
 
     await net.settle()
     b = (await get(bob, "/u/bob/connections"))["connections"][0]
+    b = await get(bob, b["links"]["self"]["href"])
     assert b["theirs"]["card"]["properties"]["tel"][0]["value"] == "+15555550101"
     ok(await send(bob, b["actions"]["refresh"]["href"], mode), mode, 200)
 

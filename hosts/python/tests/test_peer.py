@@ -4,7 +4,7 @@ import pytest
 
 from conftest import ALICE, BOB, FAKE, conform, vcf_ok
 from htidp_host.cards import digest
-from helpers import add, connect, invite, refetch, setup_alice, setup_bob
+from helpers import add, connect, invite, newest, refetch, setup_alice, setup_bob
 
 pytestmark = pytest.mark.anyio
 
@@ -163,8 +163,7 @@ async def test_leave_card_is_one_sided(net, alice):
     data = r.json()
     assert data["type"] == "connection" and "peer" not in data
     assert data["card"]["properties"]["name"] == ["Alice Example"]
-    conns = (await alice.get("/u/alice/connections")).json()["connections"]
-    c = conns[0]
+    c = await newest(alice, "alice")
     assert c["one-sided"] is True and "peer" not in c["links"]
     assert c["theirs"]["card"]["properties"] == {"name": ["Carol"], "tel": ["+15555550199"]}
     assert "refresh" not in c["actions"]
@@ -182,5 +181,5 @@ async def test_leave_card_with_review_is_pending(net, alice):
     inv = await invite(alice, review=True)
     r = await net.client(ALICE).post(inv["url"] + "/leave-card", data={"name": "Dan"})
     assert r.status_code == 201
-    c = (await alice.get("/u/alice/connections")).json()["connections"][0]
+    c = await newest(alice, "alice")
     assert c["state"] == "pending" and "approve" in c["actions"]

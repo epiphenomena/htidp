@@ -1,0 +1,15 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "owner-view-summary",
+  "description": "A view as the views list holds it: its id, name and entries, and a self link to the view, which carries the actions.",
+  "type": "object",
+  "required": ["type", "id", "name", "entries", "links", "actions"],
+  "properties": {
+    "type": { "const": "owner-view-summary" },
+    "id": { "type": "string", "pattern": "^[A-Za-z0-9_-]{1,64}$" },
+    "name": { "type": "string", "minLength": 1, "maxLength": 40 },
+    "entries": { "type": "array", "items": { "type": "string", "pattern": "^[A-Za-z0-9_-]{1,64}$" } },
+    "links": { "allOf": [{ "$ref": "links.json" }, { "required": ["self"] }] },
+    "actions": { "$ref": "actions.json", "description": "{} (12 §2): the actions are at self." }
+  }
+}

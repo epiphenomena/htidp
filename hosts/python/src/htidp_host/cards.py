@@ -92,6 +92,63 @@ def build_card(entries: list[dict], ids: list[str], fallback_name: str) -> dict:
     return {"type": ["h-card"], "properties": props}
 
 
+def _first(card, prop: str) -> tuple[str, dict]:
+    """The first value of a property that has text: its text, and its address parts if an adr."""
+    props = (card or {}).get("properties") or {}
+    raw = props.get(prop)
+    for v in raw if isinstance(raw, list) else []:
+        if isinstance(v, dict) and "h-x-labeled" in (v.get("type") or []):
+            inner = (v.get("properties") or {}).get("value") or []
+            v = inner[0] if inner else v.get("value", "")
+        if isinstance(v, dict) and "h-adr" in (v.get("type") or []):
+            parts = {p: x[0] for p in ADR_PARTS
+                     if isinstance(x := (v.get("properties") or {}).get(p), list) and x and isinstance(x[0], str) and x[0]}
+            text = ", ".join(parts.values()) or str(v.get("value", ""))
+            if text:
+                return text, parts
+            continue
+        text = str(v.get("value", "")) if isinstance(v, dict) else ("" if v is None else str(v))
+        if text:
+            return text, {}
+    return "", {}
+
+
+NANP = re.compile(r"^\+1(\d{3})(\d{3})(\d{4})$")
+
+
+def show_tel(text: str) -> str:
+    """North American numbers in the usual groups; any other number as written."""
+    m = NANP.match(re.sub(r"[\s().-]", "", text))
+    return f"+1 {m[1]}-{m[2]}-{m[3]}" if m else text
+
+
+def summary_line(card, note: str | None = None, limit: int = 120) -> str:
+    """12, section 7: one line for a list row. The first two of organisation, phone, email, web
+    site and town, the line the client drew from the card before step 4b; else the note."""
+    bits = []
+    for prop in ("org", "tel", "email", "url", "adr"):
+        text, parts = _first(card, prop)
+        if not text:
+            continue
+        if prop == "adr":
+            text = parts.get("locality") or text
+        elif prop == "url":
+            text = re.sub(r"/$", "", re.sub(r"^https?://", "", text))
+        elif prop == "tel":
+            text = show_tel(text)
+        bits.append(text)
+        if len(bits) == 2:
+            break
+    line = squash(" · ".join(bits)) or squash(note or "")
+    return line if len(line) <= limit else line[:limit - 1] + "…"
+
+
+def photo_of(card) -> str | None:
+    """The first photo of a card, when it is an https URL."""
+    text, _ = _first(card, "photo")
+    return text if text.startswith("https://") and len(text) <= 2048 and " " not in text else None
+
+
 def name_card(name: str) -> dict:
     return {"type": ["h-card"], "properties": {"name": [name]}}
 

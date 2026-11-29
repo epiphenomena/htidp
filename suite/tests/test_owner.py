@@ -254,3 +254,33 @@ def test_invite_revoke(alice, visitor):
     alice.get(inv.self_url, expect=404)
     assert inv["id"] not in [i["id"] for i in flows.invites(alice).items("invites")]
     visitor.post(page.action("leave-card"), {"name": "Late"}, expect=410)
+
+
+# -- lists of summaries (12 §2) -----------------------------------------------------------------
+
+def test_list_items_carry_no_actions(pair, alice):
+    """The connections and views lists hold summaries: no actions; the whole item is at self."""
+    for res, member, whole in ((flows.connections(alice), "connections", "owner-connection"),
+                               (flows.views(alice), "views", "owner-view")):
+        items = res.items(member)
+        assert items, f"{member} is empty"
+        for it in items:
+            assert it.type == whole + "-summary", f"an item of {member} is {it.type}, not {whole}-summary"
+            assert it.get("actions") == {}, f"an item of {member} shows {sorted(it.get('actions') or {})}"
+        full = alice.get(items[0].self_url)
+        assert full.type == whole and full["actions"], f"{items[0].self_url} shows no actions"
+    mine = flows.find_connection(alice, side=pair.a_side)
+    assert mine is not None, "a summary is found by its side link"
+    theirs = mine["theirs"]
+    assert theirs["name"] == pair.a["theirs"]["name"]
+    assert "card" not in theirs  # the note stays (spec decision 45)
+    assert len(theirs.get("summary", "")) <= 120
+
+
+def test_list_etag_follows_a_summary(pair, alice):
+    """12 §2: a list's ETag changes when any summary in it changes."""
+    before = flows.connections(alice).response.headers["etag"]
+    alice.act(pair.fresh().a, "rename", {"petname": "Renamed " + secrets.token_hex(3)})
+    after = flows.connections(alice)
+    assert after.response.headers["etag"] != before
+    assert after.item("connections", id=pair.a["id"])["petname"].startswith("Renamed ")

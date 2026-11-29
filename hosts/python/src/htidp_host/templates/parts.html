@@ -114,3 +114,51 @@
 {{ form("remove", a.remove, "Remove") }}
 {% endif %}
 {% endmacro %}
+
+{# Summaries (12, section 2): what a list row shows and a self link; the actions are at self. #}
+
+{% macro view_summary(v, labels) %}
+  <h2>View: {{ title(member("name", v.name), v.links.self.href) }}</h2>
+  <p>Id: {{ member("id", v.id, "code") }}.
+{%- if v.entries %} Entries:
+{%- for id in v.entries %}{% if not loop.first %},{% endif %}
+    <data data-member="entries" value="{{ id }}">{{ labels.get(id, id) }}</data>
+{%- endfor %}.
+{%- else %} No entries.{% endif %}</p>
+{% endmacro %}
+
+{% macro connection_summary(c) %}
+{% set t = c.theirs %}
+{% if c.petname %}
+  <h2>{{ title(member("petname", c.petname), c.links.self.href) }}</h2>
+{% else %}
+  <h2>{{ title(t.name, c.links.self.href) }}</h2>
+{% endif %}
+  <p>Connection {{ member("id", c.id, "code") }}: {{ member("state", c.state) }}.
+    One-sided: {{ member("one-sided", c["one-sided"]) }}.</p>
+  <div data-member="theirs">
+    <p>{% if t.photo %}<data data-member="photo" value="{{ t.photo }}"><img src="{{ t.photo }}" alt="" width="48" height="48"></data>
+    {% endif %}Their side: {{ member("name", t.name) }}{% if t.state %}, {{ member("state", t.state) }}{% endif %}.
+{%- if t.summary %} {{ member("summary", t.summary) }}.{% endif %}
+{%- if t.note %} Note: {{ member("note", t.note) }}{% endif %}
+{%- if t.fetched %} Fetched {{ when("fetched", t.fetched) }}.{% endif %}</p>
+  </div>
+{% if c.was %}
+  <p>Earlier URLs of your side:</p>
+  <ul>
+{% for url in c.was %}
+    <li data-member="was">{{ url }}</li>
+{% endfor %}
+  </ul>
+{% endif %}
+{% if c.links.side or c.links.peer %}
+  <ul>
+{% if c.links.side %}
+    <li>Your side: <a rel="side" href="{{ c.links.side.href }}">{{ c.links.side.href }}</a></li>
+{% endif %}
+{% if c.links.peer %}
+    <li>Their side: <a rel="peer" href="{{ c.links.peer.href }}">{{ c.links.peer.href }}</a></li>
+{% endif %}
+  </ul>
+{% endif %}
+{% endmacro %}

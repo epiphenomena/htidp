@@ -230,6 +230,61 @@ The brief is `bearings/steps/02-python-host.md`. Building `hosts/python` turned 
     that resolves to a refused address is found only on connecting, and is `502`. *Why:* the
     cause is in the URL the owner typed, and two hosts should answer it alike. (12 §7)
 
+### 2026-11-29 Step 4b: lists carry summaries
+
+The brief is `bearings/steps/04b-list-summaries.md`. Step 4 found that every item of the
+connections list carried the whole connection, `share` included, with one option per card
+entry in each of `also` and `except`. The list grew as connections times entries: at 200
+connections and 100 entries the Python host served 2,546,790 bytes of JSON and 4,594,285 of
+HTML.
+
+39. **Some lists hold summaries.** A summary is what a list screen needs and a `self` link to the
+    full item, which carries the actions and their options. *Why:* an action belongs where it
+    can be used (00 §9), and a list row is not that place; a list should grow with its length
+    and nothing else. (00 §3; 12 §2)
+40. **A summary has a type of its own.** It is the item's `type` with `-summary` added, and its
+    `actions` is `{}`. *Why:* a nested item needs a `data-type` for its `self` link to belong to
+    it rather than to the list (00 §4, rules 2 and 8). Keeping the item's own type would break
+    "a GET of its `self` gives the same object", and a reader could not tell a cut-down item from
+    a whole one. A type that is not known is skipped (00 §8), which is the right thing for a
+    reader that expects whole items. (00 §3; 12 §2; names.md)
+41. **Which lists.** The connections list and the views list hold summaries: the `share` action
+    of a connection and the `update` action of a view each carry one option per entry. The card's
+    entries and the invites are held whole: an entry's `update` has fixed fields, and an invite's
+    `revoke` has none, so neither grows with anything but the item. A view summary is the view
+    less its actions: `id`, `name`, `entries`. The lists' own actions (`accept`, `create`) keep
+    their options; there is one of each per list. (12 §2, §5, §7)
+42. **What a connection summary carries.** `id`, `state`, `one-sided`, `petname`, and `theirs`
+    with `name`, `state`, `fetched`, `summary` and `photo`. Two of these depart from the brief
+    (below, "Where the brief was changed", 7 and 8): `photo` and `fetched` sit inside `theirs`
+    with `summary`, where `fetched` already was, so that a summary is a subset of the item at
+    the same paths and one client function reads both. And the summary also keeps the links
+    `side` and `peer` and the list `was`, which the brief did not list. *Why:* the move (12 §8, steps 3 and 4) and any client
+    that finds a connection by its side would otherwise GET every item; these are a few URLs
+    each, bounded per item. Left out: `name`, `view`, `also`, `except`, `created` and
+    `theirs.card`. (`theirs.note` was left out too, until 45.) (12 §7)
+43. **The `summary` line is the host's.** At most 120 code points, made from their card; when the
+    card gives nothing the host MAY use `theirs.note`. The Python host takes the first two of
+    organisation, phone, email, web site and address town, joined by ` · `, with a North
+    American phone number grouped as `+1 512-555-0117` and a web site without `https://`.
+    *Why:* that is the line the client drew before, so the contacts list looks the same; a
+    client shows the line as it is, so hosts may differ. (12 §7)
+44. **No paging at level 1.** *Why:* with summaries a list grows with its length alone. At 200
+    connections and 100 entries the Python host now serves 74,532 bytes of JSON (about 370 a
+    connection) and 153,537 of HTML, a thirtieth of before, so even a large address book is a few
+    hundred KB. Paging can be
+    added later as a `next` link on the list, by must-ignore (00 §8): a reader that does not
+    know the link reads the list as before and breaks on nothing. It sees only the first page,
+    so a host would page only a list too long to serve whole. (12 §2)
+45. **The summary keeps `theirs.note`.** At most 240 characters an item. *Why:* people search
+    their contacts for where they met ("bike swap"), and a list of summaries without the note
+    could not find it without a GET for every contact. (12 §7)
+46. **A connection's display name is the same rule in list and item:** the petname, else
+    `theirs.name`, else the name on their card. This is a client rule, not a protocol one; the
+    host does not rewrite `theirs.name`, which keeps meaning the name their side gives. *Why:*
+    the list holds no card, so a rule that preferred the card's name showed one name in the
+    list and another on the contact screen. (client/js/parts.js)
+
 ## Where the brief was changed, and why
 
 The brief is `bearings/steps/01-spec-level-1.md`. In six places the specification does not do
@@ -248,6 +303,16 @@ what it says.
 6. **`u-email`.** The usual h-card markup parses to `mailto:alice@a.example`. The card uses
    `p-email` and `p-tel`. (11 §2)
 
+Step 4b (`bearings/steps/04b-list-summaries.md`) is changed in two places:
+
+7. **`photo` and `fetched` sit in `theirs`.** The brief puts them on the summary itself, beside
+   `links.self`. They describe the other person, and `fetched` was already `theirs.fetched` on
+   the connection; at the same paths one client function reads a summary or a whole
+   connection. (42; 12 §7)
+8. **The summary keeps `side`, `peer` and `was`.** The brief does not list them. Without them a
+   client that finds a connection by its side, as the move does, would GET every item. (42;
+   12 §7, §8)
+
 ## Known to be thin
 
 - A leaked side URL lets its holder read the card, end the connection, and take it over with
@@ -255,7 +320,6 @@ what it says.
   person's fetches fail and their copy grows old without warning. Nothing at this level stops
   that. (10 §9)
 - Entries cannot be reordered.
-- There are no HTML examples for `owner`, `owner-views`, `owner-invites`, `owner-connections` or
-  the problem page. The checker's vCard reader handles the properties of 11 §7 only, and does
+- There are no HTML examples for `owner`, `owner-views`, `owner-invites` or the problem page. The checker's vCard reader handles the properties of 11 §7 only, and does
   not check parameter order or case beyond what it reads.
 - How an owner signs in is left to the host.

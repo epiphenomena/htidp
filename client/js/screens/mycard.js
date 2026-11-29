@@ -9,7 +9,9 @@ const HINT = { tel: "+15555550100", email: "name@example.org", url: "https://", 
 export default async function mycard(ctx) {
   const [card, views] = await Promise.all([ctx.list("card"), ctx.list("views")]);
   const entries = (card.entries || []).filter((e) => e && e.id);
-  const vs = (views.views || []).filter((v) => v && v.id);
+  // The list holds summaries (12 §2); each view's update and remove are at its self.
+  const vs = await Promise.all((views.views || []).filter((v) => v && v.id)
+    .map((v) => (v.links?.self?.href ? ctx.get(v.links.self.href).catch(() => v) : v)));
   const run = async (p, done) => {
     try { await p; if (done) toast(done); } catch (e) { toast(e.message, "error"); }
     ctx.redraw();

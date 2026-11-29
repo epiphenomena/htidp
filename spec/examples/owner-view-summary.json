@@ -1,0 +1,8 @@
+{
+  "type": "owner-view-summary",
+  "id": "v2",
+  "name": "Friends",
+  "entries": ["e1", "e2", "e3", "e5"],
+  "links": { "self": { "href": "https://a.example/me/views/v2" } },
+  "actions": {}
+}

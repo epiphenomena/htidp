@@ -14,7 +14,7 @@ different hosts. This directory specifies it.
 | [names.md](names.md)                   | Every link, action, `type`, member and field, one line each.    |
 | [decisions.md](decisions.md)           | What was decided while writing this, and why.                   |
 | [schemas/](schemas/)                   | A JSON Schema (2020-12) for every resource and every request.   |
-| [examples/](examples/)                 | A JSON example of each; HTML examples of the invite, the side, the owner's card, a view and a connection; vCard examples of the side. |
+| [examples/](examples/)                 | A JSON example of each; HTML examples of the invite, the side, the owner's card, a view, a connection and the connections list; vCard examples of the side. |
 | [check.py](check.py)                   | Checks every example against its schema, and each HTML and vCard example against its JSON twin. |
 
 Read 00 first. To build a host, read 10, 11 and 12. To build a client, read 12 and 11.

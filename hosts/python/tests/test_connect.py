@@ -4,7 +4,7 @@ import pytest
 
 from conftest import ALICE, BOB, FAKE, conform, vcf_ok
 from htidp_host.cards import digest
-from helpers import connect, invite, refetch, setup_alice, setup_bob
+from helpers import connect, invite, newest, refetch, setup_alice, setup_bob
 
 pytestmark = pytest.mark.anyio
 
@@ -91,7 +91,7 @@ async def test_handshake_both_ways(net, alice, bob):
     assert a2["theirs"]["note"] == "From Bob"
     assert a2["theirs"]["card"]["properties"]["name"] == ["Bob Sample"]
     await net.tick(1)
-    b2 = (await bob.get("/u/bob/connections")).json()["connections"][0]
+    b2 = await newest(bob, "bob")
     assert b2["theirs"]["name"] == "Alice E." and b2["state"] == "active"
     assert b2["theirs"]["card"]["properties"] == {"name": ["Alice E."]}  # v3 (Work) holds no entries
     await conform(bob, "/u/bob/connections")
@@ -111,10 +111,12 @@ async def test_connect_is_idempotent(net, alice, fake):
     listed = (await alice.get("/u/alice/invites")).json()["invites"]
     assert listed[0]["uses-left"] == 2
     conns = (await alice.get("/u/alice/connections")).json()["connections"]
-    assert len(conns) == 1 and conns[0]["theirs"]["note"] == "hi"
+    assert len(conns) == 1 and conns[0]["theirs"]["summary"] == "hi"  # no card yet: the note
+    conn = await refetch(alice, conns[0])
+    assert conn["theirs"]["note"] == "hi"
 
     # A repeat after the connection ended answers 410.
-    await alice.post(conns[0]["actions"]["end"]["href"])
+    await alice.post(conn["actions"]["end"]["href"])
     again = await visitor.post(inv["url"] + "/connect", json={"side": side, "name": "Bob"})
     assert again.status_code == 410
 
@@ -167,11 +169,11 @@ async def test_peer_link_absent_then_present(net, alice, fake):
     fake.set("/c/bobsidebobsidebobside1", 200, side_body())  # no peer yet
     mine = await start_check(net, alice, fake)
     await net.tick(1)
-    conn = (await alice.get("/u/alice/connections")).json()["connections"][0]
+    conn = await newest(alice, "alice")
     assert conn["state"] == "active" and "card" not in conn["theirs"]
     fake.set("/c/bobsidebobsidebobside1", 200, side_body(digest(mine)))
     await net.tick(5)
-    conn = (await alice.get("/u/alice/connections")).json()["connections"][0]
+    conn = await newest(alice, "alice")
     assert conn["state"] == "active"
     assert conn["theirs"]["card"]["properties"]["name"] == ["Bob Fake"]
 

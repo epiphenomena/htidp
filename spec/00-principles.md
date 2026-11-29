@@ -56,8 +56,10 @@ A resource is a JSON object with these members:
 - Every `href` in JSON is an absolute URL.
 - `links.self.href` is the URL of the resource itself.
 - An object nested in a list (an entry in the owner's card, a connection in the list of
-  connections) is a resource too when it has a `type`: it has its own `links` and `actions`,
-  and a GET of its `self` gives the same object.
+  connections) is a resource too when it has a `type`: it has its own `links` and `actions`.
+  Either a GET of its `self` gives the same object, or it is a **summary** of the object there:
+  its `type` ends in `-summary`, and its `actions` is `{}` ([12-owner.md](12-owner.md),
+  section 2).
 - A member that has no value is left out. It is never `null`.
 
 An action is something the holder of the resource may do. Every action is a POST to its `href`.
@@ -200,8 +202,9 @@ Examples with real markup: [examples/invite.html](examples/invite.html),
 [examples/connection.active.html](examples/connection.active.html),
 [examples/connection.labelled.html](examples/connection.labelled.html), and for the owner
 interface [examples/owner-card.html](examples/owner-card.html),
-[examples/owner-view.html](examples/owner-view.html) and
-[examples/owner-connection.html](examples/owner-connection.html).
+[examples/owner-view.html](examples/owner-view.html),
+[examples/owner-connection.html](examples/owner-connection.html) and, for a list of summaries,
+[examples/owner-connections.html](examples/owner-connections.html).
 
 ## 5. Action requests
 

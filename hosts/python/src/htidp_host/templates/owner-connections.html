@@ -12,8 +12,8 @@
 {% if r.connections %}
 <ul>
 {% for c in r.connections %}
-<li data-member="connections" data-type="owner-connection">
-{{ parts.connection(c, true, labels, views) }}
+<li data-member="connections" data-type="owner-connection-summary">
+{{ parts.connection_summary(c) }}
 </li>
 {% endfor %}
 </ul>

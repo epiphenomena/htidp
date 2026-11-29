@@ -2,144 +2,58 @@
   "type": "owner-connections",
   "connections": [
     {
-      "type": "owner-connection",
+      "type": "owner-connection-summary",
+      "id": "k3",
+      "state": "pending",
+      "one-sided": false,
+      "theirs": {
+        "state": "active",
+        "name": "Dana Rivers",
+        "summary": "Rivers Cycle Repair · +1 555-555-0177",
+        "photo": "https://d.example/p/Qe7wK2nV9xLb4TfM8sRc1A.jpg",
+        "fetched": "2026-11-30T08:02:19Z"
+      },
+      "links": {
+        "self": { "href": "https://a.example/me/connections/k3" },
+        "side": { "href": "https://a.example/c/Lw3nR8tYb5Hq1VzK6mPd2X" },
+        "peer": { "href": "https://d.example/c/Vy6pT1kMx4Nc9QrH2wBz7S" }
+      },
+      "actions": {}
+    },
+    {
+      "type": "owner-connection-summary",
       "id": "k1",
       "state": "active",
-      "name": "Alice",
+      "one-sided": false,
+      "petname": "Bob (bikes)",
       "theirs": {
         "state": "active",
         "name": "Bob",
-        "note": "Bob from the bike swap.",
-        "card": {
-          "type": ["h-card"],
-          "properties": {
-            "name": ["Bob Sample"],
-            "tel": ["+15555550142"],
-            "email": ["bob@b.example"]
-          }
-        },
+        "summary": "+1 555-555-0142 · bob@b.example",
         "fetched": "2026-11-30T09:15:00Z"
       },
-      "petname": "Bob (bikes)",
-      "view": "v2",
-      "also": ["e4"],
-      "except": ["e5"],
-      "one-sided": false,
-      "created": "2026-11-29T18:31:10Z",
       "links": {
         "self": { "href": "https://a.example/me/connections/k1" },
         "side": { "href": "https://a.example/c/p7Qm2VxK9sJd4LwT8nRb6g" },
         "peer": { "href": "https://b.example/c/Xh5cN1tGy8Wq3ZfB7mKa2Q" }
       },
-      "actions": {
-        "share": {
-          "href": "https://a.example/me/connections/k1/share",
-          "fields": {
-            "view": {
-              "type": "text",
-              "options": [
-                { "value": "v1", "label": "Everyone" },
-                { "value": "v2", "label": "Friends" },
-                { "value": "v3", "label": "Work" }
-              ]
-            },
-            "also": {
-              "type": "list",
-              "options": [
-                { "value": "e1", "label": "name: Alice Example" },
-                { "value": "e2", "label": "tel (mobile): +15555550100" },
-                { "value": "e3", "label": "email: alice@a.example" },
-                { "value": "e4", "label": "email (work): alice@work.example" },
-                { "value": "e5", "label": "adr (home): 1 Main Street, Springfield, IL, 62701, USA" }
-              ]
-            },
-            "except": {
-              "type": "list",
-              "options": [
-                { "value": "e1", "label": "name: Alice Example" },
-                { "value": "e2", "label": "tel (mobile): +15555550100" },
-                { "value": "e3", "label": "email: alice@a.example" },
-                { "value": "e4", "label": "email (work): alice@work.example" },
-                { "value": "e5", "label": "adr (home): 1 Main Street, Springfield, IL, 62701, USA" }
-              ]
-            }
-          }
-        },
-        "rename": {
-          "href": "https://a.example/me/connections/k1/rename",
-          "fields": { "petname": { "type": "text", "max": 80 } }
-        },
-        "refresh": { "href": "https://a.example/me/connections/k1/refresh", "fields": {} },
-        "end": { "href": "https://a.example/me/connections/k1/end", "fields": {} }
-      }
+      "actions": {}
     },
     {
-      "type": "owner-connection",
+      "type": "owner-connection-summary",
       "id": "k2",
       "state": "active",
-      "name": "Alice",
+      "one-sided": true,
       "theirs": {
         "name": "Carol Visitor",
-        "note": "I have the blue road bike.",
-        "card": {
-          "type": ["h-card"],
-          "properties": {
-            "name": ["Carol Visitor"],
-            "tel": ["+15555550123"],
-            "email": ["carol@c.example"]
-          }
-        },
+        "summary": "+1 555-555-0123 · carol@c.example",
         "fetched": "2026-11-29T19:02:44Z"
       },
-      "view": "v2",
-      "also": [],
-      "except": [],
-      "one-sided": true,
-      "created": "2026-11-29T19:02:44Z",
       "links": {
         "self": { "href": "https://a.example/me/connections/k2" },
         "side": { "href": "https://a.example/c/Gd8sW4nPz1Lk6VtY3hQx9A" }
       },
-      "actions": {
-        "share": {
-          "href": "https://a.example/me/connections/k2/share",
-          "fields": {
-            "view": {
-              "type": "text",
-              "options": [
-                { "value": "v1", "label": "Everyone" },
-                { "value": "v2", "label": "Friends" },
-                { "value": "v3", "label": "Work" }
-              ]
-            },
-            "also": {
-              "type": "list",
-              "options": [
-                { "value": "e1", "label": "name: Alice Example" },
-                { "value": "e2", "label": "tel (mobile): +15555550100" },
-                { "value": "e3", "label": "email: alice@a.example" },
-                { "value": "e4", "label": "email (work): alice@work.example" },
-                { "value": "e5", "label": "adr (home): 1 Main Street, Springfield, IL, 62701, USA" }
-              ]
-            },
-            "except": {
-              "type": "list",
-              "options": [
-                { "value": "e1", "label": "name: Alice Example" },
-                { "value": "e2", "label": "tel (mobile): +15555550100" },
-                { "value": "e3", "label": "email: alice@a.example" },
-                { "value": "e4", "label": "email (work): alice@work.example" },
-                { "value": "e5", "label": "adr (home): 1 Main Street, Springfield, IL, 62701, USA" }
-              ]
-            }
-          }
-        },
-        "rename": {
-          "href": "https://a.example/me/connections/k2/rename",
-          "fields": { "petname": { "type": "text", "max": 80 } }
-        },
-        "end": { "href": "https://a.example/me/connections/k2/end", "fields": {} }
-      }
+      "actions": {}
     }
   ],
   "links": {

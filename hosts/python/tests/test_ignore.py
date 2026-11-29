@@ -4,7 +4,7 @@ import pytest
 
 from conftest import ALICE, BOB, FAKE
 from htidp_host.cards import digest
-from helpers import connect, invite, setup_alice, setup_bob
+from helpers import connect, invite, newest, setup_alice, setup_bob
 
 pytestmark = pytest.mark.anyio
 
@@ -45,7 +45,7 @@ async def test_unknown_members_actions_and_properties_from_a_peer(net, alice, fa
                     "end": {"href": side + "/end", "fields": {"reason": {"type": "text"}}}}},
         headers={"Cache-Control": "private, max-age=600, stale-while-revalidate=5"})
     await net.tick(1)
-    conn = (await alice.get("/u/alice/connections")).json()["connections"][0]
+    conn = await newest(alice, "alice")
     assert conn["state"] == "active"
     props = conn["theirs"]["card"]["properties"]
     assert props["name"] == ["Future Person"]
@@ -73,7 +73,7 @@ async def test_bad_card_and_unknown_state_from_a_peer(net, alice, fake):
         "card": {"type": ["h-card"], "properties": {"name": [{"weird": True}]}},
         "links": {"self": {"href": side}}, "actions": {"end": {"href": side + "/end"}}})
     await net.tick(1)
-    conn = (await alice.get("/u/alice/connections")).json()["connections"][0]
+    conn = await newest(alice, "alice")
     assert conn["state"] == "active"
     assert conn["theirs"]["state"] == "pending" and conn["theirs"]["name"] == "Odd Person"
     assert "card" not in conn["theirs"]

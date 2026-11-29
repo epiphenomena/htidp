@@ -39,7 +39,7 @@ export default async function contact(ctx, idParam) {
   const subs = [conn.petname && realName && realName !== conn.petname ? realName : null,
     [values(card, "job-title")[0]?.text, values(card, "org")[0]?.text].filter(Boolean).join(", ") || null].filter(Boolean);
   const hero = h("div", { class: "hero" },
-    avatar(realName || name, photoUrl(card), "lg"),
+    avatar(conn.theirs?.name || realName || name, photoUrl(card), "lg"),
     h("h1", null, name),
     subs.length ? h("p", { class: "sub" }, subs.join(" · ")) : null,
     h("div", { class: "badges" }, badgeFor(conn)),

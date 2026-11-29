@@ -90,7 +90,8 @@ def seed_person(key):
         prop, _, label = spec.partition(":")
         return [e["id"] for e in card["entries"] if e["property"] == prop and (not label or e["label"] == label)]
 
-    have = {v["name"]: v for v in o.list("views")["views"]}
+    # The views list holds summaries (12 §2): a view's actions are at its self.
+    have = {v["name"]: o.get(v["links"]["self"]["href"]) for v in o.list("views")["views"]}
     vlist = o.list("views")
     for vname, specs in views.items():
         ids = [i for s in specs for i in pick(s)]
@@ -115,7 +116,9 @@ def accept(o, url, view, note=""):
 
 
 def conn_with(o, name):
-    return next(c for c in o.list("connections")["connections"] if c.get("theirs", {}).get("name") == name)
+    """The whole connection, for its actions: the list holds summaries (12 §2)."""
+    c = next(c for c in o.list("connections")["connections"] if c.get("theirs", {}).get("name") == name)
+    return o.get(c["links"]["self"]["href"])
 
 
 def main():
@@ -144,7 +147,7 @@ def main():
     invite(alice, "Friends", uses=1, expires=86400)
     for c in alice.list("connections")["connections"]:
         theirs = c.get("theirs") or {}
-        print(f"{c.get('petname') or theirs.get('name') or c['name']:<18} {c['state']:<8} theirs={theirs.get('state')} one-sided={c['one-sided']}")
+        print(f"{c.get('petname') or theirs.get('name') or c['id']:<18} {c['state']:<8} theirs={theirs.get('state')} one-sided={c['one-sided']}")
 
 
 if __name__ == "__main__":

@@ -8,8 +8,8 @@
 
 <ul>
 {% for v in r.views %}
-<li data-member="views" data-type="owner-view">
-{{ parts.view(v, true, labels) }}
+<li data-member="views" data-type="owner-view-summary">
+{{ parts.view_summary(v, labels) }}
 </li>
 {% endfor %}
 </ul>

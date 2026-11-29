@@ -55,7 +55,8 @@ export function badgeFor(conn) {
 }
 
 export function displayName(conn) {
-  return conn.petname || values(conn.theirs?.card, "name")[0]?.text || conn.theirs?.name || "(no name)";
+  // The same rule in the list (summaries carry no card) and on the contact screen.
+  return conn.petname || conn.theirs?.name || values(conn.theirs?.card, "name")[0]?.text || "(no name)";
 }
 
 export function isEnded(conn) { return conn.state === "ended" || conn.theirs?.state === "ended"; }

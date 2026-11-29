@@ -48,15 +48,22 @@ async def connect(net, alice, bob, *, review: bool = False, tick: bool = True) -
     theirs = r.json()
     if tick:
         await net.tick(1)
-    mine = (await alice.get("/u/alice/connections")).json()["connections"][0]
+    mine = await newest(alice, "alice")
     theirs = (await bob.get(theirs["links"]["self"]["href"])).json()
     return mine, theirs
 
 
 async def refetch(client, conn: dict) -> dict:
+    """The whole resource at `self`: a list holds summaries, without actions (12, section 2)."""
     r = await client.get(conn["links"]["self"]["href"])
     assert r.status_code == 200, r.text
     return r.json()
 
 
-__all__ = ["ALICE", "BOB", "add", "setup_alice", "setup_bob", "invite", "connect", "refetch"]
+async def newest(client, account: str) -> dict:
+    """The newest connection, whole: the list's first summary, then its `self`."""
+    item = (await client.get(f"/u/{account}/connections")).json()["connections"][0]
+    return await refetch(client, item)
+
+
+__all__ = ["ALICE", "BOB", "add", "setup_alice", "setup_bob", "invite", "connect", "refetch", "newest"]

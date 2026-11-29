@@ -17,10 +17,12 @@ Numbers in brackets say where the name is defined: 00, 10, 11, 12 and the sectio
 | `owner-entry`       | One value of one property on the owner's card.           | 12 §4   |
 | `owner-views`       | The list of views.                                       | 12 §5   |
 | `owner-view`        | A named set of entries.                                  | 12 §5   |
+| `owner-view-summary` | A view as the views list holds it, without actions.     | 12 §5   |
 | `owner-invites`     | The list of the owner's usable invites.                  | 12 §6   |
 | `owner-invite`      | One invite, as its owner sees it.                        | 12 §6   |
 | `owner-connections` | The list of the owner's connections.                     | 12 §7   |
 | `owner-connection`  | One connection, as its owner sees it.                    | 12 §7   |
+| `owner-connection-summary` | A connection as the connections list holds it: a list row and a `self` link, without actions. | 12 §7 |
 | `export`            | A dump of an owner's card, views and connections.        | 12 §8   |
 
 Inside a card, `type` is a list, as microformats2 has it:
@@ -44,14 +46,14 @@ Inside a card, `type` is a list, as microformats2 has it:
 | name          | on                                    | target                                              | where  |
 |---------------|---------------------------------------|-----------------------------------------------------|--------|
 | `self`        | every resource                        | The resource itself.                                | 00 §3  |
-| `peer`        | `owner-connection`                    | The other person's side of this connection. A side (`connection`) never has this link; it has the `peer` member. | 12 §7  |
+| `peer`        | `owner-connection`, `owner-connection-summary` | The other person's side of this connection. A side (`connection`) never has this link; it has the `peer` member. | 12 §7  |
 | `vcard`       | `invite`, `connection`                | The card as vCard, whatever `Accept` says.          | 11 §7  |
 | `owner`       | every owner resource but `owner`      | The owner resource.                                 | 12 §2  |
 | `card`        | `owner`                               | The `owner-card`.                                   | 12 §3  |
 | `views`       | `owner`                               | The `owner-views`.                                  | 12 §3  |
 | `invites`     | `owner`                               | The `owner-invites`.                                | 12 §3  |
 | `connections` | `owner`                               | The `owner-connections`.                            | 12 §3  |
-| `side`        | `owner-connection`                    | My side of the connection, as the peer sees it.     | 12 §7  |
+| `side`        | `owner-connection`, `owner-connection-summary` | My side of the connection, as the peer sees it. | 12 §7  |
 
 ## Action names
 
@@ -176,9 +178,9 @@ Card properties, each a list:
 | `property`    | `owner-entry`                      | string: a card property                                | 12 §4 |
 | `value`       | `owner-entry`                      | string, or for `adr` an object of address parts        | 12 §4 |
 | `label`       | `owner-entry`                      | string: the label                                      | 12 §4 |
-| `views`       | `owner-views`                      | list of `owner-view`                                   | 12 §5 |
-| `name`        | `owner-view`                       | string: the view's name                                | 12 §5 |
-| `entries`     | `owner-view`                       | list of entry ids                                      | 12 §5 |
+| `views`       | `owner-views`                      | list of `owner-view-summary`                           | 12 §5 |
+| `name`        | `owner-view`, `owner-view-summary` | string: the view's name                                | 12 §5 |
+| `entries`     | `owner-view`, `owner-view-summary` | list of entry ids                                      | 12 §5 |
 | `invites`     | `owner-invites`                    | list of `owner-invite`                                 | 12 §6 |
 | `url`         | `owner-invite`                     | URL: the invite URL to hand over                       | 12 §6 |
 | `name`        | `owner-invite`                     | string: the name the invite shows                      | 12 §6 |
@@ -188,15 +190,15 @@ Card properties, each a list:
 | `uses-left`   | `owner-invite`                     | integer                                                | 12 §6 |
 | `expires`     | `owner-invite`                     | time                                                   | 12 §6 |
 | `created`     | `owner-invite`, `owner-connection` | time                                                   | 12 §6 |
-| `connections` | `owner-connections`                | list of `owner-connection`                             | 12 §7 |
-| `state`       | `owner-connection`                 | `pending`, `active` or `ended`: the state of my side   | 12 §7 |
+| `connections` | `owner-connections`                | list of `owner-connection-summary`                     | 12 §7 |
+| `state`       | `owner-connection`, `owner-connection-summary` | `pending`, `active` or `ended`: the state of my side | 12 §7 |
 | `name`        | `owner-connection`                 | string: what I call myself on my side                  | 12 §7 |
-| `theirs`      | `owner-connection`                 | object: what I know of them                            | 12 §7 |
-| `petname`     | `owner-connection`                 | string: my private name for them                       | 12 §7 |
+| `theirs`      | `owner-connection`, `owner-connection-summary` | object: what I know of them                | 12 §7 |
+| `petname`     | `owner-connection`, `owner-connection-summary` | string: my private name for them           | 12 §7 |
 | `also`        | `owner-connection`                 | list of entry ids shared beyond the view               | 12 §7 |
 | `except`      | `owner-connection`                 | list of entry ids withheld from the view               | 12 §7 |
-| `one-sided`   | `owner-connection`                 | boolean: a visitor who left a card                     | 12 §7 |
-| `was`         | `owner-connection`                 | list of URLs my side had before a move                 | 12 §8 |
+| `one-sided`   | `owner-connection`, `owner-connection-summary` | boolean: a visitor who left a card         | 12 §7 |
+| `was`         | `owner-connection`, `owner-connection-summary` | list of URLs my side had before a move     | 12 §8 |
 
 Members of `theirs`:
 
@@ -207,6 +209,8 @@ Members of `theirs`:
 | `note`    | string: the note that came with them           | 12 §7 |
 | `card`    | card: theirs, as last fetched or as left       | 12 §7 |
 | `fetched` | time: when their side last answered            | 12 §7 |
+| `summary` | string: one line about them, made by the host; in a summary only | 12 §7 |
+| `photo`   | URL: their card's first `https` photo; in a summary only | 12 §7 |
 
 Members of `export` beyond those above:
 
@@ -264,9 +268,9 @@ A page writes every scalar member as text (00 §4). A reader knows the rest from
 | kind                        | members                                                                      |
 |-----------------------------|------------------------------------------------------------------------------|
 | integer                     | `uses-left` (`owner-invite`); `status`, `peer-status` (error)               |
-| boolean                     | `review` (`owner-invite`); `one-sided` (`owner-connection`)                 |
-| list, always carried        | `entries` (`owner-card`, `owner-view`); `views` (`owner-views`); `invites` (`owner-invites`); `connections` (`owner-connections`); `also`, `except` (`owner-connection`); `entries`, `views`, `connections` (`export`) |
-| list, may be absent         | `was` (`owner-connection`); `errors` (error)                                 |
+| boolean                     | `review` (`owner-invite`); `one-sided` (`owner-connection`, `owner-connection-summary`) |
+| list, always carried        | `entries` (`owner-card`, `owner-view`, `owner-view-summary`); `views` (`owner-views`); `invites` (`owner-invites`); `connections` (`owner-connections`); `also`, `except` (`owner-connection`); `entries`, `views`, `connections` (`export`) |
+| list, may be absent         | `was` (`owner-connection`, `owner-connection-summary`); `errors` (error)     |
 
 An always-carried list with no elements in a page is the empty list; a list that may be absent
 is absent (00 §4, rule 5). Inside a card, the microformats2 parsing rules apply instead.

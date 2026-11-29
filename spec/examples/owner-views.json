@@ -2,82 +2,28 @@
   "type": "owner-views",
   "views": [
     {
-      "type": "owner-view",
+      "type": "owner-view-summary",
       "id": "v1",
       "name": "Everyone",
       "entries": ["e1"],
       "links": { "self": { "href": "https://a.example/me/views/v1" } },
-      "actions": {
-        "update": {
-          "href": "https://a.example/me/views/v1/update",
-          "fields": {
-            "name": { "type": "text", "max": 40 },
-            "entries": {
-              "type": "list",
-              "options": [
-                { "value": "e1", "label": "name: Alice Example" },
-                { "value": "e2", "label": "tel (mobile): +15555550100" },
-                { "value": "e3", "label": "email: alice@a.example" },
-                { "value": "e4", "label": "email (work): alice@work.example" },
-                { "value": "e5", "label": "adr (home): 1 Main Street, Springfield, IL, 62701, USA" }
-              ]
-            }
-          }
-        },
-        "remove": { "href": "https://a.example/me/views/v1/remove", "fields": {} }
-      }
+      "actions": {}
     },
     {
-      "type": "owner-view",
+      "type": "owner-view-summary",
       "id": "v2",
       "name": "Friends",
       "entries": ["e1", "e2", "e3", "e5"],
       "links": { "self": { "href": "https://a.example/me/views/v2" } },
-      "actions": {
-        "update": {
-          "href": "https://a.example/me/views/v2/update",
-          "fields": {
-            "name": { "type": "text", "max": 40 },
-            "entries": {
-              "type": "list",
-              "options": [
-                { "value": "e1", "label": "name: Alice Example" },
-                { "value": "e2", "label": "tel (mobile): +15555550100" },
-                { "value": "e3", "label": "email: alice@a.example" },
-                { "value": "e4", "label": "email (work): alice@work.example" },
-                { "value": "e5", "label": "adr (home): 1 Main Street, Springfield, IL, 62701, USA" }
-              ]
-            }
-          }
-        },
-        "remove": { "href": "https://a.example/me/views/v2/remove", "fields": {} }
-      }
+      "actions": {}
     },
     {
-      "type": "owner-view",
+      "type": "owner-view-summary",
       "id": "v3",
       "name": "Work",
       "entries": ["e1", "e4"],
       "links": { "self": { "href": "https://a.example/me/views/v3" } },
-      "actions": {
-        "update": {
-          "href": "https://a.example/me/views/v3/update",
-          "fields": {
-            "name": { "type": "text", "max": 40 },
-            "entries": {
-              "type": "list",
-              "options": [
-                { "value": "e1", "label": "name: Alice Example" },
-                { "value": "e2", "label": "tel (mobile): +15555550100" },
-                { "value": "e3", "label": "email: alice@a.example" },
-                { "value": "e4", "label": "email (work): alice@work.example" },
-                { "value": "e5", "label": "adr (home): 1 Main Street, Springfield, IL, 62701, USA" }
-              ]
-            }
-          }
-        },
-        "remove": { "href": "https://a.example/me/views/v3/remove", "fields": {} }
-      }
+      "actions": {}
     }
   ],
   "links": {

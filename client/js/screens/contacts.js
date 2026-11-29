@@ -1,6 +1,6 @@
 // Contacts: everyone I am connected to, in plain states, with search and a large Connect button.
 import { h, icon, avatar } from "../ui.js";
-import { summary, photoUrl, values } from "../card.js";
+import { safeUrl } from "../card.js";
 import { top, badgeFor, displayName, isEnded } from "../parts.js";
 
 let query = "";
@@ -23,10 +23,10 @@ export default async function contacts(ctx) {
   return page;
 }
 
+// The list holds summaries (12 §2): the name, the petname and the host's one line, not the card.
 function matches(c, q) {
   if (!q) return true;
-  const hay = [displayName(c), c.theirs?.name, c.theirs?.note, ...Object.values(c.theirs?.card?.properties || {})
-    .flat().map((v) => (typeof v === "string" ? v : v?.value || ""))].join(" ").toLowerCase();
+  const hay = [displayName(c), c.theirs?.name, c.theirs?.summary, c.theirs?.note].join(" ").toLowerCase();
   return q.toLowerCase().split(/\s+/).filter(Boolean).every((w) => hay.includes(w));
 }
 
@@ -51,9 +51,10 @@ function groups(conns, q) {
 
 function row(c) {
   const name = displayName(c);
-  const line = summary(c.theirs?.card) || c.theirs?.note || (c.petname && c.theirs?.name !== c.petname ? c.theirs?.name : "") || "";
+  const line = c.theirs?.summary || (c.petname && c.theirs?.name !== c.petname ? c.theirs?.name : "") || "";
+  const photo = c.theirs?.photo && safeUrl(c.theirs.photo, ["https:"]);
   return h("li", null, h("a", { class: `contact-row${isEnded(c) ? " is-ended" : ""}`, href: `#/c/${encodeURIComponent(c.id)}` },
-    avatar(values(c.theirs?.card, "name")[0]?.text || name, photoUrl(c.theirs?.card)),
+    avatar(c.theirs?.name || name, photo || null),
     h("span", { class: "text" }, h("span", { class: "name" }, name), line ? h("span", { class: "line" }, line) : null),
     h("span", { class: "hero-badges" }, badgeFor(c))));
 }

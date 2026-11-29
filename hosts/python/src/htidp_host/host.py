@@ -547,8 +547,16 @@ class Host:
                     "entries": {"type": "list", "options": self.entry_options(account)}}),
                     "remove": self.action(url + "/remove")}}
 
+    def view_summary_json(self, view: dict, order: list[str]) -> dict:
+        """12, section 5: a view as the list holds it; its actions are at `self`."""
+        url = self.u(view["account"], "views", view["id"])
+        return {"type": "owner-view-summary", "id": view["id"], "name": view["name"],
+                "entries": [i for i in order if i in view["entries"]],
+                "links": {"self": self.link(url)}, "actions": {}}
+
     def views_json(self, account: str) -> dict:
-        return {"type": "owner-views", "views": [self.view_json(v) for v in self.store.views(account)],
+        order = [e["id"] for e in self.store.entries(account)]
+        return {"type": "owner-views", "views": [self.view_summary_json(v, order) for v in self.store.views(account)],
                 "links": {"self": self.link(self.u(account, "views")), "owner": self.link(self.u(account))},
                 "actions": {"create": self.action(self.u(account, "views", "create"), {
                     "name": {"type": "text", "required": True, "max": 40},
@@ -614,8 +622,7 @@ class Host:
             shown.append("forward")
         return shown
 
-    def owner_connection_json(self, conn: dict, share: dict | None = None) -> dict:
-        """`share` is the share action's fields, when the caller has them (one list, many rows)."""
+    def owner_connection_json(self, conn: dict) -> dict:
         account = conn["account"]
         url = self.u(account, "connections", conn["id"])
         theirs_row = conn["theirs"] or {}
@@ -644,18 +651,48 @@ class Host:
                 links["peer"] = self.link(conn["peer"])
         out["links"] = links
         shown = self.connection_actions_shown(conn)
-        if "share" in shown and share is None:
-            share = self.share_fields(account)
+        share = self.share_fields(account) if "share" in shown else None
         fields = {"share": share, "rename": F_RENAME, "forward": F_SIDE}
         out["actions"] = {name: self.action(f"{url}/{name}", fields.get(name)) for name in shown}
         return out
 
+    def connection_summary_json(self, conn: dict) -> dict:
+        """12, section 7: a connection as the list holds it. What a row shows, the links that
+        find a connection by its side, and no actions; those are at `self`."""
+        url = self.u(conn["account"], "connections", conn["id"])
+        theirs_row = conn["theirs"] or {}
+        theirs = {}
+        if theirs_row.get("state") and not conn["one_sided"]:
+            theirs["state"] = theirs_row["state"]
+        theirs["name"] = theirs_row.get("name") or "(no name)"
+        if theirs_row.get("note"):
+            theirs["note"] = theirs_row["note"]
+        line = cards.summary_line(theirs_row.get("card"), theirs_row.get("note"))
+        if line:
+            theirs["summary"] = line
+        photo = cards.photo_of(theirs_row.get("card"))
+        if photo:
+            theirs["photo"] = photo
+        if theirs_row.get("fetched"):
+            theirs["fetched"] = iso(theirs_row["fetched"])
+        out = {"type": "owner-connection-summary", "id": conn["id"], "state": conn["state"], "theirs": theirs}
+        if conn["petname"]:
+            out["petname"] = conn["petname"]
+        out["one-sided"] = bool(conn["one_sided"])
+        if conn["was"]:
+            out["was"] = conn["was"]
+        links = {"self": self.link(url)}
+        if conn["state"] != "ended":
+            links["side"] = self.link(self.side_url(conn["secret"]))
+            if conn["peer"]:
+                links["peer"] = self.link(conn["peer"])
+        out["links"] = links
+        out["actions"] = {}
+        return out
+
     def connections_json(self, account: str) -> dict:
         rows = self.store.all("SELECT * FROM connections WHERE account = ? ORDER BY created DESC, rowid DESC", account)
-        # The share options are the same for every row: read the entries and views once, not
-        # once a row (two queries and a label per entry, times every connection).
-        share = self.share_fields(account)
-        return {"type": "owner-connections", "connections": [self.owner_connection_json(c, share) for c in rows],
+        return {"type": "owner-connections", "connections": [self.connection_summary_json(c) for c in rows],
                 "links": {"self": self.link(self.u(account, "connections")), "owner": self.link(self.u(account))},
                 "actions": {"accept": self.action(self.u(account, "connections", "accept"),
                                                   self.accept_fields(account))}}

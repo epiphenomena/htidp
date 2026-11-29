@@ -6,7 +6,7 @@
   "required": ["type", "views", "links", "actions"],
   "properties": {
     "type": { "const": "owner-views" },
-    "views": { "type": "array", "items": { "$ref": "owner-view.json" } },
+    "views": { "type": "array", "items": { "$ref": "owner-view-summary.json" } },
     "links": { "allOf": [{ "$ref": "links.json" }, { "required": ["self", "owner"] }] },
     "actions": { "allOf": [{ "$ref": "actions.json" }, { "required": ["create"] }] }
   }
