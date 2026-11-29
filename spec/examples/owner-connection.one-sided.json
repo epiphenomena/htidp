@@ -1,0 +1,48 @@
+{
+  "type": "owner-connection",
+  "id": "k2",
+  "state": "active",
+  "name": "Alice",
+  "theirs": {
+    "name": "Carol Visitor",
+    "note": "I have the blue road bike.",
+    "card": {
+      "type": ["h-card"],
+      "properties": {
+        "name": ["Carol Visitor"],
+        "tel": ["+15555550123"],
+        "email": ["carol@c.example"]
+      }
+    },
+    "fetched": "2026-11-29T19:02:44Z"
+  },
+  "view": "v2",
+  "also": [],
+  "except": [],
+  "one-sided": true,
+  "created": "2026-11-29T19:02:44Z",
+  "links": {
+    "self": { "href": "https://a.example/me/connections/k2" },
+    "side": { "href": "https://a.example/c/Gd8sW4nPz1Lk6VtY3hQx9A" }
+  },
+  "actions": {
+    "share": {
+      "href": "https://a.example/me/connections/k2/share",
+      "fields": {
+        "view": { "type": "text", "max": 64 },
+        "also": { "type": "json", "max": 16384 },
+        "except": { "type": "json", "max": 16384 }
+      }
+    },
+    "rename": {
+      "href": "https://a.example/me/connections/k2/rename",
+      "fields": {
+        "petname": { "type": "text", "max": 80 }
+      }
+    },
+    "end": {
+      "href": "https://a.example/me/connections/k2/end",
+      "fields": {}
+    }
+  }
+}

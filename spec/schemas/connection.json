@@ -1,0 +1,18 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "connection",
+  "description": "A side of a connection, as the peer sees it.",
+  "type": "object",
+  "required": ["type", "state", "name", "links", "actions"],
+  "properties": {
+    "type": { "const": "connection" },
+    "state": { "enum": ["pending", "active"] },
+    "name": { "type": "string", "minLength": 1, "maxLength": 80 },
+    "card": { "$ref": "card.json" },
+    "links": { "allOf": [{ "$ref": "links.json" }, { "required": ["self"] }] },
+    "actions": { "$ref": "actions.json" }
+  },
+  "if": { "properties": { "state": { "const": "active" } } },
+  "then": { "required": ["card"] },
+  "else": { "not": { "required": ["card"] } }
+}

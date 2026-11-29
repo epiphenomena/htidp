@@ -1,0 +1,39 @@
+{
+  "type": "owner-connection",
+  "id": "k4",
+  "state": "ended",
+  "name": "Alice",
+  "theirs": {
+    "state": "ended",
+    "name": "Erin",
+    "card": {
+      "type": ["h-card"],
+      "properties": {
+        "name": ["Erin Placeholder"],
+        "tel": ["+15555550155"]
+      }
+    },
+    "fetched": "2026-11-20T08:00:00Z"
+  },
+  "petname": "Erin",
+  "view": "v2",
+  "also": [],
+  "except": [],
+  "one-sided": false,
+  "created": "2026-10-02T14:20:00Z",
+  "links": {
+    "self": { "href": "https://a.example/me/connections/k4" }
+  },
+  "actions": {
+    "rename": {
+      "href": "https://a.example/me/connections/k4/rename",
+      "fields": {
+        "petname": { "type": "text", "max": 80 }
+      }
+    },
+    "remove": {
+      "href": "https://a.example/me/connections/k4/remove",
+      "fields": {}
+    }
+  }
+}

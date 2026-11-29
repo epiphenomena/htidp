@@ -1,0 +1,28 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "actions",
+  "description": "The actions member of any resource: action name -> action object. Every action is a POST to href. Unknown names are ignored.",
+  "type": "object",
+  "additionalProperties": {
+    "type": "object",
+    "required": ["href", "fields"],
+    "properties": {
+      "href": { "type": "string", "pattern": "^https?://", "maxLength": 2048 },
+      "fields": {
+        "type": "object",
+        "additionalProperties": {
+          "type": "object",
+          "required": ["type"],
+          "properties": {
+            "type": {
+              "description": "text, url, json, boolean or integer. An unknown value is treated as text.",
+              "type": "string"
+            },
+            "required": { "type": "boolean" },
+            "max": { "type": "integer", "minimum": 0 }
+          }
+        }
+      }
+    }
+  }
+}

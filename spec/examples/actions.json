@@ -1,0 +1,21 @@
+{
+  "changed": {
+    "href": "https://a.example/c/p7Qm2VxK9sJd4LwT8nRb6g/changed",
+    "fields": {}
+  },
+  "moved": {
+    "href": "https://a.example/c/p7Qm2VxK9sJd4LwT8nRb6g/moved",
+    "fields": {
+      "side": { "type": "url", "required": true, "max": 2048 }
+    }
+  },
+  "create": {
+    "href": "https://a.example/me/invites/create",
+    "fields": {
+      "view": { "type": "text", "required": true, "max": 64 },
+      "uses": { "type": "integer", "max": 1000 },
+      "review": { "type": "boolean" },
+      "extra": { "type": "json", "max": 16384 }
+    }
+  }
+}

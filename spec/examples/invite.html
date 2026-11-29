@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Alice</title>
+<link rel="self" href="https://a.example/i/Zk3vT9qLw2XbN8rYc5Hd1A">
+</head>
+<body data-type="invite">
+
+<h1 data-member="name">Alice</h1>
+<p data-member="note">Met at the Springfield bike swap.</p>
+
+<section class="h-card" data-member="card">
+  <p class="p-name">Alice Example</p>
+  <p><a class="p-tel" href="tel:+15555550100">+15555550100</a></p>
+  <p><a class="p-email" href="mailto:alice@a.example">alice@a.example</a></p>
+</section>
+
+<p><a rel="vcard" href="https://a.example/i/Zk3vT9qLw2XbN8rYc5Hd1A/card.vcf" type="text/vcard" download>Save to contacts</a></p>
+
+<p>Open until <time data-member="expires" datetime="2026-12-06T18:30:00Z">6 December 2026</time>.</p>
+
+<h2>Leave your details</h2>
+<form method="post" action="https://a.example/i/Zk3vT9qLw2XbN8rYc5Hd1A/leave-card" data-action="leave-card">
+  <p><label>Name <input name="name" required maxlength="80" autocomplete="name"></label></p>
+  <p><label>Phone <input name="tel" type="tel" maxlength="32" autocomplete="tel"></label></p>
+  <p><label>Email <input name="email" type="email" maxlength="254" autocomplete="email"></label></p>
+  <p><label>Note <textarea name="note" maxlength="240"></textarea></label></p>
+  <p><button>Send to Alice</button></p>
+</form>
+
+<details>
+  <summary>Connect from your own host</summary>
+  <form method="post" action="https://a.example/i/Zk3vT9qLw2XbN8rYc5Hd1A/connect" data-action="connect">
+    <p><label>Your side <input name="side" type="url" required maxlength="2048"></label></p>
+    <p><label>Name <input name="name" required maxlength="80"></label></p>
+    <p><label>Note <textarea name="note" maxlength="240"></textarea></label></p>
+    <p><button>Connect</button></p>
+  </form>
+</details>
+
+</body>
+</html>

@@ -1,0 +1,181 @@
+# Decisions
+
+The design of level 1 was settled before this specification was written. Writing it out showed
+places where a second implementer would have had to guess. Each was filled in the way the
+principles point, and is recorded here: the date, what was decided, and why.
+
+Numbers in brackets say where the rule now lives.
+
+## 2026-11-29
+
+### Representation (00)
+
+1. **Choosing the form.** Only the exact media types `application/json`, `text/vcard` and
+   `text/html` count in `Accept`. The highest `q` wins; a tie goes JSON, vCard, HTML; with none
+   of them the answer is HTML; there is never a `406`. The form of a response does not depend on
+   the `Content-Type` of the request. *Why:* browsers send `*/*` and must get a page; two hosts
+   that broke ties differently would not interoperate. (00 §2)
+2. **Request bodies.** Form-encoded and JSON bodies are both required, multipart is optional.
+   `415` for another type, `400` for a body that cannot be read, `413` over 64 KiB, `422` with an
+   `errors` list for bad fields. An action with no fields accepts any body or none. *Why:* the
+   brief named the two encodings but no failure codes. (00 §5, §7)
+3. **Field values in a form body.** How a boolean, an integer and a JSON value are written in
+   `application/x-www-form-urlencoded`; an unticked checkbox is `false`; text is trimmed; an empty
+   field equals an absent one when creating and clears the value when updating; an absent field
+   leaves the value as it was. *Why:* an HTML form cannot send `null` or leave a field out. (00 §5)
+4. **What `max` means.** Code points for text and URLs, bytes for JSON, the largest value for an
+   integer. An unknown field type is treated as text. Each action has its own `href`. *Why:*
+   `max` was listed without a unit, and one URL per action lets a host route without reading the
+   body. (00 §3)
+5. **Reading the HTML form.** The rules a program follows to get the same members, links and
+   actions out of a page as out of the JSON: the root is the first `data-type` element; `<time
+   datetime>` and `<data value>`; nested objects; lists as repeated `data-member`; scope; which
+   control gives which field type, with `data-field-type="json"`; hidden inputs are not fields
+   and are sent back as they are; a form may leave out fields that are not required; a page may
+   carry `rel` values the JSON does not. *Why:* "the same information" has to be checkable, and
+   HTML has `rel` values of its own (`stylesheet`, `icon`). (00 §4)
+6. **`204` in JSON is `303` in HTML.** Where an action answers `204`, an HTML request gets `303`
+   to a stated page. *Why:* a browser that posts a form must land somewhere. (00 §6)
+7. **Errors.** Problem `type` is `about:blank`; no problem types are defined. Extension members
+   `errors` and `peer-status`. An HTML error page has `data-type="problem"`. One table of status
+   codes, and one order to check in: `401, 404, 410, 405, 429, 413, 415, 400, 422, 409`. *Why:*
+   the status code already says what a client needs; a fixed order makes hosts answer alike when
+   two things are wrong at once. (00 §7)
+8. **Unknown values.** A resource with an unknown `type` is a failed fetch, or a skipped item in
+   a list. An unknown `state` is treated as `pending`. A name a host invents is an `https` URL;
+   in a card it starts `x-`. *Why:* must-ignore needs a rule for values as well as for names, and
+   `pending` is the reading that shows nothing it should not. (00 §8)
+9. **Secret URLs.** The secret is in the path; 22 base64url or 32 hex characters carry the 128
+   bits; URLs under a secret URL are as secret; `X-Robots-Tag: noindex`; logs keep at most 6
+   characters; a wrong secret is `404`; URLs are compared as exact strings; at most 2,048
+   characters, no fragment, no user or password. *Why:* "at least 128 bits" does not say where or
+   how, and comparing URLs any other way invites mismatches between hosts. (00 §10)
+10. **Fetch rules in numbers.** 5 seconds to connect, 10 in all; the list of blocked address
+    ranges, checked against the address actually connected to; a POST follows only `307` and
+    `308`; `Accept: application/json`; no credentials sent. A photo is fetched under the same
+    rules with a 1 MiB limit, and fetching it is optional. *Why:* the brief gave the rules in
+    words; two hosts need the same numbers. (00 §11)
+11. **Caching.** The ETag differs between forms. `max-age=3600` recommended on a side, `86400`
+    the most; `private, max-age=N` in one header; an invite is `private, no-cache`. *Why:* the
+    brief had `max-age` and `Cache-Control: private` in different places without saying how they
+    combine. (00 §12)
+12. **Times and ids.** Times are UTC, ISO 8601, whole seconds, ending in `Z`. An id is 1 to 64 of
+    `A-Z a-z 0-9 _ -`. (00 §13)
+
+### Connect (10)
+
+13. **Invite limits and answers.** Uses 1 to 1,000; life 60 seconds to 30 days; an optional
+    `expires` member; `404` for an unknown invite and `410` for a dead one, which a host may
+    forget after 30 days; CORS on GET only; an invite page MUST show both `connect` and
+    `leave-card`. *Why:* "single use or N uses, expiry" had no bounds. (10 §2)
+14. **The card on an invite.** With review off, the invite shows the card of its view. With
+    review on, it shows the name only. Reading an invite spends no use. *Why:* an invite that
+    showed the card would let anyone holding it skip the review. (10 §2.3)
+15. **The `vcard` link.** A separate URL that always answers `text/vcard`. The vCard never holds
+    the secret URL. A pending side has no vCard. *Why:* a page with no script cannot set an
+    `Accept` header, so "offers the vCard" needs a link. (11 §7)
+16. **`connect` in detail.** The order of the checks; `422` for a `side` the host may not fetch;
+    Alice's side shows `links.peer` from the moment it is made; Bob's host takes the peer URL
+    from `Location`, or from `links.self`; Bob's host retries `connect` twice and ends its side
+    if all fail; Alice's host does not fetch before it answers; a repeat with the same `side`
+    returns the same side, even after the invite is spent, and ignores the other fields; `keys`
+    is at most 16,384 bytes. *Why:* these are the points where the two hosts' code meets. (10 §3)
+17. **The check of Bob's side.** First try within 10 seconds; at least 5 tries over at least 10
+    minutes; give up, and end, after 24 hours; a `links.peer` that differs ends the connection at
+    once; the use is not given back; Alice's card is served meanwhile. *Why:* "fetches Bob's
+    side" had no schedule and no failure rule. (10 §3, step 5)
+18. **What a fetch of the other side means.** `410` is ended. `404`, `5xx`, a timeout, a body
+    that is not a `connection`: failed, keep the last copy, try again from 1 minute up to 24
+    hours apart. `301` and `308` update the stored peer URL once the new side's `links.peer`
+    checks out. A side that turns `pending` has its card dropped. *Why:* only `410` was defined.
+    (10 §5)
+19. **`changed`.** The receiver fetches within 60 seconds, may fold several into one, and may
+    limit to one a minute; it answers `204` or `429`. The sender does not retry. It is sent when
+    the card, state, name or peer link changes. *Why:* `changed` is a hint; polling is the
+    safety net. (10 §5.1)
+20. **`end`.** `204`. The ender tries up to 3 times in an hour and counts `204`, `410` and `404`
+    as done. An ended side answers `410` on its action URLs too. *Why:* the other host may be
+    down when a connection ends. (10 §6)
+21. **`moved`.** `204` on success, `422` for a bad URL, `409` when the new side does not check
+    out. The fetch is done before answering. A repeat with the same URL is `204`. The sender
+    retries for 7 days. The old host must not answer `410` for a side that moved. The new side's
+    `links.peer` may name any URL the receiver's side has had, not only the present one. *Why:*
+    without the last rule, two people who move at the same time lock each other out. (10 §7)
+22. **Which actions a side shows.** `changed` and `moved` only when there is a peer; a one-sided
+    side shows only `end`. A pending side may time out after 30 days. (10 §4)
+23. **`leave-card`.** `name` is always required; the `card` field replaces `tel` and `email`.
+    Limits: `tel` 32, `email` 254, `card` 16,384 bytes. When the invite has review on, the
+    visitor's side is `pending` like any other. Posting twice makes two connections. *Why:* see
+    the note on the brief below. (10 §8)
+24. **Rate limits.** Suggested numbers for `429` on invites and sides. *Why:* so that tests and
+    polite clients agree on what is reasonable. (10 §9)
+
+### Card (11)
+
+25. **Card details.** `name` is required and falls back to the name of the side or invite. An
+    `h-adr`'s `value` is its parts joined by a comma and a space. A labelled address is an
+    `h-adr` inside an `h-x-labeled`. `photo` may be `{value, alt}`. `email` and `tel` are marked
+    `p-`, not `u-`, so they parse to the bare address and number. Limits: 1,024 characters a
+    value, 100 values, 16 KiB. `bday` may be `--MM-DD`. The vCard mapping, with `mobile` as
+    `TYPE=cell` and unknown properties left out. A list of URL schemes that may become links.
+    *Why:* each is a place where a microformats2 parser, or a vCard reader, does something a
+    reader of the brief would not guess. (11)
+
+### Owner interface (12)
+
+26. **What the owner interface needed beyond the brief.**
+    - `update` on the owner, to set the name. *Why:* something has to.
+    - `name` on invite `create`; `expires` as whole seconds from now. *Why:* an invite has a
+      `name`, and a form field cannot easily hold a time.
+    - Address parts as flat fields. *Why:* a plain HTML form can send them.
+    - Lists and items have types of their own (`owner-views`, `owner-view`, and so on), and
+      every list links back to `owner`. *Why:* every resource has a `type`.
+    - `theirs.note`. *Why:* the note sent with `connect` had nowhere to be shown.
+    - `state: "ended"` and `remove` on a connection. *Why:* an owner should see that someone
+      ended a connection, not find it gone.
+    - Links `side` and `peer`; the `was` list; the optional `forward` action. *Why:* a move
+      needs them; see the note on the brief below.
+    - `export` is a POST that answers with a download; `import` answers `409` unless the owner
+      is empty; ended connections and invites are not exported. *Why:* merging two address books
+      is a different and harder job.
+    - `accept` and `refresh` answer `502` with `peer-status` when the other host fails.
+    - Lists are not paged. Removing a view in use is `409`. A new entry is in no view. A removed
+      entry leaves every view. Cookie sessions check `Origin`.
+    (12)
+
+### This specification
+
+27. **File names.** A request schema is `<type>_<action>.json`. An example is checked against
+    the schema whose name is the example's name up to the first dot. `links` and `actions` have
+    schemas and examples of their own. An HTML example has a JSON twin and must agree with it.
+    (README)
+
+## Where the brief was changed, and why
+
+The brief is `bearings/steps/01-spec-level-1.md`. In six places the specification does not do
+what it says.
+
+1. **A visitor's side under review.** The brief gives a visitor who leaves a card an `active`
+   side. With review on, that would hand the card to anyone who chose `leave-card` over
+   `connect`. The side is `pending` until approved. (10 §8)
+2. **`card` "in place of the three" fields of `leave-card`.** `name` is one of the three and is
+   required. `card` replaces `tel` and `email`; `name` stays. (10 §8)
+3. **The `308` after a move.** The brief asks the old host to redirect, but gave it no way to
+   learn the new URL. The optional `forward` action and the `was` list do that. (12 §8)
+4. **Two moves at once.** As the brief words the `moved` check, two people who move in the same
+   hour each refuse the other's new side for ever. A side's earlier URLs are accepted. (10 §7)
+5. **vCard by `Accept` alone.** A page cannot ask for it. The `vcard` link was added. (11 §7)
+6. **`u-email`.** The usual h-card markup parses to `mailto:alice@a.example`. The card uses
+   `p-email` and `p-tel`. (11 §2)
+
+## Known to be thin
+
+- A leaked side URL lets its holder read the card, end the connection, and take it over with
+  `moved`. It also gives the URL of the other side. Nothing at this level stops that. (10 §9)
+- The `entries`, `also` and `except` fields are JSON lists. In a page with no script the owner
+  types a list of ids. A host may offer friendlier pages of its own beside the specified forms.
+- Entries cannot be reordered.
+- There are HTML examples for the invite and for sides only, and no vCard example file. The
+  checker's HTML reader handles text members, cards, links and actions, not nested objects or
+  lists.
+- How an owner signs in is left to the host.

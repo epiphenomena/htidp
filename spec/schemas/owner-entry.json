@@ -1,0 +1,32 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "owner-entry",
+  "description": "One entry of the owner's card.",
+  "type": "object",
+  "required": ["type", "id", "property", "value", "links", "actions"],
+  "properties": {
+    "type": { "const": "owner-entry" },
+    "id": { "type": "string", "pattern": "^[A-Za-z0-9_-]{1,64}$" },
+    "property": { "type": "string", "pattern": "^[a-z][a-z0-9-]{0,63}$" },
+    "value": { "type": ["string", "object"] },
+    "label": { "type": "string", "minLength": 1, "maxLength": 40 },
+    "links": { "allOf": [{ "$ref": "links.json" }, { "required": ["self"] }] },
+    "actions": { "allOf": [{ "$ref": "actions.json" }, { "required": ["update", "remove"] }] }
+  },
+  "if": { "properties": { "property": { "const": "adr" } } },
+  "then": {
+    "properties": {
+      "value": {
+        "type": "object",
+        "properties": {
+          "street-address": { "type": "string", "maxLength": 200 },
+          "locality": { "type": "string", "maxLength": 200 },
+          "region": { "type": "string", "maxLength": 200 },
+          "postal-code": { "type": "string", "maxLength": 200 },
+          "country-name": { "type": "string", "maxLength": 200 }
+        }
+      }
+    }
+  },
+  "else": { "properties": { "value": { "type": "string", "minLength": 1, "maxLength": 1024 } } }
+}

@@ -1,0 +1,30 @@
+{
+  "data": {
+    "type": "export",
+    "exported": "2026-12-20T15:00:00Z",
+    "name": "Alice",
+    "entries": [
+      { "id": "e1", "property": "name", "value": "Alice Example" },
+      { "id": "e2", "property": "tel", "value": "+15555550100", "label": "mobile" }
+    ],
+    "views": [
+      { "id": "v1", "name": "Everyone", "entries": ["e1"] },
+      { "id": "v2", "name": "Friends", "entries": ["e1", "e2"] }
+    ],
+    "connections": [
+      {
+        "id": "k1",
+        "state": "active",
+        "name": "Alice",
+        "view": "v2",
+        "also": [],
+        "except": [],
+        "one-sided": false,
+        "side": "https://a.example/c/p7Qm2VxK9sJd4LwT8nRb6g",
+        "peer": "https://b.example/c/Xh5cN1tGy8Wq3ZfB7mKa2Q",
+        "created": "2026-11-29T18:31:10Z",
+        "theirs": { "name": "Bob" }
+      }
+    ]
+  }
+}

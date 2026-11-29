@@ -1,0 +1,57 @@
+{
+  "type": "owner-connection",
+  "id": "k3",
+  "state": "pending",
+  "name": "Alice",
+  "theirs": {
+    "state": "active",
+    "name": "Dan",
+    "note": "We met at the Example Works open day.",
+    "card": {
+      "type": ["h-card"],
+      "properties": {
+        "name": ["Dan Demo"],
+        "email": ["dan@d.example"]
+      }
+    },
+    "fetched": "2026-11-30T10:02:00Z"
+  },
+  "view": "v3",
+  "also": [],
+  "except": [],
+  "one-sided": false,
+  "created": "2026-11-30T10:01:55Z",
+  "links": {
+    "self": { "href": "https://a.example/me/connections/k3" },
+    "side": { "href": "https://a.example/c/Mv3Ld9QhT2sXc7BnW5yKf1" },
+    "peer": { "href": "https://d.example/c/Hq8Zt4RmN6vJb2XcP9wLs3" }
+  },
+  "actions": {
+    "approve": {
+      "href": "https://a.example/me/connections/k3/approve",
+      "fields": {}
+    },
+    "share": {
+      "href": "https://a.example/me/connections/k3/share",
+      "fields": {
+        "view": { "type": "text", "max": 64 },
+        "also": { "type": "json", "max": 16384 },
+        "except": { "type": "json", "max": 16384 }
+      }
+    },
+    "rename": {
+      "href": "https://a.example/me/connections/k3/rename",
+      "fields": {
+        "petname": { "type": "text", "max": 80 }
+      }
+    },
+    "refresh": {
+      "href": "https://a.example/me/connections/k3/refresh",
+      "fields": {}
+    },
+    "end": {
+      "href": "https://a.example/me/connections/k3/end",
+      "fields": {}
+    }
+  }
+}

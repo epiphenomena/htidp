@@ -1,0 +1,9 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "owner-connection_rename",
+  "description": "Request body of the rename action of a connection. A petname that is empty or left out removes it.",
+  "type": "object",
+  "properties": {
+    "petname": { "type": "string", "maxLength": 80 }
+  }
+}

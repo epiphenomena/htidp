@@ -1,0 +1,23 @@
+{
+  "type": "owner-entry",
+  "id": "e2",
+  "property": "tel",
+  "value": "+15555550100",
+  "label": "mobile",
+  "links": {
+    "self": { "href": "https://a.example/me/card/e2" }
+  },
+  "actions": {
+    "update": {
+      "href": "https://a.example/me/card/e2/update",
+      "fields": {
+        "value": { "type": "text", "max": 1024 },
+        "label": { "type": "text", "max": 40 }
+      }
+    },
+    "remove": {
+      "href": "https://a.example/me/card/e2/remove",
+      "fields": {}
+    }
+  }
+}

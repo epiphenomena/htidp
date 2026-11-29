@@ -1,0 +1,23 @@
+{
+  "type": "connection",
+  "state": "active",
+  "name": "Alice",
+  "card": {
+    "type": ["h-card"],
+    "properties": {
+      "name": ["Alice Example"],
+      "tel": ["+15555550100"],
+      "email": ["alice@a.example"]
+    }
+  },
+  "links": {
+    "self": { "href": "https://a.example/c/Gd8sW4nPz1Lk6VtY3hQx9A" },
+    "vcard": { "href": "https://a.example/c/Gd8sW4nPz1Lk6VtY3hQx9A/card.vcf" }
+  },
+  "actions": {
+    "end": {
+      "href": "https://a.example/c/Gd8sW4nPz1Lk6VtY3hQx9A/end",
+      "fields": {}
+    }
+  }
+}

@@ -1,0 +1,7 @@
+{
+  "type": "about:blank",
+  "title": "Bad Gateway",
+  "status": 502,
+  "detail": "The invite has been used up or has expired.",
+  "peer-status": 410
+}

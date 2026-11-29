@@ -1,0 +1,13 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "links",
+  "description": "The links member of any resource: link name -> link object. Unknown names are ignored.",
+  "type": "object",
+  "additionalProperties": {
+    "type": "object",
+    "required": ["href"],
+    "properties": {
+      "href": { "type": "string", "pattern": "^https?://", "maxLength": 2048 }
+    }
+  }
+}

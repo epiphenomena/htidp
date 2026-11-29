@@ -1,0 +1,10 @@
+{
+  "type": "about:blank",
+  "title": "Unprocessable Content",
+  "status": 422,
+  "detail": "Two fields were rejected.",
+  "errors": [
+    { "field": "side", "detail": "must be an https URL" },
+    { "field": "name", "detail": "required" }
+  ]
+}

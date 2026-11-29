@@ -1,0 +1,21 @@
+{
+  "type": "owner-invite",
+  "id": "n1",
+  "url": "https://a.example/i/Zk3vT9qLw2XbN8rYc5Hd1A",
+  "name": "Alice",
+  "note": "Met at the Springfield bike swap.",
+  "view": "v2",
+  "review": false,
+  "uses-left": 1,
+  "expires": "2026-12-06T18:30:00Z",
+  "created": "2026-11-29T18:30:00Z",
+  "links": {
+    "self": { "href": "https://a.example/me/invites/n1" }
+  },
+  "actions": {
+    "revoke": {
+      "href": "https://a.example/me/invites/n1/revoke",
+      "fields": {}
+    }
+  }
+}

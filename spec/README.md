@@ -1,0 +1,62 @@
+# HTIDP specification
+
+HTIDP is a protocol for sharing contact information between people whose accounts are on
+different hosts. This directory specifies it.
+
+## Reading order
+
+| file                                   | what it holds                                                   |
+|----------------------------------------|-----------------------------------------------------------------|
+| [00-principles.md](00-principles.md)   | How every resource is represented: JSON and HTML at one URL, links, actions, errors, secret URLs, fetch rules, caching. |
+| [10-connect.md](10-connect.md)         | Invites, the handshake, sides, `changed`, `end`, `moved`, and the visitor with no host. |
+| [11-card.md](11-card.md)               | The card: h-card as JSON, as HTML and as vCard.                 |
+| [12-owner.md](12-owner.md)             | The owner interface: what a client says to its own host.        |
+| [names.md](names.md)                   | Every link, action, `type`, member and field, one line each.    |
+| [decisions.md](decisions.md)           | What was decided while writing this, and why.                   |
+| [schemas/](schemas/)                   | A JSON Schema (2020-12) for every resource and every request.   |
+| [examples/](examples/)                 | A JSON example of each, and HTML examples of the invite and the side. |
+| [check.py](check.py)                   | Checks every example against its schema.                        |
+
+Read 00 first. To build a host, read 10, 11 and 12. To build a client, read 12 and 11.
+
+This is the first level: connect, and show a card. Later levels are to come. Each will add
+resources, links and actions and change none of what is here, so a host or client built from
+these files will keep working beside newer ones.
+
+## Conventions
+
+- MUST, MUST NOT, SHOULD, SHOULD NOT and MAY mean what RFC 2119 says, when in capitals.
+- A reference such as "10, section 3" or "10 §3" is to a section of the numbered file.
+- Alice is on `a.example`. Bob is on `b.example`. Alice invites; Bob accepts.
+- Times are UTC and end in `Z`. Sizes are in bytes: 1 KiB is 1,024.
+- The text of the numbered files is the specification. The schemas and examples are there to
+  help and to be checked; where they disagree with the text, the text is right and the
+  disagreement is a bug.
+- A schema never forbids unknown members. A reader ignores what it does not know (00, section 8).
+
+## How schemas and examples are named
+
+- A resource's schema is `schemas/<type>.json`: `schemas/invite.json` for `type: "invite"`.
+- The body of an action's request is `schemas/<type>_<action>.json`:
+  `schemas/invite_connect.json` is what is posted to the `connect` action of an invite. An action
+  with no fields has no schema.
+- Three schemas are not resources: `links.json` and `actions.json` are the `links` and `actions`
+  members of every resource, and `card.json` is the card. `problem.json` is the error body.
+- Schemas refer to each other by file name.
+- **An example is checked against the schema whose name is the example's file name up to the
+  first dot.** `examples/connection.active.json` and `examples/connection.pending.json` are both
+  checked against `schemas/connection.json`. What comes between the first dot and the extension
+  says which case the example shows.
+- An `.html` example has a `.json` example of the same name beside it. The checker reads the page
+  by the rules of 00, section 4, checks the result against the same schema, and checks that the
+  two say the same thing.
+
+## Checking
+
+```sh
+uv run --script spec/check.py
+```
+
+It fails if an example does not fit its schema, if an example has no schema, if a schema has no
+example, or if an HTML example and its JSON twin differ. It needs only `uv`; its dependencies are
+named in the script.

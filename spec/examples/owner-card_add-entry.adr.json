@@ -1,0 +1,9 @@
+{
+  "property": "adr",
+  "label": "home",
+  "street-address": "1 Main Street",
+  "locality": "Springfield",
+  "region": "IL",
+  "postal-code": "62701",
+  "country-name": "USA"
+}

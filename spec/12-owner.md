@@ -1,0 +1,464 @@
+# 12 The owner interface
+
+The owner interface is what an owner's client uses to talk to the owner's own host: edit the
+card, choose who sees what, make invites, accept invites, look after connections. It is
+specified so that one client works with any host.
+
+The rules of [00-principles.md](00-principles.md) apply: two forms at one URL, links and actions,
+the same status codes. A client finds everything from one URL, the **owner URL**, by following
+links. It builds no URLs.
+
+## 1. Signing in
+
+How an owner proves who they are is the host's business. Whatever the host does:
+
+- A request that is not signed in gets `401` in the JSON form, with a `WWW-Authenticate` header.
+  In the HTML form the host MAY answer `303` to its sign-in page instead.
+- Every owner response carries `Cache-Control: private, no-cache` and `Referrer-Policy:
+  no-referrer`.
+- A host that signs HTML requests in by cookie MUST refuse a POST whose `Origin` header names
+  another origin, or use a hidden form token (00, section 4, rule 10), or both.
+
+The proof-of-concept hosts in this repository all do the following, and a client MAY rely on it
+with them:
+
+- JSON: `Authorization: Bearer <token>`. The token is set in the host's configuration.
+- HTML: a cookie session, started on a sign-in page that takes the same token.
+- CORS, for one client origin named in the host's configuration: `Access-Control-Allow-Origin:
+  <that origin>`, `Access-Control-Allow-Headers: Authorization, Content-Type, If-None-Match`,
+  `Access-Control-Allow-Methods: GET, HEAD, POST`, `Access-Control-Expose-Headers: ETag,
+  Location`, `Vary: Origin`. A preflight `OPTIONS` gets `204`.
+
+## 2. Resources at a glance
+
+| resource     | `type`              | reached by                    | actions                                   |
+|--------------|---------------------|-------------------------------|-------------------------------------------|
+| owner        | `owner`             | the owner URL                 | `update`, `export`, `import`              |
+| card         | `owner-card`        | link `card`                   | `add-entry`                               |
+| entry        | `owner-entry`       | item of the card; link `self` | `update`, `remove`                        |
+| views        | `owner-views`       | link `views`                  | `create`                                  |
+| view         | `owner-view`        | item of views; link `self`    | `update`, `remove`                        |
+| invites      | `owner-invites`     | link `invites`                | `create`                                  |
+| invite       | `owner-invite`      | item of invites; link `self`  | `revoke`                                  |
+| connections  | `owner-connections` | link `connections`            | `accept`                                  |
+| connection   | `owner-connection`  | item of connections; link `self` | `approve`, `share`, `rename`, `refresh`, `end`, `remove`, `forward` |
+
+Rules for all of them:
+
+- A list resource holds its items whole. An item in a list is the same object a GET of the
+  item's `self` gives. Lists are not paged at this level.
+- Every list resource has the links `self` and `owner`.
+- Every resource carries an `ETag`. A client learns of changes by asking again with
+  `If-None-Match`; there is no push at this level. A client SHOULD NOT poll one resource more
+  often than once in 5 seconds.
+- An id (00, section 13) names its item for as long as the item lives and is never used again.
+- An unknown item URL answers `404`.
+- Any change that alters what a peer would see on a side (an entry, a view, a connection's
+  `share`) takes effect on that side at once: its `ETag` changes, and the host posts `changed` to
+  the peer (10, section 5.1).
+
+## 3. Owner
+
+The entry resource. Schema [schemas/owner.json](schemas/owner.json), example
+[examples/owner.json](examples/owner.json).
+
+| member | type   | meaning                                                                     |
+|--------|--------|-----------------------------------------------------------------------------|
+| `type` | string | `owner`                                                                     |
+| `name` | string | The owner's name for themselves. 1 to 80 characters.                        |
+
+`name` is the default `name` of new invites and sides, and the `name` of a card that has no
+`name` entry (11, section 6). A new host sets it when the owner is set up.
+
+Links: `self`, `card`, `views`, `invites`, `connections`. All required.
+
+### `update`
+
+| field  | type | required | max |
+|--------|------|----------|-----|
+| `name` | text | yes      | 80  |
+
+Result: the owner, `200`. Sides already made keep the `name` they have.
+
+`export` and `import` are optional. They are in section 8.
+
+## 4. Card
+
+The owner's whole card: every entry, shared with anyone or not. Schema
+[schemas/owner-card.json](schemas/owner-card.json), example
+[examples/owner-card.json](examples/owner-card.json).
+
+| member    | type | meaning                                             |
+|-----------|------|-----------------------------------------------------|
+| `type`    | string | `owner-card`                                      |
+| `entries` | list of entries | In the owner's order: the order they were added. |
+
+An **entry** is one value of one property. Schema [schemas/owner-entry.json](schemas/owner-entry.json),
+examples [owner-entry.json](examples/owner-entry.json), [owner-entry.adr.json](examples/owner-entry.adr.json).
+
+| member     | type             | required | meaning                                               |
+|------------|------------------|----------|-------------------------------------------------------|
+| `type`     | string           | yes      | `owner-entry`                                         |
+| `id`       | id               | yes      | Stable for the life of the entry.                     |
+| `property` | string           | yes      | A card property (11, section 2): `tel`, `email`, ...  |
+| `value`    | string or object | yes      | The value. For `adr`, an object of the address parts. |
+| `label`    | string           | no       | The label (11, section 3). 1 to 40 characters.        |
+
+For `adr`, `value` is `{"street-address": ..., "locality": ..., "region": ..., "postal-code": ...,
+"country-name": ...}`, each a string of at most 200 characters, absent when empty.
+
+A new entry is in no view. Nobody sees it until the owner puts it in a view or adds it to a
+connection.
+
+### `add-entry` (on the card)
+
+| field            | type | required | max   | meaning                                         |
+|------------------|------|----------|-------|-------------------------------------------------|
+| `property`       | text | yes      | 64    | Lower-case letters, digits, hyphens; starts with a letter. |
+| `value`          | text | no       | 1,024 | The value. Required unless `property` is `adr`. |
+| `label`          | text | no       | 40    |                                                 |
+| `street-address` | text | no       | 200   | For `adr` only.                                 |
+| `locality`       | text | no       | 200   | For `adr` only.                                 |
+| `region`         | text | no       | 200   | For `adr` only.                                 |
+| `postal-code`    | text | no       | 200   | For `adr` only.                                 |
+| `country-name`   | text | no       | 200   | For `adr` only.                                 |
+
+The address parts are flat fields, in the form body and in the JSON body alike, so that a plain
+HTML form can send them. For `adr`, `value` is ignored and at least one part MUST be given. For
+any other property the parts are ignored.
+
+The host answers `422` when: `property` is not a valid name; `value` is missing or empty for a
+property other than `adr`; an `adr` has no parts; `photo` is not an `https` URL; `url` is not an
+`http` or `https` URL; `impp` is not a URI; `email` has no `@`; `bday` is not `YYYY-MM-DD` or
+`--MM-DD`. Other properties take any text.
+
+Result: the new entry, `201`. To an HTML request, `303` to the card.
+
+Examples: [owner-card_add-entry.json](examples/owner-card_add-entry.json),
+[owner-card_add-entry.adr.json](examples/owner-card_add-entry.adr.json).
+
+### `update` (on an entry)
+
+Fields: `value` and `label` for an entry that is not `adr`; `label` and the five address parts
+for one that is. None is required. A field left out stays as it was. An empty `label` removes the
+label. An empty address part removes that part. An empty `value` gets `422`; to drop an entry,
+remove it. `property` cannot be changed.
+
+Result: the entry, `200`. To an HTML request, `303` to the card. The same `422` rules as
+`add-entry`. Example: [owner-entry_update.json](examples/owner-entry_update.json).
+
+### `remove` (on an entry)
+
+No fields. The entry is deleted, and its id is taken out of every view and every connection's
+`also` and `except`. Answer `204`; to an HTML request, `303` to the card.
+
+## 5. Views
+
+A view is a named set of entries. Every invite and every connection has one view. Schema
+[schemas/owner-views.json](schemas/owner-views.json), [schemas/owner-view.json](schemas/owner-view.json);
+examples [owner-views.json](examples/owner-views.json), [owner-view.json](examples/owner-view.json).
+
+The list: `type: "owner-views"`, `views`: list of views.
+
+| member    | type        | meaning                                                  |
+|-----------|-------------|----------------------------------------------------------|
+| `type`    | string      | `owner-view`                                             |
+| `id`      | id          |                                                          |
+| `name`    | string      | 1 to 40 characters. Names need not be unique.            |
+| `entries` | list of ids | The entries in the view. Order does not matter.          |
+
+A new owner starts with three views named `Everyone`, `Friends` and `Work`, each empty. They are
+ordinary views: the owner can rename or remove them, and their names mean nothing to the host.
+
+Adding an entry to a view shares it, at once, with every connection on that view and on every
+live invite that uses it. Taking it out stops showing it from the next fetch on.
+
+### `create` (on views)
+
+| field     | type | required | max    | meaning                                       |
+|-----------|------|----------|--------|-----------------------------------------------|
+| `name`    | text | yes      | 40     |                                               |
+| `entries` | json | no       | 16,384 | A JSON list of entry ids. Default: empty.     |
+
+Result: the new view, `201`. To an HTML request, `303` to the views list. `422` when an id in
+`entries` is not an entry of the card.
+
+### `update` (on a view)
+
+Fields `name` (text, max 40) and `entries` (json), neither required. A field left out stays as it
+was. `entries` replaces the whole set. An empty `name` gets `422`.
+
+Result: the view, `200`. To an HTML request, `303` to the views list.
+
+### `remove` (on a view)
+
+No fields. `409` while any connection that has not ended, or any live invite, uses the view; the
+owner moves them first. Otherwise `204`; to an HTML request, `303` to the views list.
+
+Examples: [owner-views_create.json](examples/owner-views_create.json),
+[owner-view_update.json](examples/owner-view_update.json).
+
+## 6. Invites
+
+The owner's invites that can still be used. An invite that is spent, expired or revoked leaves
+the list, and its item URL answers `404`. Connections already made from it are not affected.
+Schema [schemas/owner-invites.json](schemas/owner-invites.json),
+[schemas/owner-invite.json](schemas/owner-invite.json); examples
+[owner-invites.json](examples/owner-invites.json), [owner-invite.json](examples/owner-invite.json).
+
+The list: `type: "owner-invites"`, `invites`: list of invites, newest first.
+
+| member      | type    | required | meaning                                                     |
+|-------------|---------|----------|-------------------------------------------------------------|
+| `type`      | string  | yes      | `owner-invite`                                              |
+| `id`        | id      | yes      |                                                             |
+| `url`       | URL     | yes      | The invite URL to hand over (10, section 2). The client draws the QR code from it. |
+| `name`      | string  | yes      | The name the invite shows.                                  |
+| `note`      | string  | no       | The note the invite shows.                                  |
+| `view`      | id      | yes      | The view a connection made from it gets.                    |
+| `review`    | boolean | yes      | Whether the owner approves each connection.                 |
+| `uses-left` | integer | yes      | 1 or more.                                                  |
+| `expires`   | time    | yes      |                                                             |
+| `created`   | time    | yes      |                                                             |
+
+The invite refers to its view; it is not a copy. Changing the view changes what the invite shows
+and what its connections will get.
+
+### `create` (on invites)
+
+| field     | type    | required | max       | default        | meaning                             |
+|-----------|---------|----------|-----------|----------------|-------------------------------------|
+| `view`    | text    | yes      | 64        |                | A view id.                          |
+| `name`    | text    | no       | 80        | the owner's `name` | What the invite calls the owner. |
+| `uses`    | integer | no       | 1,000     | 1              | At least 1.                         |
+| `expires` | integer | no       | 2,592,000 | 604,800        | Seconds from now. At least 60.      |
+| `note`    | text    | no       | 240       | none           |                                     |
+| `review`  | boolean | no       |           | `false`        |                                     |
+
+Result: the new invite, `201`. To an HTML request, `303` to the new invite's page. `422` for an
+unknown view or a number out of range.
+
+Examples: [owner-invites_create.json](examples/owner-invites_create.json),
+[owner-invites_create.minimal.json](examples/owner-invites_create.minimal.json).
+
+### `revoke` (on an invite)
+
+No fields. The invite URL answers `410` from now on. Answer `204`; to an HTML request, `303` to
+the invites list.
+
+## 7. Connections
+
+Schema [schemas/owner-connections.json](schemas/owner-connections.json),
+[schemas/owner-connection.json](schemas/owner-connection.json). Examples
+[owner-connections.json](examples/owner-connections.json),
+[owner-connection.json](examples/owner-connection.json),
+[owner-connection.pending.json](examples/owner-connection.pending.json),
+[owner-connection.one-sided.json](examples/owner-connection.one-sided.json),
+[owner-connection.ended.json](examples/owner-connection.ended.json).
+
+The list: `type: "owner-connections"`, `connections`: list of connections, newest first. It
+holds ended connections too, until the owner removes them.
+
+| member      | type        | required | meaning                                                       |
+|-------------|-------------|----------|---------------------------------------------------------------|
+| `type`      | string      | yes      | `owner-connection`                                            |
+| `id`        | id          | yes      |                                                               |
+| `state`     | string      | yes      | The state of my side: `pending`, `active` or `ended`.         |
+| `name`      | string      | yes      | What I call myself on my side.                                |
+| `theirs`    | object      | yes      | What I know of them (below).                                  |
+| `petname`   | string      | no       | My own name for them. They never see it. 1 to 80 characters.  |
+| `view`      | id          | yes      | The view they get.                                            |
+| `also`      | list of ids | yes      | Entries shared with them beyond the view. May be empty.       |
+| `except`    | list of ids | yes      | Entries of the view withheld from them. May be empty.         |
+| `one-sided` | boolean     | yes      | `true` for a visitor who left a card (10, section 8).         |
+| `created`   | time        | yes      |                                                               |
+| `was`       | list of URLs | no      | URLs my side had before a move (section 8).                   |
+
+`theirs`:
+
+| member    | type   | required | meaning                                                          |
+|-----------|--------|----------|------------------------------------------------------------------|
+| `state`   | string | no       | The state of their side as last fetched: `pending`, `active`, or `ended` once it answered `410`. Absent when `one-sided`, and before the first fetch. |
+| `name`    | string | yes      | Their name: from their side as last fetched; before that, from `connect` or the invite. |
+| `note`    | string | no       | The note that came with `connect`, `leave-card` or the invite.   |
+| `card`    | card   | no       | Their card as last fetched; for a visitor, the card they left.   |
+| `fetched` | time   | no       | When their side last answered `200` or `304`; for a visitor, when they left the card. |
+
+What they see is the card built from `view`, `also` and `except` (11, section 6): the entries of
+the view, plus `also`, minus `except`. `except` wins over `also`.
+
+Links:
+
+| link   | when shown                             | target                               |
+|--------|----------------------------------------|--------------------------------------|
+| `self` | always                                 | this connection                      |
+| `side` | unless ended                           | my side, as they see it (10, section 4) |
+| `peer` | when the peer is known and not ended   | their side                           |
+
+Actions, and when each is shown. Posting an action that is not shown gets `409`.
+
+| action    | shown when                                               |
+|-----------|----------------------------------------------------------|
+| `approve` | `state` is `pending`                                     |
+| `share`   | `state` is `pending` or `active`                         |
+| `rename`  | always                                                   |
+| `refresh` | `state` is not `ended` and the connection is not one-sided |
+| `end`     | `state` is `pending` or `active`                         |
+| `remove`  | `state` is `ended`                                       |
+| `forward` | optional (section 8); `state` is `pending` or `active`   |
+
+When a connection ends, by either owner, the host keeps the item with `state: "ended"` and what
+it last held of `theirs`, until the owner removes it.
+
+### `accept` (on connections)
+
+Runs the handshake of 10, section 3, as the invited side.
+
+| field    | type | required | max   | default            | meaning                                |
+|----------|------|----------|-------|--------------------|----------------------------------------|
+| `invite` | url  | yes      | 2,048 |                    | The invite URL the owner was given.    |
+| `view`   | text | yes      | 64    |                    | The view the inviter will get.         |
+| `name`   | text | no       | 80    | the owner's `name` | What I call myself to them.            |
+| `note`   | text | no       | 240   | none               | A line to them.                        |
+
+The host does steps 2 to 4 of the handshake before it answers.
+
+| outcome                                                                  | answer                         |
+|--------------------------------------------------------------------------|--------------------------------|
+| The handshake worked.                                                    | `201`, the new connection      |
+| `invite` is not a URL the host may fetch; unknown view; a field too long. | `422`                         |
+| The invite could not be fetched, is not an invite, or `connect` failed.  | `502`, with `peer-status` when the other host answered (a dead invite gives `peer-status: 410`) |
+
+To an HTML request, success is `303` to the new connection. On `502` nothing is left behind.
+
+The new connection has `state: "active"`, and `theirs` filled from the side the other host
+returned: `theirs.state` is `pending` when the inviter reviews. `theirs.note` is the invite's
+`note`. Accepting the same invite twice makes two connections and spends two uses.
+
+Example: [owner-connections_accept.json](examples/owner-connections_accept.json).
+
+### `approve`
+
+No fields. My side goes from `pending` to `active` and shows its card. Result: the connection,
+`200`.
+
+### `share`
+
+| field    | type | required | max    | meaning                               |
+|----------|------|----------|--------|---------------------------------------|
+| `view`   | text | no       | 64     | A view id.                            |
+| `also`   | json | no       | 16,384 | A JSON list of entry ids.             |
+| `except` | json | no       | 16,384 | A JSON list of entry ids.             |
+
+A field left out stays as it was. A list replaces the old list. `422` for an unknown view or
+entry id. Result: the connection, `200`. On a `pending` connection it sets what will show once
+approved.
+
+Example: [owner-connection_share.json](examples/owner-connection_share.json).
+
+### `rename`
+
+| field     | type | required | max | meaning                                      |
+|-----------|------|----------|-----|----------------------------------------------|
+| `petname` | text | no       | 80  | Empty or left out: remove the petname.       |
+
+Result: the connection, `200`. Example: [owner-connection_rename.json](examples/owner-connection_rename.json).
+
+### `refresh`
+
+No fields. The host fetches their side now, whatever `max-age` it holds, and applies the result
+as 10, section 5 says, before it answers.
+
+| the fetch                    | answer                                                        |
+|------------------------------|---------------------------------------------------------------|
+| `200` or `304`               | `200`, the connection, with `theirs` up to date               |
+| `410`                        | `200`, the connection, now with `state: "ended"`              |
+| failed                       | `502`; the connection is unchanged                            |
+
+### `end`
+
+No fields. Ends the connection as 10, section 6 says: my side answers `410` at once, and the host
+tells the peer. Result: the connection, `200`, with `state: "ended"`.
+
+### `remove`
+
+No fields. Deletes an ended connection and everything held of `theirs`. Answer `204`; to an HTML
+request, `303` to the connections list.
+
+## 8. Moving to another host (optional)
+
+A host MAY offer `export` and `import` on the owner resource, and `forward` on each connection.
+A host that offers one SHOULD offer all three. Together they are how an owner moves.
+
+### `export` (on the owner)
+
+No fields. Answer: `200` with the dump as `application/json` and `Content-Disposition:
+attachment; filename="htidp-export.json"`, to every request, whatever its `Accept`. This is the
+one action whose HTML answer is not a `303`: the browser saves the file.
+
+The dump (schema [schemas/export.json](schemas/export.json), example
+[examples/export.json](examples/export.json)):
+
+| member        | meaning                                                                     |
+|---------------|-----------------------------------------------------------------------------|
+| `type`        | `export`                                                                    |
+| `exported`    | time                                                                        |
+| `name`        | the owner's `name`                                                          |
+| `entries`     | list of `{id, property, value, label?}`, in order                           |
+| `views`       | list of `{id, name, entries}`                                               |
+| `connections` | list, one per connection that is `pending` or `active` (below)              |
+
+Each connection: `id`, `state`, `name`, `petname?`, `view`, `also`, `except`, `one-sided`,
+`created`, `side` (the URL of my side), `peer?` (the URL of theirs), `was?`, and `theirs?`
+(`name`, `note?`, `card?`, `fetched?`). Invites and ended connections are not exported.
+
+The dump holds every side URL. It is as secret as all of them together.
+
+### `import` (on the owner)
+
+| field  | type | required | max       | meaning          |
+|--------|------|----------|-----------|------------------|
+| `data` | json | yes      | 4,194,304 | An export dump.  |
+
+The request body may be up to 4 MiB plus 64 KiB.
+
+- `409` if the owner already has a connection or an entry. Import is for a new, empty owner.
+- `422` if `data` is not a dump, or refers to an entry or view it does not hold.
+- Otherwise the host sets `name`, replaces the views with those of the dump, and creates the
+  entries and connections. It keeps the ids of the dump where it can; where it cannot, it keeps
+  every reference pointing at the same thing.
+
+For each connection the host makes a new side with a new secret URL, in the state the dump gives,
+with `links.peer` set to the dump's `peer`. It records the dump's `side`, and anything in the
+dump's `was`, in the connection's `was`.
+
+Result: the owner, `200`. To an HTML request, `303` to the owner.
+
+After it answers, the host posts `moved` (10, section 7) to each `peer`, with the new side URL,
+and repeats as that section says.
+
+Example: [owner_import.json](examples/owner_import.json).
+
+### `forward` (on a connection, at the old host)
+
+| field  | type | required | max   | meaning                              |
+|--------|------|----------|-------|--------------------------------------|
+| `side` | url  | yes      | 2,048 | The new URL of my side.              |
+
+From now on the old host answers a GET of the old side URL with `308` to `side`, and `404` on the
+old side's action URLs. It stops posting to the peer for this connection. Result: the connection,
+`200`. Example: [owner-connection_forward.json](examples/owner-connection_forward.json).
+
+### The move, start to finish
+
+1. The client posts `export` at the old host and keeps the dump.
+2. The client posts `import` at the new host with the dump.
+3. The client reads the connections at the new host. Each has a `side` link (the new URL) and a
+   `was` list (the old URL).
+4. For each, the client finds the connection at the old host whose `side` link is in `was`, and
+   posts `forward` there with the new URL.
+5. The new host tells every peer with `moved`. Peers that fetch the old URL in the meantime are
+   sent on by the `308`.
+
+A visitor's bookmark to a one-sided side keeps working only through the `308`, for as long as the
+old host forwards.

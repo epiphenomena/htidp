@@ -1,0 +1,11 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "owner-connection_share",
+  "description": "Request body of the share action of a connection. A field left out is left unchanged.",
+  "type": "object",
+  "properties": {
+    "view": { "type": "string", "pattern": "^[A-Za-z0-9_-]{1,64}$" },
+    "also": { "type": "array", "items": { "type": "string", "pattern": "^[A-Za-z0-9_-]{1,64}$" } },
+    "except": { "type": "array", "items": { "type": "string", "pattern": "^[A-Za-z0-9_-]{1,64}$" } }
+  }
+}

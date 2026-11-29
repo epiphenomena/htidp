@@ -1,0 +1,69 @@
+{
+  "type": "owner-views",
+  "views": [
+    {
+      "type": "owner-view",
+      "id": "v1",
+      "name": "Everyone",
+      "entries": ["e1"],
+      "links": { "self": { "href": "https://a.example/me/views/v1" } },
+      "actions": {
+        "update": {
+          "href": "https://a.example/me/views/v1/update",
+          "fields": {
+            "name": { "type": "text", "max": 40 },
+            "entries": { "type": "json", "max": 16384 }
+          }
+        },
+        "remove": { "href": "https://a.example/me/views/v1/remove", "fields": {} }
+      }
+    },
+    {
+      "type": "owner-view",
+      "id": "v2",
+      "name": "Friends",
+      "entries": ["e1", "e2", "e3", "e5"],
+      "links": { "self": { "href": "https://a.example/me/views/v2" } },
+      "actions": {
+        "update": {
+          "href": "https://a.example/me/views/v2/update",
+          "fields": {
+            "name": { "type": "text", "max": 40 },
+            "entries": { "type": "json", "max": 16384 }
+          }
+        },
+        "remove": { "href": "https://a.example/me/views/v2/remove", "fields": {} }
+      }
+    },
+    {
+      "type": "owner-view",
+      "id": "v3",
+      "name": "Work",
+      "entries": ["e1", "e4"],
+      "links": { "self": { "href": "https://a.example/me/views/v3" } },
+      "actions": {
+        "update": {
+          "href": "https://a.example/me/views/v3/update",
+          "fields": {
+            "name": { "type": "text", "max": 40 },
+            "entries": { "type": "json", "max": 16384 }
+          }
+        },
+        "remove": { "href": "https://a.example/me/views/v3/remove", "fields": {} }
+      }
+    }
+  ],
+  "links": {
+    "self": { "href": "https://a.example/me/views" },
+    "owner": { "href": "https://a.example/me" }
+  },
+  "actions": {
+    "create": {
+      "href": "https://a.example/me/views/create",
+      "fields": {
+        "name": { "type": "text", "required": true, "max": 40 },
+        "entries": { "type": "json", "max": 16384 }
+      }
+    }
+  }
+}

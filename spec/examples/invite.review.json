@@ -1,0 +1,36 @@
+{
+  "type": "invite",
+  "name": "Alice",
+  "expires": "2026-12-06T18:30:00Z",
+  "card": {
+    "type": ["h-card"],
+    "properties": {
+      "name": ["Alice"]
+    }
+  },
+  "links": {
+    "self": { "href": "https://a.example/i/Rb2yH8dQm5Vc1XnT6wKs9g" },
+    "vcard": { "href": "https://a.example/i/Rb2yH8dQm5Vc1XnT6wKs9g/card.vcf" }
+  },
+  "actions": {
+    "connect": {
+      "href": "https://a.example/i/Rb2yH8dQm5Vc1XnT6wKs9g/connect",
+      "fields": {
+        "side": { "type": "url", "required": true, "max": 2048 },
+        "name": { "type": "text", "required": true, "max": 80 },
+        "note": { "type": "text", "max": 240 },
+        "keys": { "type": "json", "max": 16384 }
+      }
+    },
+    "leave-card": {
+      "href": "https://a.example/i/Rb2yH8dQm5Vc1XnT6wKs9g/leave-card",
+      "fields": {
+        "name": { "type": "text", "required": true, "max": 80 },
+        "tel": { "type": "text", "max": 32 },
+        "email": { "type": "text", "max": 254 },
+        "note": { "type": "text", "max": 240 },
+        "card": { "type": "json", "max": 16384 }
+      }
+    }
+  }
+}

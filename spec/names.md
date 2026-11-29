@@ -1,0 +1,254 @@
+# Names
+
+Every name this specification defines, one line each. A name not listed here is either private to
+a host (and then it is an `https` URL, or `x-...` inside a card) or to be ignored (00, section 8).
+
+Numbers in brackets say where the name is defined: 00, 10, 11, 12 and the section.
+
+## `type` values
+
+| value               | what it is                                               | where   |
+|---------------------|----------------------------------------------------------|---------|
+| `invite`            | An invite: a URL one person hands another.               | 10 §2   |
+| `connection`        | One side of a connection, as the other person sees it.   | 10 §4   |
+| `problem`           | The HTML form of an error (`data-type` only; in JSON an error is `application/problem+json`). | 00 §7 |
+| `owner`             | The owner's entry resource.                              | 12 §3   |
+| `owner-card`        | The owner's whole card, as entries.                      | 12 §4   |
+| `owner-entry`       | One value of one property on the owner's card.           | 12 §4   |
+| `owner-views`       | The list of views.                                       | 12 §5   |
+| `owner-view`        | A named set of entries.                                  | 12 §5   |
+| `owner-invites`     | The list of the owner's usable invites.                  | 12 §6   |
+| `owner-invite`      | One invite, as its owner sees it.                        | 12 §6   |
+| `owner-connections` | The list of the owner's connections.                     | 12 §7   |
+| `owner-connection`  | One connection, as its owner sees it.                    | 12 §7   |
+| `export`            | A dump of an owner's card, views and connections.        | 12 §8   |
+
+Inside a card, `type` is a list, as microformats2 has it:
+
+| value         | what it is                         | where  |
+|---------------|------------------------------------|--------|
+| `h-card`      | A card.                            | 11 §1  |
+| `h-adr`       | A postal address.                  | 11 §4  |
+| `h-x-labeled` | A value with a label.              | 11 §3  |
+
+## `state` values
+
+| value     | on                              | meaning                                             | where   |
+|-----------|---------------------------------|-----------------------------------------------------|---------|
+| `pending` | `connection`, `owner-connection` | The owner has not approved; no card is shown.      | 10 §4.3 |
+| `active`  | `connection`, `owner-connection` | The card is shown.                                 | 10 §4.3 |
+| `ended`   | `owner-connection` only         | Over. A side that has ended answers `410` instead.  | 12 §7   |
+
+## Link names
+
+| name          | on                                    | target                                              | where  |
+|---------------|---------------------------------------|-----------------------------------------------------|--------|
+| `self`        | every resource                        | The resource itself.                                | 00 §3  |
+| `peer`        | `connection`, `owner-connection`      | The other person's side of this connection.         | 10 §3  |
+| `vcard`       | `invite`, `connection`                | The card as vCard, whatever `Accept` says.          | 11 §7  |
+| `owner`       | every owner resource but `owner`      | The owner resource.                                 | 12 §2  |
+| `card`        | `owner`                               | The `owner-card`.                                   | 12 §3  |
+| `views`       | `owner`                               | The `owner-views`.                                  | 12 §3  |
+| `invites`     | `owner`                               | The `owner-invites`.                                | 12 §3  |
+| `connections` | `owner`                               | The `owner-connections`.                            | 12 §3  |
+| `side`        | `owner-connection`                    | My side of the connection, as the peer sees it.     | 12 §7  |
+
+## Action names
+
+| name         | on                  | does                                                         | where   |
+|--------------|---------------------|--------------------------------------------------------------|---------|
+| `connect`    | `invite`            | Offers a side; gets the inviter's side back.                 | 10 §3   |
+| `leave-card` | `invite`            | A person with no host leaves their details.                  | 10 §8   |
+| `changed`    | `connection`        | Tells this side's host that the peer's side has changed.     | 10 §5.1 |
+| `end`        | `connection`        | The peer ends the connection.                                | 10 §6   |
+| `moved`      | `connection`        | The peer's side has a new URL.                               | 10 §7   |
+| `update`     | `owner`             | Sets the owner's name.                                       | 12 §3   |
+| `export`     | `owner`             | Downloads a dump. Optional.                                  | 12 §8   |
+| `import`     | `owner`             | Loads a dump into an empty owner. Optional.                  | 12 §8   |
+| `add-entry`  | `owner-card`        | Adds an entry.                                               | 12 §4   |
+| `update`     | `owner-entry`       | Changes an entry's value or label.                           | 12 §4   |
+| `remove`     | `owner-entry`       | Deletes an entry.                                            | 12 §4   |
+| `create`     | `owner-views`       | Makes a view.                                                | 12 §5   |
+| `update`     | `owner-view`        | Renames a view or replaces its entries.                      | 12 §5   |
+| `remove`     | `owner-view`        | Deletes a view nothing uses.                                 | 12 §5   |
+| `create`     | `owner-invites`     | Makes an invite.                                             | 12 §6   |
+| `revoke`     | `owner-invite`      | Kills an invite.                                             | 12 §6   |
+| `accept`     | `owner-connections` | Takes an invite URL and runs the handshake.                  | 12 §7   |
+| `approve`    | `owner-connection`  | Makes a pending side active.                                 | 12 §7   |
+| `share`      | `owner-connection`  | Sets what this peer sees: view, `also`, `except`.            | 12 §7   |
+| `rename`     | `owner-connection`  | Sets or clears the petname.                                  | 12 §7   |
+| `refresh`    | `owner-connection`  | Fetches the peer's side now.                                 | 12 §7   |
+| `end`        | `owner-connection`  | Ends the connection.                                         | 12 §7   |
+| `remove`     | `owner-connection`  | Deletes an ended connection.                                 | 12 §7   |
+| `forward`    | `owner-connection`  | Old host: redirect my old side to its new URL. Optional.     | 12 §8   |
+
+## Members of every resource
+
+| name      | value                                   | where |
+|-----------|-----------------------------------------|-------|
+| `type`    | string: what the resource is            | 00 §3 |
+| `links`   | object: link name to `{href}`           | 00 §3 |
+| `actions` | object: action name to `{href, fields}` | 00 §3 |
+| `href`    | URL: of a link or an action             | 00 §3 |
+| `fields`  | object: field name to field description | 00 §3 |
+
+A field description:
+
+| name       | value                                                          | where |
+|------------|----------------------------------------------------------------|-------|
+| `type`     | `text`, `url`, `json`, `boolean` or `integer`                  | 00 §3 |
+| `required` | boolean; default `false`                                       | 00 §3 |
+| `max`      | integer: longest text, largest number, most bytes of JSON      | 00 §3 |
+
+## Members of an error
+
+| name          | value                                                   | where |
+|---------------|---------------------------------------------------------|-------|
+| `type`        | always `about:blank`, or left out                       | 00 §7 |
+| `title`       | string: short and fixed for the status                  | 00 §7 |
+| `status`      | integer: the HTTP status                                | 00 §7 |
+| `detail`      | string: what went wrong this time                       | 00 §7 |
+| `errors`      | list of `{field, detail}`, with `422`                   | 00 §7 |
+| `field`       | string: the name of the field at fault                  | 00 §7 |
+| `peer-status` | integer: the status the other host gave, with `502`     | 00 §7 |
+
+## Members of `invite`
+
+| name      | value                                              | where   |
+|-----------|----------------------------------------------------|---------|
+| `name`    | string: what the inviter calls themselves          | 10 §2.2 |
+| `note`    | string: a line from the inviter                    | 10 §2.2 |
+| `expires` | time: when the invite stops working                | 10 §2.2 |
+| `card`    | card: what the inviter shows before connecting     | 10 §2.3 |
+
+## Members of `connection`
+
+| name    | value                                             | where   |
+|---------|---------------------------------------------------|---------|
+| `state` | `pending` or `active`                             | 10 §4.3 |
+| `name`  | string: what this side's owner calls themselves   | 10 §4.2 |
+| `card`  | card: shown only when `active`                    | 10 §4.2 |
+
+## Members of a card
+
+| name         | value                                                         | where |
+|--------------|---------------------------------------------------------------|-------|
+| `type`       | list of strings: `["h-card"]`, `["h-adr"]`, `["h-x-labeled"]` | 11 §1 |
+| `properties` | object: property name to list of values                       | 11 §1 |
+| `value`      | string: the plain text of a nested item; on a `photo`, its URL | 11 §3 |
+| `alt`        | string: the alt text of a `photo`                             | 11 §5 |
+
+Card properties, each a list:
+
+| name             | on            | where |
+|------------------|---------------|-------|
+| `name`           | `h-card`      | 11 §2 |
+| `nickname`       | `h-card`      | 11 §2 |
+| `photo`          | `h-card`      | 11 §2 |
+| `tel`            | `h-card`      | 11 §2 |
+| `email`          | `h-card`      | 11 §2 |
+| `url`            | `h-card`      | 11 §2 |
+| `adr`            | `h-card`      | 11 §2 |
+| `org`            | `h-card`      | 11 §2 |
+| `job-title`      | `h-card`      | 11 §2 |
+| `bday`           | `h-card`      | 11 §2 |
+| `note`           | `h-card`      | 11 §2 |
+| `impp`           | `h-card`      | 11 §2 |
+| `label`          | `h-x-labeled` | 11 §3 |
+| `value`          | `h-x-labeled` | 11 §3 |
+| `street-address` | `h-adr`       | 11 §4 |
+| `locality`       | `h-adr`       | 11 §4 |
+| `region`         | `h-adr`       | 11 §4 |
+| `postal-code`    | `h-adr`       | 11 §4 |
+| `country-name`   | `h-adr`       | 11 §4 |
+
+## Members of the owner resources
+
+| name          | on                                 | value                                                  | where |
+|---------------|------------------------------------|--------------------------------------------------------|-------|
+| `name`        | `owner`                            | string: the owner's name for themselves                | 12 §3 |
+| `entries`     | `owner-card`                       | list of `owner-entry`                                  | 12 §4 |
+| `id`          | every item                         | id: names the item for its life                        | 12 §2 |
+| `property`    | `owner-entry`                      | string: a card property                                | 12 §4 |
+| `value`       | `owner-entry`                      | string, or for `adr` an object of address parts        | 12 §4 |
+| `label`       | `owner-entry`                      | string: the label                                      | 12 §4 |
+| `views`       | `owner-views`                      | list of `owner-view`                                   | 12 §5 |
+| `name`        | `owner-view`                       | string: the view's name                                | 12 §5 |
+| `entries`     | `owner-view`                       | list of entry ids                                      | 12 §5 |
+| `invites`     | `owner-invites`                    | list of `owner-invite`                                 | 12 §6 |
+| `url`         | `owner-invite`                     | URL: the invite URL to hand over                       | 12 §6 |
+| `name`        | `owner-invite`                     | string: the name the invite shows                      | 12 §6 |
+| `note`        | `owner-invite`                     | string: the note the invite shows                      | 12 §6 |
+| `view`        | `owner-invite`, `owner-connection` | id of a view                                           | 12 §6 |
+| `review`      | `owner-invite`                     | boolean: the owner approves each connection            | 12 §6 |
+| `uses-left`   | `owner-invite`                     | integer                                                | 12 §6 |
+| `expires`     | `owner-invite`                     | time                                                   | 12 §6 |
+| `created`     | `owner-invite`, `owner-connection` | time                                                   | 12 §6 |
+| `connections` | `owner-connections`                | list of `owner-connection`                             | 12 §7 |
+| `state`       | `owner-connection`                 | `pending`, `active` or `ended`: the state of my side   | 12 §7 |
+| `name`        | `owner-connection`                 | string: what I call myself on my side                  | 12 §7 |
+| `theirs`      | `owner-connection`                 | object: what I know of them                            | 12 §7 |
+| `petname`     | `owner-connection`                 | string: my private name for them                       | 12 §7 |
+| `also`        | `owner-connection`                 | list of entry ids shared beyond the view               | 12 §7 |
+| `except`      | `owner-connection`                 | list of entry ids withheld from the view               | 12 §7 |
+| `one-sided`   | `owner-connection`                 | boolean: a visitor who left a card                     | 12 §7 |
+| `was`         | `owner-connection`                 | list of URLs my side had before a move                 | 12 §8 |
+
+Members of `theirs`:
+
+| name      | value                                          | where |
+|-----------|------------------------------------------------|-------|
+| `state`   | `pending`, `active` or `ended`                 | 12 §7 |
+| `name`    | string: their name                             | 12 §7 |
+| `note`    | string: the note that came with them           | 12 §7 |
+| `card`    | card: theirs, as last fetched or as left       | 12 §7 |
+| `fetched` | time: when their side last answered            | 12 §7 |
+
+Members of `export` beyond those above:
+
+| name       | on                  | value                           | where |
+|------------|---------------------|---------------------------------|-------|
+| `exported` | `export`            | time                            | 12 §8 |
+| `side`     | an exported connection | URL of my side               | 12 §8 |
+| `peer`     | an exported connection | URL of their side            | 12 §8 |
+
+## Action fields
+
+| field            | on action                                 | type    | where   |
+|------------------|-------------------------------------------|---------|---------|
+| `side`           | `connect`, `moved`, `forward`             | url     | 10 §3   |
+| `name`           | `connect`, `leave-card`, `accept`; `update` on `owner`; `create` on views and invites; `update` on a view | text | 10 §3 |
+| `note`           | `connect`, `leave-card`, `accept`, `create` on invites | text | 10 §3 |
+| `keys`           | `connect`                                 | json    | 10 §3   |
+| `tel`            | `leave-card`                              | text    | 10 §8   |
+| `email`          | `leave-card`                              | text    | 10 §8   |
+| `card`           | `leave-card`                              | json    | 10 §8   |
+| `property`       | `add-entry`                               | text    | 12 §4   |
+| `value`          | `add-entry`, `update` on an entry         | text    | 12 §4   |
+| `label`          | `add-entry`, `update` on an entry         | text    | 12 §4   |
+| `street-address` | `add-entry`, `update` on an entry         | text    | 12 §4   |
+| `locality`       | `add-entry`, `update` on an entry         | text    | 12 §4   |
+| `region`         | `add-entry`, `update` on an entry         | text    | 12 §4   |
+| `postal-code`    | `add-entry`, `update` on an entry         | text    | 12 §4   |
+| `country-name`   | `add-entry`, `update` on an entry         | text    | 12 §4   |
+| `entries`        | `create` on views, `update` on a view     | json    | 12 §5   |
+| `view`           | `create` on invites, `accept`, `share`    | text    | 12 §6   |
+| `uses`           | `create` on invites                       | integer | 12 §6   |
+| `expires`        | `create` on invites                       | integer | 12 §6   |
+| `review`         | `create` on invites                       | boolean | 12 §6   |
+| `invite`         | `accept`                                  | url     | 12 §7   |
+| `also`           | `share`                                   | json    | 12 §7   |
+| `except`         | `share`                                   | json    | 12 §7   |
+| `petname`        | `rename`                                  | text    | 12 §7   |
+| `data`           | `import`                                  | json    | 12 §8   |
+
+## HTML attributes and classes
+
+| name               | meaning                                                      | where |
+|--------------------|--------------------------------------------------------------|-------|
+| `data-type`        | The `type` of the resource the element holds.                | 00 §4 |
+| `data-member`      | The element holds the member of that name.                   | 00 §4 |
+| `data-action`      | On a `<form>`: the action of that name.                      | 00 §4 |
+| `data-field-type`  | On a control: `json`, where the control alone cannot say so. | 00 §4 |
+| `rel`              | On `<a>` or `<link>`: the link of that name.                 | 00 §4 |
+| `h-card`, `h-adr`, `h-x-labeled`, `p-*`, `u-*`, `dt-*` | microformats2 classes of a card. | 11 §5 |

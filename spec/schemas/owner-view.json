@@ -1,0 +1,15 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "owner-view",
+  "description": "A view: a named set of entry ids.",
+  "type": "object",
+  "required": ["type", "id", "name", "entries", "links", "actions"],
+  "properties": {
+    "type": { "const": "owner-view" },
+    "id": { "type": "string", "pattern": "^[A-Za-z0-9_-]{1,64}$" },
+    "name": { "type": "string", "minLength": 1, "maxLength": 40 },
+    "entries": { "type": "array", "items": { "type": "string", "pattern": "^[A-Za-z0-9_-]{1,64}$" } },
+    "links": { "allOf": [{ "$ref": "links.json" }, { "required": ["self"] }] },
+    "actions": { "allOf": [{ "$ref": "actions.json" }, { "required": ["update", "remove"] }] }
+  }
+}

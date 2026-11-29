@@ -1,0 +1,29 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "problem",
+  "description": "An error body, RFC 9457, sent as application/problem+json.",
+  "type": "object",
+  "required": ["title", "status"],
+  "properties": {
+    "type": { "type": "string" },
+    "title": { "type": "string" },
+    "status": { "type": "integer", "minimum": 400, "maximum": 599 },
+    "detail": { "type": "string" },
+    "errors": {
+      "description": "With 422: one item per rejected field.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["field", "detail"],
+        "properties": {
+          "field": { "type": "string" },
+          "detail": { "type": "string" }
+        }
+      }
+    },
+    "peer-status": {
+      "description": "With 502: the status the other host answered, when it answered.",
+      "type": "integer"
+    }
+  }
+}

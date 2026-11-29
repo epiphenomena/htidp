@@ -1,0 +1,19 @@
+{
+  "name": "Carol Visitor",
+  "note": "I have the blue road bike.",
+  "card": {
+    "type": ["h-card"],
+    "properties": {
+      "name": ["Carol Visitor"],
+      "tel": [
+        {
+          "type": ["h-x-labeled"],
+          "properties": { "label": ["mobile"], "value": ["+15555550123"] },
+          "value": "+15555550123"
+        }
+      ],
+      "email": ["carol@c.example"],
+      "org": ["Carol's Cycles"]
+    }
+  }
+}

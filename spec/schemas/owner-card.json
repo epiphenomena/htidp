@@ -1,0 +1,13 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "owner-card",
+  "description": "The owner's whole card: every entry, shared or not.",
+  "type": "object",
+  "required": ["type", "entries", "links", "actions"],
+  "properties": {
+    "type": { "const": "owner-card" },
+    "entries": { "type": "array", "items": { "$ref": "owner-entry.json" } },
+    "links": { "allOf": [{ "$ref": "links.json" }, { "required": ["self", "owner"] }] },
+    "actions": { "allOf": [{ "$ref": "actions.json" }, { "required": ["add-entry"] }] }
+  }
+}

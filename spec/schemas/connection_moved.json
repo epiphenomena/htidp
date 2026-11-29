@@ -1,0 +1,10 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "connection_moved",
+  "description": "Request body of the moved action of a side.",
+  "type": "object",
+  "required": ["side"],
+  "properties": {
+    "side": { "type": "string", "pattern": "^https?://", "maxLength": 2048 }
+  }
+}

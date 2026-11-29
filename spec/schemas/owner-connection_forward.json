@@ -1,0 +1,10 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "owner-connection_forward",
+  "description": "Request body of the forward action of a connection.",
+  "type": "object",
+  "required": ["side"],
+  "properties": {
+    "side": { "type": "string", "pattern": "^https?://", "maxLength": 2048 }
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "owner-connections",
+  "description": "The list of the owner's connections.",
+  "type": "object",
+  "required": ["type", "connections", "links", "actions"],
+  "properties": {
+    "type": { "const": "owner-connections" },
+    "connections": { "type": "array", "items": { "$ref": "owner-connection.json" } },
+    "links": { "allOf": [{ "$ref": "links.json" }, { "required": ["self", "owner"] }] },
+    "actions": { "allOf": [{ "$ref": "actions.json" }, { "required": ["accept"] }] }
+  }
+}

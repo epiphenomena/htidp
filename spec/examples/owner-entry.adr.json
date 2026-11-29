@@ -1,0 +1,33 @@
+{
+  "type": "owner-entry",
+  "id": "e5",
+  "property": "adr",
+  "value": {
+    "street-address": "1 Main Street",
+    "locality": "Springfield",
+    "region": "IL",
+    "postal-code": "62701",
+    "country-name": "USA"
+  },
+  "label": "home",
+  "links": {
+    "self": { "href": "https://a.example/me/card/e5" }
+  },
+  "actions": {
+    "update": {
+      "href": "https://a.example/me/card/e5/update",
+      "fields": {
+        "label": { "type": "text", "max": 40 },
+        "street-address": { "type": "text", "max": 200 },
+        "locality": { "type": "text", "max": 200 },
+        "region": { "type": "text", "max": 200 },
+        "postal-code": { "type": "text", "max": 200 },
+        "country-name": { "type": "text", "max": 200 }
+      }
+    },
+    "remove": {
+      "href": "https://a.example/me/card/e5/remove",
+      "fields": {}
+    }
+  }
+}

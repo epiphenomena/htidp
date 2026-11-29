@@ -1,0 +1,13 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "owner-connections_accept",
+  "description": "Request body of the accept action of the connections list.",
+  "type": "object",
+  "required": ["invite", "view"],
+  "properties": {
+    "invite": { "type": "string", "pattern": "^https?://", "maxLength": 2048 },
+    "view": { "type": "string", "pattern": "^[A-Za-z0-9_-]{1,64}$" },
+    "name": { "type": "string", "maxLength": 80 },
+    "note": { "type": "string", "maxLength": 240 }
+  }
+}

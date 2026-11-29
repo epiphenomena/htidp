@@ -1,0 +1,29 @@
+{
+  "type": "owner",
+  "name": "Alice",
+  "links": {
+    "self": { "href": "https://a.example/me" },
+    "card": { "href": "https://a.example/me/card" },
+    "views": { "href": "https://a.example/me/views" },
+    "invites": { "href": "https://a.example/me/invites" },
+    "connections": { "href": "https://a.example/me/connections" }
+  },
+  "actions": {
+    "update": {
+      "href": "https://a.example/me/update",
+      "fields": {
+        "name": { "type": "text", "required": true, "max": 80 }
+      }
+    },
+    "export": {
+      "href": "https://a.example/me/export",
+      "fields": {}
+    },
+    "import": {
+      "href": "https://a.example/me/import",
+      "fields": {
+        "data": { "type": "json", "required": true, "max": 4194304 }
+      }
+    }
+  }
+}

@@ -1,0 +1,71 @@
+{
+  "type": "export",
+  "exported": "2026-12-20T15:00:00Z",
+  "name": "Alice",
+  "entries": [
+    { "id": "e1", "property": "name", "value": "Alice Example" },
+    { "id": "e2", "property": "tel", "value": "+15555550100", "label": "mobile" },
+    { "id": "e3", "property": "email", "value": "alice@a.example" },
+    { "id": "e4", "property": "email", "value": "alice@work.example", "label": "work" },
+    {
+      "id": "e5",
+      "property": "adr",
+      "value": {
+        "street-address": "1 Main Street",
+        "locality": "Springfield",
+        "region": "IL",
+        "postal-code": "62701",
+        "country-name": "USA"
+      },
+      "label": "home"
+    }
+  ],
+  "views": [
+    { "id": "v1", "name": "Everyone", "entries": ["e1"] },
+    { "id": "v2", "name": "Friends", "entries": ["e1", "e2", "e3", "e5"] },
+    { "id": "v3", "name": "Work", "entries": ["e1", "e4"] }
+  ],
+  "connections": [
+    {
+      "id": "k1",
+      "state": "active",
+      "name": "Alice",
+      "petname": "Bob (bikes)",
+      "view": "v2",
+      "also": ["e4"],
+      "except": ["e5"],
+      "one-sided": false,
+      "side": "https://a.example/c/p7Qm2VxK9sJd4LwT8nRb6g",
+      "peer": "https://b.example/c/Xh5cN1tGy8Wq3ZfB7mKa2Q",
+      "created": "2026-11-29T18:31:10Z",
+      "theirs": {
+        "name": "Bob",
+        "note": "Bob from the bike swap."
+      }
+    },
+    {
+      "id": "k2",
+      "state": "active",
+      "name": "Alice",
+      "view": "v2",
+      "also": [],
+      "except": [],
+      "one-sided": true,
+      "side": "https://a.example/c/Gd8sW4nPz1Lk6VtY3hQx9A",
+      "created": "2026-11-29T19:02:44Z",
+      "theirs": {
+        "name": "Carol Visitor",
+        "note": "I have the blue road bike.",
+        "card": {
+          "type": ["h-card"],
+          "properties": {
+            "name": ["Carol Visitor"],
+            "tel": ["+15555550123"],
+            "email": ["carol@c.example"]
+          }
+        },
+        "fetched": "2026-11-29T19:02:44Z"
+      }
+    }
+  ]
+}

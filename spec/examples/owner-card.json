@@ -1,0 +1,122 @@
+{
+  "type": "owner-card",
+  "entries": [
+    {
+      "type": "owner-entry",
+      "id": "e1",
+      "property": "name",
+      "value": "Alice Example",
+      "links": { "self": { "href": "https://a.example/me/card/e1" } },
+      "actions": {
+        "update": {
+          "href": "https://a.example/me/card/e1/update",
+          "fields": {
+            "value": { "type": "text", "max": 1024 },
+            "label": { "type": "text", "max": 40 }
+          }
+        },
+        "remove": { "href": "https://a.example/me/card/e1/remove", "fields": {} }
+      }
+    },
+    {
+      "type": "owner-entry",
+      "id": "e2",
+      "property": "tel",
+      "value": "+15555550100",
+      "label": "mobile",
+      "links": { "self": { "href": "https://a.example/me/card/e2" } },
+      "actions": {
+        "update": {
+          "href": "https://a.example/me/card/e2/update",
+          "fields": {
+            "value": { "type": "text", "max": 1024 },
+            "label": { "type": "text", "max": 40 }
+          }
+        },
+        "remove": { "href": "https://a.example/me/card/e2/remove", "fields": {} }
+      }
+    },
+    {
+      "type": "owner-entry",
+      "id": "e3",
+      "property": "email",
+      "value": "alice@a.example",
+      "links": { "self": { "href": "https://a.example/me/card/e3" } },
+      "actions": {
+        "update": {
+          "href": "https://a.example/me/card/e3/update",
+          "fields": {
+            "value": { "type": "text", "max": 1024 },
+            "label": { "type": "text", "max": 40 }
+          }
+        },
+        "remove": { "href": "https://a.example/me/card/e3/remove", "fields": {} }
+      }
+    },
+    {
+      "type": "owner-entry",
+      "id": "e4",
+      "property": "email",
+      "value": "alice@work.example",
+      "label": "work",
+      "links": { "self": { "href": "https://a.example/me/card/e4" } },
+      "actions": {
+        "update": {
+          "href": "https://a.example/me/card/e4/update",
+          "fields": {
+            "value": { "type": "text", "max": 1024 },
+            "label": { "type": "text", "max": 40 }
+          }
+        },
+        "remove": { "href": "https://a.example/me/card/e4/remove", "fields": {} }
+      }
+    },
+    {
+      "type": "owner-entry",
+      "id": "e5",
+      "property": "adr",
+      "value": {
+        "street-address": "1 Main Street",
+        "locality": "Springfield",
+        "region": "IL",
+        "postal-code": "62701",
+        "country-name": "USA"
+      },
+      "label": "home",
+      "links": { "self": { "href": "https://a.example/me/card/e5" } },
+      "actions": {
+        "update": {
+          "href": "https://a.example/me/card/e5/update",
+          "fields": {
+            "label": { "type": "text", "max": 40 },
+            "street-address": { "type": "text", "max": 200 },
+            "locality": { "type": "text", "max": 200 },
+            "region": { "type": "text", "max": 200 },
+            "postal-code": { "type": "text", "max": 200 },
+            "country-name": { "type": "text", "max": 200 }
+          }
+        },
+        "remove": { "href": "https://a.example/me/card/e5/remove", "fields": {} }
+      }
+    }
+  ],
+  "links": {
+    "self": { "href": "https://a.example/me/card" },
+    "owner": { "href": "https://a.example/me" }
+  },
+  "actions": {
+    "add-entry": {
+      "href": "https://a.example/me/card/add-entry",
+      "fields": {
+        "property": { "type": "text", "required": true, "max": 64 },
+        "value": { "type": "text", "max": 1024 },
+        "label": { "type": "text", "max": 40 },
+        "street-address": { "type": "text", "max": 200 },
+        "locality": { "type": "text", "max": 200 },
+        "region": { "type": "text", "max": 200 },
+        "postal-code": { "type": "text", "max": 200 },
+        "country-name": { "type": "text", "max": 200 }
+      }
+    }
+  }
+}

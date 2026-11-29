@@ -1,0 +1,44 @@
+{
+  "type": ["h-card"],
+  "properties": {
+    "name": ["Alice Example"],
+    "nickname": ["Al"],
+    "photo": ["https://a.example/p/Tn4bV7cXq2Mw9KjR5sLh8A.jpg"],
+    "tel": [
+      {
+        "type": ["h-x-labeled"],
+        "properties": { "label": ["mobile"], "value": ["+15555550100"] },
+        "value": "+15555550100"
+      },
+      "+15555550199"
+    ],
+    "email": [
+      "alice@a.example",
+      {
+        "type": ["h-x-labeled"],
+        "properties": { "label": ["work"], "value": ["alice@work.example"] },
+        "value": "alice@work.example"
+      }
+    ],
+    "url": ["https://alice.example/"],
+    "adr": [
+      {
+        "type": ["h-adr"],
+        "properties": {
+          "street-address": ["1 Main Street"],
+          "locality": ["Springfield"],
+          "region": ["IL"],
+          "postal-code": ["62701"],
+          "country-name": ["USA"]
+        },
+        "value": "1 Main Street, Springfield, IL, 62701, USA"
+      }
+    ],
+    "org": ["Example Works"],
+    "job-title": ["Engineer"],
+    "bday": ["1990-04-12"],
+    "note": ["Mornings are best."],
+    "impp": ["xmpp:alice@a.example"],
+    "x-pronouns": ["she/her"]
+  }
+}

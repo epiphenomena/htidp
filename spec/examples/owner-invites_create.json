@@ -1,0 +1,8 @@
+{
+  "view": "v3",
+  "name": "Alice",
+  "uses": 50,
+  "expires": 604800,
+  "note": "Example Works open day.",
+  "review": true
+}

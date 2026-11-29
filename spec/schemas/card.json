@@ -1,0 +1,70 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "card",
+  "description": "A card: a parsed microformats2 h-card item.",
+  "type": "object",
+  "required": ["type", "properties"],
+  "properties": {
+    "type": { "type": "array", "items": { "type": "string" }, "contains": { "const": "h-card" } },
+    "properties": {
+      "type": "object",
+      "required": ["name"],
+      "properties": {
+        "name": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/value" } }
+      },
+      "additionalProperties": { "type": "array", "items": { "$ref": "#/$defs/value" } }
+    }
+  },
+  "$defs": {
+    "value": {
+      "description": "A string, or a nested item. Nested items this spec defines are checked; others pass.",
+      "type": ["string", "object"],
+      "allOf": [
+        {
+          "if": { "type": "object", "required": ["type"], "properties": { "type": { "contains": { "const": "h-x-labeled" } } } },
+          "then": { "$ref": "#/$defs/labelled" }
+        },
+        {
+          "if": { "type": "object", "required": ["type"], "properties": { "type": { "contains": { "const": "h-adr" } } } },
+          "then": { "$ref": "#/$defs/adr" }
+        },
+        {
+          "if": { "type": "object", "not": { "required": ["type"] } },
+          "then": {
+            "description": "The mf2 form of an image with alt text.",
+            "required": ["value"],
+            "properties": { "value": { "type": "string" }, "alt": { "type": "string" } }
+          }
+        }
+      ]
+    },
+    "labelled": {
+      "type": "object",
+      "required": ["type", "properties", "value"],
+      "properties": {
+        "type": { "type": "array", "items": { "type": "string" } },
+        "properties": {
+          "type": "object",
+          "required": ["label", "value"],
+          "properties": {
+            "label": { "type": "array", "minItems": 1, "items": { "type": "string", "maxLength": 40 } },
+            "value": { "type": "array", "minItems": 1, "maxItems": 1, "items": { "$ref": "#/$defs/value" } }
+          }
+        },
+        "value": { "type": "string" }
+      }
+    },
+    "adr": {
+      "type": "object",
+      "required": ["type", "properties"],
+      "properties": {
+        "type": { "type": "array", "items": { "type": "string" } },
+        "properties": {
+          "type": "object",
+          "additionalProperties": { "type": "array", "items": { "type": ["string", "object"] } }
+        },
+        "value": { "type": "string" }
+      }
+    }
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "owner_import",
+  "description": "Request body of the import action of the owner resource.",
+  "type": "object",
+  "required": ["data"],
+  "properties": {
+    "data": { "$ref": "export.json" }
+  }
+}
