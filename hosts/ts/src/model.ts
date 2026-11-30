@@ -44,6 +44,7 @@ export const U = {
   pushes: (b: string) => `${b}/pushes`,
   push: (b: string, id: string) => `${b}/pushes/${id}`,
   events: (b: string) => `${b}/events`,
+  iceServers: (b: string) => `${b}/ice-servers`,
   digest: (b: string) => `${b}/digest`,
 };
 
@@ -106,7 +107,7 @@ export function ownerRes(base: string, a: AccountRow): Res {
     {
       self: o, card: U.card(base), views: U.views(base), invites: U.invites(base), connections: U.conns(base),
       keys: U.keys(base), vouches: U.vouches(base), requests: U.requests(base), "contact-form": U.contactForm(base),
-      pushes: U.pushes(base), events: U.events(base),
+      pushes: U.pushes(base), events: U.events(base), "ice-servers": U.iceServers(base),
     },
     {
       update: { href: `${o}/update`, fields: { name: { type: "text", required: true, max: 80, prefill: a.owner_name } } },

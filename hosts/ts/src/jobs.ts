@@ -8,14 +8,15 @@
 
 import type { Json } from "./card.ts";
 import { cardError } from "./card.ts";
-import { afterSide200, answerSigned, fetchKeys, level2, sideMarker, signer } from "./keyed.ts";
+import type { Level2 } from "./keyed.ts";
+import { afterSide200, answerSigned, fetchKeys, level2, peerKeys, sideMarker, signer } from "./keyed.ts";
 import { endMessages, fetchInbox, inboxAgain, level3Marker, runDeliver, runPush } from "./messaging.ts";
 import { policyWith, sideCard, sideKey, sideUrl } from "./model.ts";
 import type { NetCtx } from "./net.ts";
 import { jsonOf, maxAgeOf, safeFetch } from "./net.ts";
 import type { ConnRow, JobRow, ViewRow } from "./store.ts";
 import { all, entriesOf, list, one, run } from "./store.ts";
-import { cpSlice, peerDigest, sleep } from "./util.ts";
+import { clock, cpSlice, peerDigest, sleep } from "./util.ts";
 
 export interface H {
   db: D1Database;
@@ -58,7 +59,7 @@ export async function enqueue(h: H, conn: string, kind: string, action: string, 
 async function reschedule(h: H, conn: string, kind: string, action: string, gap: (tries: number) => number): Promise<void> {
   const j = await one<JobRow>(h.db, "select * from jobs where conn = ? and kind = ? and action = ?", conn, kind, action);
   const tries = (j?.tries ?? 0) + 1;
-  const due = Date.now() + gap(tries);
+  const due = clock() + gap(tries);
   await run(
     h.db,
     `insert into jobs (conn, kind, action, due, tries) values (?, ?, ?, ?, ?)
@@ -91,7 +92,7 @@ export async function endConn(h: H, c: ConnRow, post: boolean, theirsEnded = fal
   await endMessages(h, c); // 30 §8: what was still sent fails, 410
   if (c.peer_inbox) await fetchInbox(h, c, null);
   if (post && c.peer && !c.one_sided && !c.forwarded && c.state !== "ended") {
-    await enqueue(h, c.id, "post", "end", Date.now(), Date.now() + HOUR);
+    await enqueue(h, c.id, "post", "end", clock(), clock() + HOUR);
     kick(h, c.id, "post", "end", [0]);
   }
 }
@@ -131,7 +132,7 @@ export async function fetchPeer(h: H, c: ConnRow, refresh = false): Promise<Outc
   if (!c.peer || c.one_sided || c.forwarded || c.state === "ended") return "failed";
   const kind = c.checked ? "fetch" : "check";
   const f = await safeFetch(h.net, c.peer, { etag: c.checked ? c.theirs_etag : null, signer: await signer(h, c.account) });
-  const at = Date.now();
+  const at = clock();
   const fail = async (): Promise<Outcome> => {
     if (!c.checked) {
       if (c.check_until !== null && at >= c.check_until) {
@@ -225,7 +226,7 @@ async function postJob(h: H, c: ConnRow, j: JobRow): Promise<void> {
   const done = () => dropJob(h, c.id, "post", j.action);
   if (!c.peer || c.one_sided || c.forwarded) return void (await done());
   if (j.action !== "end" && c.state === "ended") return void (await done());
-  const expired = j.until !== null && Date.now() > j.until;
+  const expired = j.until !== null && clock() > j.until;
   let href = await peerHref(h, c, j.action, false);
   const sign = await signer(h, c.account);
   const send = async (u: string) => safeFetch(h.net, u, { method: "POST", body: j.body, signer: sign });
@@ -264,7 +265,7 @@ async function runJob(h: H, j: JobRow): Promise<void> {
 }
 
 async function claim(h: H, j: JobRow): Promise<boolean> {
-  return (await run(h.db, "update jobs set due = ? where id = ? and due = ?", Date.now() + MIN, j.id, j.due)) === 1;
+  return (await run(h.db, "update jobs set due = ? where id = ? and due = ?", clock() + MIN, j.id, j.due)) === 1;
 }
 
 async function runClaimed(h: H, j: JobRow): Promise<void> {
@@ -278,7 +279,7 @@ async function runClaimed(h: H, j: JobRow): Promise<void> {
 
 /** Run every job that is due. Called by the cron trigger. */
 export async function runDue(h: H): Promise<number> {
-  const due = await all<JobRow>(h.db, "select * from jobs where due <= ? order by due limit 50", Date.now());
+  const due = await all<JobRow>(h.db, "select * from jobs where due <= ? order by due limit 50", clock());
   await Promise.allSettled(due.map((j) => runClaimed(h, j)));
   return due.length;
 }
@@ -292,7 +293,7 @@ export function kick(h: H, conn: string, kind: string, action: string, delays: n
         if (d) await sleep(d);
         const j = await one<JobRow>(h.db, "select * from jobs where conn = ? and kind = ? and action = ?", conn, kind, action);
         if (!j) return;
-        if (force || j.due <= Date.now()) await runClaimed(h, j);
+        if (force || j.due <= clock()) await runClaimed(h, j);
       }
     })(),
   );
@@ -310,12 +311,12 @@ export async function notifyChanged(h: H, account: string, onlyConn?: string): P
   const entries = await entriesOf(h.db, account);
   const views = new Map((await all<ViewRow>(h.db, "select * from views where account = ?", account)).map((v) => [v.id, v]));
   const stmts: D1PreparedStatement[] = [];
-  const at = Date.now();
+  const at = clock();
   const changed: string[] = [];
   const l2 = await level2(h, account);
   for (const c of conns) {
     const view = views.get(c.view) ?? null;
-    const key = await sideKey(c, sideCard(c, entries, view), await bothMarkers(await sideMarker(l2, c.view), c, view));
+    const key = await sideKey(c, sideCard(c, entries, view), await shownMarker(l2, c, view));
     if (key === c.side_hash) continue;
     changed.push(c.id);
     stmts.push(h.db.prepare("update connections set side_hash = ? where id = ?").bind(key, c.id));
@@ -336,7 +337,16 @@ export async function notifyChanged(h: H, account: string, onlyConn?: string): P
 export async function freshKey(h: H, c: ConnRow): Promise<string> {
   const entries = await entriesOf(h.db, c.account);
   const view = await one<ViewRow>(h.db, "select * from views where id = ?", c.view);
-  return sideKey(c, sideCard(c, entries, view), await bothMarkers(await sideMarker(await level2(h, c.account), c.view), c, view));
+  return sideKey(c, sideCard(c, entries, view), await shownMarker(await level2(h, c.account), c, view));
+}
+
+/**
+ * What the peer was last told about: the side's markers, and whether the connection is keyed, since
+ * the inbox's send offer follows that (30 §3, decision 224). Not part of the side's ETag.
+ */
+async function shownMarker(l2: Level2, c: ConnRow, view: ViewRow | null): Promise<string> {
+  const marker = await bothMarkers(await sideMarker(l2, c.view), c, view);
+  return l2.keys && (await peerKeys(c)) ? marker + "keyed" : marker;
 }
 
 /** What a side's ETag and key follow beyond its body: level 2's marker, then the policy's. */

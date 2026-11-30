@@ -127,6 +127,25 @@ def test_policy(pair, visitor):
     assert a["urgency"] == "interrupt", "a connection on the view's policy follows the view"
 
 
+def test_keyed_turns_sealed(pair):
+    """30 §3 (decision 224): a host that comes to hold its peer's key set posts `changed`, so the
+    peer sees the sealed send within seconds, with no refresh by either owner."""
+    p = pair
+    _both(p)
+    for c, conn, who in ((p.alice, p.a, "Alice"), (p.bob, p.b, "Bob")):
+        fields = M.wait_send(c, conn, what=f"{who}'s plain send").action("send").fields
+        assert "sealed" not in fields, "an unkeyed connection takes plain messages (30 §3)"
+    a_o, b_o = keyed.keyed(p.alice), keyed.keyed(p.bob)
+    keyed.wait_theirs_keys(p.alice, p.a, lambda k: k.get("jws") == b_o.jws, what="Alice's host holding Bob's key set")
+    keyed.wait_theirs_keys(p.bob, p.b, lambda k: k.get("jws") == a_o.jws, what="Bob's host holding Alice's key set")
+
+    def sealed(c, conn):
+        page = M.conversation(c, conn)
+        return page if page.has("send") and "sealed" in page.action("send").fields else None
+    flows.poll(lambda: sealed(p.alice, p.a), 10, what="Alice's send turning sealed, unasked")
+    flows.poll(lambda: sealed(p.bob, p.b), 10, what="Bob's send turning sealed, unasked")
+
+
 def test_must_ignore_across_levels(pair, alice, bob, hop):
     """30 §10 and 32 §5: a level 3 host and a level 1 or 2 peer still connect, key and exchange
     cards; the level 3 side's conversation shows no send."""

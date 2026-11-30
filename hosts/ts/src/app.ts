@@ -38,9 +38,10 @@ import {
 } from "./model.ts";
 import type { NetCtx } from "./net.ts";
 import { fetchable, jsonOf, maxAgeOf, rule1, safeFetch } from "./net.ts";
+import { iceServersRes } from "./relay.ts";
 import type { AccountRow, ConnRow, EntryRow, Env, InviteRow, ViewRow } from "./store.ts";
 import { all, cardOf, entriesOf, list, liveInvite, nextPos, one, run, setup, tokenHash, viewsOf } from "./store.ts";
-import { b64url, cpLen, cpSlice, newId, newSecret, now, sha256, sleep } from "./util.ts";
+import { b64url, clock, cpLen, cpSlice, newId, newSecret, now, setClockOffset, sha256, sleep } from "./util.ts";
 import { toVcard } from "./vcard.ts";
 
 const COOKIE = "htidp_session";
@@ -131,8 +132,41 @@ export class App implements H {
     if (this.ctx) this.ctx.waitUntil(q);
   }
 
+  /** The dev clock's offset, kept in host_values so that every isolate reads the same one. */
+  async loadClock(): Promise<void> {
+    if (!this.dev) return;
+    const row = await one<{ value: string }>(this.db, "select value from host_values where name = 'clock'");
+    setClockOffset(row ? Number(row.value) : 0);
+  }
+
+  /** POST <base>/dev/clock (hosts/README.md; decision 220): move this host's time forward. */
+  async devClock(req: Request): Promise<Response> {
+    if (req.method !== "POST") return this.notAllowed(req, "POST", "owner");
+    let got: unknown;
+    try {
+      got = JSON.parse((await req.text()) || "{}");
+    } catch {
+      throw new HttpError(400, "The body is not JSON.");
+    }
+    const advance = got && typeof got === "object" ? (got as Record<string, unknown>).advance : undefined;
+    if (typeof advance !== "number" || !Number.isFinite(advance) || advance < 0 || advance > 604800) {
+      throw L.fieldError("advance", "0 to 604800 seconds.");
+    }
+    await run(
+      this.db,
+      `insert into host_values (name, value) values ('clock', ?)
+       on conflict (name) do update set value = cast(cast(host_values.value as real) + ? as text)`,
+      String(advance * 1000), advance * 1000,
+    );
+    await this.loadClock();
+    return new Response(JSON.stringify({ now: now() }), {
+      headers: { "Content-Type": "application/json", "Cache-Control": "no-store" },
+    });
+  }
+
   async cron(): Promise<void> {
     await setup(this.env);
+    await this.loadClock();
     await runDue(this);
     await M.runDigests(this);
   }
@@ -149,6 +183,7 @@ export class App implements H {
     let res: Response;
     try {
       await setup(this.env);
+      await this.loadClock();
       res = await this.route(req, segs, kind);
     } catch (e) {
       if (e instanceof HttpError) res = problem(req, e.status, e.detail, { kind, extra: e.extra, headers: e.headers });
@@ -184,6 +219,7 @@ export class App implements H {
     }
     const [a, b] = segs;
     if (a === "healthz" && segs.length === 1) return new Response("ok\n", { headers: { "Content-Type": "text/plain" } });
+    if (this.dev && a === "dev" && b === "clock" && segs.length === 2) return this.devClock(req);
     if (a === "i" && b) return this.invitePublic(req, b, segs.slice(2));
     if (a === "c" && b) return this.side(req, b, segs.slice(2));
     if (a === "f" && b) return this.formArea(req, b, segs.slice(2));
@@ -201,7 +237,7 @@ export class App implements H {
       if (decodeURIComponent(b) !== acct.name) return this.notFound(req);
       this.ob = ownerBase(this.base, acct.name);
       // a digest that is due goes out on the owner's next request too, not only from cron
-      if (acct.next_digest !== null && acct.next_digest <= Date.now()) this.later(M.runDigests(this));
+      if (acct.next_digest !== null && acct.next_digest <= clock()) this.later(M.runDigests(this));
       return this.owner(req, acct, segs.slice(2));
     }
     return problem(req, 404, "There is nothing here.", { kind: kind === "secret" ? "secret" : "public" });
@@ -261,7 +297,7 @@ export class App implements H {
     const acct = typeof token === "string" && token ? await one<AccountRow>(this.db, "select * from accounts where token_hash = ?", await tokenHash(token)) : null;
     if (!acct) return this.unauth(req);
     const sid = newSecret();
-    await run(this.db, "insert into sessions (id, account, created) values (?, ?, ?)", sid, acct.name, Date.now());
+    await run(this.db, "insert into sessions (id, account, created) values (?, ?, ?)", sid, acct.name, clock());
     const secure = this.base.startsWith("https:") ? "; Secure" : "";
     return seeOther(ownerBase(this.base, acct.name), "owner", { "Set-Cookie": `${COOKIE}=${sid}; Path=/; HttpOnly; SameSite=Lax${secure}` });
   }
@@ -334,7 +370,7 @@ export class App implements H {
       if (s.length === 1) return need("GET") ?? this.showInvites(req, acct);
       if (s.length === 2 && b === "create") return need("POST") ?? this.createInvite(req, acct);
       const i = await one<InviteRow>(this.db, "select * from invites where id = ? and account = ?", b, acct.name);
-      if (!i || !liveInvite(i, Date.now())) return this.notFound(req);
+      if (!i || !liveInvite(i, clock())) return this.notFound(req);
       if (s.length === 2) return need("GET") ?? this.show(req, inviteRes(this.ob, i), acct);
       if (s.length === 3 && c === "revoke") {
         const no = need("POST");
@@ -373,6 +409,13 @@ export class App implements H {
     if (a === "requests") return this.requestsArea(req, acct, s.slice(1), need);
     if (a === "pushes") return this.pushesArea(req, acct, s.slice(1), need);
     if (a === "events" && s.length === 1) return need("GET") ?? this.events(req, acct);
+    if (a === "ice-servers" && s.length === 1) {
+      const no = need("GET");
+      if (no) return no;
+      // 40 §9, decision 223: a live credential, which no cache should keep.
+      const r = await iceServersRes(this, this.env, this.ob, acct);
+      return represent(req, r, { kind: "owner", ctx: ownerCtx(this.ob), headers: { "Cache-Control": "no-store" } });
+    }
     void d;
     return this.notFound(req);
   }
@@ -676,7 +719,7 @@ export class App implements H {
 
   async viewAction(req: Request, acct: AccountRow, view: ViewRow, act: string): Promise<Response> {
     if (act === "remove") {
-      const at = Date.now();
+      const at = clock();
       const used =
         (await one(this.db, "select 1 from connections where account = ? and view = ? and state != 'ended' limit 1", acct.name, view.id)) ??
         (await one(this.db, "select 1 from invites where account = ? and view = ? and revoked = 0 and uses_left > 0 and expires > ? limit 1", acct.name, view.id, at));
@@ -709,7 +752,7 @@ export class App implements H {
       this.db,
       "select * from invites where account = ? and revoked = 0 and uses_left > 0 and expires > ? order by created desc, rowid desc",
       acct.name,
-      Date.now(),
+      clock(),
     );
   }
 
@@ -737,7 +780,7 @@ export class App implements H {
 
   async newInvite(acct: AccountRow, o: { view: string; name: string; note: string | null; review: boolean; uses: number; expires: number }): Promise<InviteRow> {
     const id = newId("i");
-    const at = Date.now();
+    const at = clock();
     await run(
       this.db,
       `insert into invites (id, account, secret, name, note, view, review, uses_left, expires, created, revoked)
@@ -857,7 +900,7 @@ export class App implements H {
 
     const id = newId("k");
     const secret = newSecret();
-    const at = Date.now();
+    const at = clock();
     await run(
       this.db,
       `insert into connections (id, account, secret, listed, state, name, view, created, theirs_name, theirs_note)
@@ -898,7 +941,7 @@ export class App implements H {
       copy.state,
       copy.name,
       copy.card,
-      Date.now(),
+      clock(),
       r.headers.get("etag"),
       copy.actions,
       id,
@@ -906,7 +949,7 @@ export class App implements H {
     const c = (await one<ConnRow>(this.db, "select * from connections where id = ?", id))!;
     if (sideBody) await L.afterSide200(this, c, sideBody); // 20 §8.2: the inviter's key set
     await run(this.db, "update connections set side_hash = ? where id = ?", await freshKey(this, c), id);
-    await setFetchDue(this, id, Date.now() + maxAgeOf(r.headers) * 1000);
+    await setFetchDue(this, id, clock() + maxAgeOf(r.headers) * 1000);
     const { r: res } = await this.connResOf(acct, id);
     return this.created(req, res, acct, res.links.self);
   }
@@ -976,7 +1019,7 @@ export class App implements H {
     const dump = await parseDump(v.data, this.dev);
     if (typeof dump === "string") throw bad([{ field: "data", detail: dump }]);
 
-    const at = Date.now();
+    const at = clock();
     const taken = async (table: string, id: string) => !!(await one(this.db, `select 1 from ${table} where id = ?`, id));
     const ids = new Map<string, string>();
     const remap = async (table: string, prefix: string, id: string) => {
@@ -1065,8 +1108,8 @@ export class App implements H {
       const c = (await one<ConnRow>(this.db, "select * from connections where id = ?", m.id))!;
       await run(this.db, "update connections set side_hash = ? where id = ?", await freshKey(this, c), m.id);
       if (!m.peer) continue;
-      await enqueue(this, m.id, "post", "moved", Date.now(), Date.now() + 7 * 86400000, JSON.stringify({ side: U.side(this.base, m.secret) }));
-      await setFetchDue(this, m.id, Date.now() + 60000);
+      await enqueue(this, m.id, "post", "moved", clock(), clock() + 7 * 86400000, JSON.stringify({ side: U.side(this.base, m.secret) }));
+      await setFetchDue(this, m.id, clock() + 60000);
       kick(this, m.id, "post", "moved", [300]);
     }
     const fresh = (await one<AccountRow>(this.db, "select * from accounts where name = ?", acct.name))!;
@@ -1079,7 +1122,7 @@ export class App implements H {
     const i = await one<InviteRow>(this.db, "select * from invites where secret = ?", secret);
     const sub = rest.join("/");
     if (!i || rest.length > 1 || !["", "card.vcf", "connect", "leave-card"].includes(sub)) return this.notFound(req, "secret");
-    const live = liveInvite(i, Date.now());
+    const live = liveInvite(i, clock());
     const gone = () => problem(req, 410, "This invite has been used up, has expired or was withdrawn.", { kind: "secret" });
     if (sub === "" || sub === "card.vcf") {
       if (!live) return gone();
@@ -1185,7 +1228,7 @@ export class App implements H {
     const v = check(body, r.actions.connect.fields);
     const why = rule1(v.side, this.dev);
     if (why) throw bad([{ field: "side", detail: why }]);
-    const at = Date.now();
+    const at = clock();
     const spent = await run(
       this.db,
       "update invites set uses_left = uses_left - 1 where id = ? and revoked = 0 and uses_left > 0 and expires > ?",
@@ -1251,7 +1294,7 @@ export class App implements H {
       if (tel) card.properties.tel = [tel];
       if (email) card.properties.email = [email];
     }
-    const at = Date.now();
+    const at = clock();
     const spent = await run(
       this.db,
       "update invites set uses_left = uses_left - 1 where id = ? and revoked = 0 and uses_left > 0 and expires > ?",
@@ -1340,10 +1383,10 @@ export class App implements H {
     }
     if (sub === "changed") {
       if (c.checked) {
-        await enqueue(this, c.id, "fetch", "", Date.now());
+        await enqueue(this, c.id, "fetch", "", clock());
         kick(this, c.id, "fetch", "", [200]);
       } else {
-        await enqueue(this, c.id, "check", "", Date.now(), c.check_until);
+        await enqueue(this, c.id, "check", "", clock(), c.check_until);
         kick(this, c.id, "check", "", [200]);
       }
       return doneOr303(req, self, "secret");
@@ -1370,13 +1413,13 @@ export class App implements H {
       copy.state,
       copy.name,
       copy.card,
-      Date.now(),
+      clock(),
       f.headers.get("etag"),
       copy.actions,
       c.id,
     );
     await run(this.db, "delete from jobs where conn = ? and kind = 'check'", c.id);
-    await setFetchDue(this, c.id, Date.now() + maxAgeOf(f.headers) * 1000);
+    await setFetchDue(this, c.id, clock() + maxAgeOf(f.headers) * 1000);
     c.theirs_actions = copy.actions;
     await L.afterSide200(this, c, o);
     await notifyChanged(this, c.account, c.id);

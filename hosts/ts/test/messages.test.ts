@@ -66,7 +66,8 @@ test("policy: clean, change, and the send fields read back", () => {
   const p = inbox.policyChange(inbox.DEFAULT_POLICY, { urgency: "interrupt", kinds: ["file"] }) as inbox.Policy;
   assert.deepEqual(p, { "may-send": true, kinds: ["text", "file"], urgency: "interrupt" });
   const fields = JSON.parse(JSON.stringify(inbox.sendFields(p, true)));
-  assert.deepEqual(inbox.policyOfFields(fields), { kinds: ["text", "file"], urgency: "interrupt", keyed: true });
+  // Level 4 (40 §5): a keyed inbox also offers reply.
+  assert.deepEqual(inbox.policyOfFields(fields), { kinds: ["text", "file", "reply"], urgency: "interrupt", keyed: true });
   assert.deepEqual(fields.urgency.options.map((o: { value: string }) => o.value), ["interrupt", "digest", "hold"]);
 });
 

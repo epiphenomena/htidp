@@ -263,6 +263,7 @@ const LINK_TEXT: Record<string, string> = {
   requests: "Requests",
   "contact-form": "Contact form",
   pushes: "Devices for notifications",
+  "ice-servers": "Relay servers",
   events: "Notices as events",
   inbox: "Send a message",
   connection: "Connection",

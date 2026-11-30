@@ -58,6 +58,7 @@ docs/_build/
 # Node and wrangler
 node_modules/
 .wrangler/
+.dev.vars
 
 # Go
 htidp-server

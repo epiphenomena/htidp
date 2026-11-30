@@ -14,6 +14,14 @@ export interface Env {
   HTIDP_EVENTS_WAIT?: string;
   /** The VAPID `sub` claim (RFC 8292): a mailto: or https: URL. */
   HTIDP_VAPID_SUB?: string;
+  /** 40 §9, relay servers: space-separated stun: and turn: URLs. */
+  HTIDP_STUN_URLS?: string;
+  HTIDP_TURN_URLS?: string;
+  /** A secret: the TURN shared secret (draft-uberti-behave-turn-rest-00). */
+  HTIDP_TURN_SECRET?: string;
+  HTIDP_CF_TURN_KEY_ID?: string;
+  /** A secret: the Cloudflare TURN API token. */
+  HTIDP_CF_TURN_TOKEN?: string;
 }
 
 export interface AccountRow {
@@ -24,6 +32,8 @@ export interface AccountRow {
   zone: string | null;
   digest_count: number;
   next_digest: number | null;
+  turn_id?: string | null;
+  ice?: string | null;
 }
 
 export interface MessageRow {
@@ -39,6 +49,8 @@ export interface MessageRow {
   has_file: number;
   delivery: string | null;
   reason: string | null;
+  tries: number;
+  next_try: number | null;
 }
 
 export interface RequestRow {

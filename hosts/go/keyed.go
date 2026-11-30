@@ -348,8 +348,13 @@ func (l *lvl2) vouchesRes(view, self string) *Res {
 }
 
 // sideShown is the hash a peer was last told about: the side and its marker (10 section 5.1).
+// The keyed mark is there because the inbox's send offer follows it (30 §3, decision 224).
 func (a *App) sideShown(c *Conn) string {
-	return hashOf(append(a.sideJSON(c), a.level2(c.Account).marker(c.View)+a.policyOf(c).marker()...))
+	mark := a.level2(c.Account).marker(c.View) + a.policyOf(c).marker()
+	if a.keyed(c) {
+		mark += "keyed"
+	}
+	return hashOf(append(a.sideJSON(c), mark...))
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -486,10 +491,14 @@ func (a *App) fetchKeys(acct, id, href string) string {
 		a.st.putConn(c)
 		return ""
 	}
+	first := c.heldKeys() == nil
 	outcome := hold(c, ks)
 	c.pk().Href = href
 	c.pk().ETag = ans.Header.Get("ETag")
 	a.st.putConn(c)
+	if first && outcome == "accept" {
+		a.touched(acct) // the inbox's send offer may turn sealed (30 §3, decision 224)
+	}
 	return outcome
 }
 

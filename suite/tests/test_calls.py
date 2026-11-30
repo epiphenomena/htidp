@@ -69,11 +69,7 @@ def _keyed_pair(p: flows.Pair):
     a_o, b_o = keyed.keyed(p.alice), keyed.keyed(p.bob)
     keyed.wait_theirs_keys(p.alice, p.a, lambda k: k.get("jws") == b_o.jws, what="Alice's host holding Bob's key set")
     keyed.wait_theirs_keys(p.bob, p.b, lambda k: k.get("jws") == a_o.jws, what="Bob's host holding Alice's key set")
-    # A host that comes to hold the peer's key set changes its inbox to sealed, but its side does
-    # not change and the peer is not told; a peer that read the inbox just before holds it plain
-    # until its next fetch. `refresh` (12 §7) reads both again, as an owner would.
-    p.alice.act(p.alice.refetch(p.a), "refresh")
-    p.bob.act(p.bob.refetch(p.b), "refresh")
+    # Each host then posts `changed`, and the peer reads the sealed inbox (decision 224).
     return a_o, b_o
 
 

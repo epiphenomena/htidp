@@ -19,13 +19,14 @@ import { U, digestTimes, policyWith, sideUrl, viewOptions, viewPolicy } from "./
 import { fetchable, jsonOf, safeFetch } from "./net.ts";
 import type { AccountRow, ConnRow, FormRow, JobRow, MessageRow, PushRow, RequestRow, ViewRow } from "./store.ts";
 import { all, one, run } from "./store.ts";
-import { newId, newSecret, now, sha256 } from "./util.ts";
+import { clock, newId, newSecret, now, sha256 } from "./util.ts";
 import * as W from "./webpush.ts";
 
 const MIN = 60_000;
 const HOUR = 60 * MIN;
 const DAY = 24 * HOUR;
 export const DELIVERY_GIVE_UP = 7 * DAY; // 30 §8
+export const SIGNAL_GIVE_UP = 60_000; // 40 §6
 const FIRST_GAP = 5000;
 const MOST_GAP = HOUR;
 export const MOST_PUSHES = 20;
@@ -37,7 +38,7 @@ const NOTICE_KEEP = HOUR;
 
 type Obj = Record<string, unknown>;
 const isObj = (v: unknown): v is Obj => v !== null && typeof v === "object" && !Array.isArray(v);
-const nowSec = () => Date.now() / 1000;
+const nowSec = () => clock() / 1000;
 
 export const F_FORM_SEND: Fields = {
   name: { type: "text", required: true, max: 80, caption: "Your name" },
@@ -159,7 +160,7 @@ function refuse(r: I.Refusal): never {
 /** 30 §5, from 422 on: stores the message, or finds it already stored. */
 export async function takeMessage(h: H, c: ConnRow, post: Obj): Promise<void> {
   const p = await policyInForce(h, c);
-  const refused = I.check({ kinds: p.kinds, urgency: p.urgency, keyed: await keyedConn(h, c) }, post, await ownerDevices(h, c.account));
+  const refused = I.checkInbox({ kinds: p.kinds, urgency: p.urgency, keyed: await keyedConn(h, c) }, post, await ownerDevices(h, c.account));
   if (refused) refuse(refused);
   const held = await messageOf(h, c, post.id as string);
   if (held) {
@@ -197,7 +198,7 @@ async function storeMessage(h: H, c: ConnRow, post: Obj, direction: "in" | "out"
         `insert into messages (account, conn, seq, id, direction, kind, urgency, at, body, has_file, delivery, reason)
          select ?, ?, coalesce(max(seq), 0) + 1, ?, ?, ?, ?, ?, ?, ?, ?, null from messages where conn = ?`,
       )
-      .bind(c.account, c.id, post.id, direction, post.kind, post.urgency, Date.now(), JSON.stringify(body), hasFile ? 1 : 0,
+      .bind(c.account, c.id, post.id, direction, post.kind, post.urgency, clock(), JSON.stringify(body), hasFile ? 1 : 0,
         direction === "out" ? "sent" : null, c.id),
   ];
   if (hasFile) {
@@ -346,13 +347,18 @@ export async function ownerSend(h: H, c: ConnRow, post: Obj): Promise<[number, M
     throw new HttpError(409, "A message with this id is already held, with another body.");
   }
   const m = await storeMessage(h, c, post, "out");
+  if (m.kind !== "signal") {
+    // As before level 4: a new message sets off a try of the one ahead of it at once. A signal
+    // keeps its own lane's schedule of tries (40 §6).
+    await run(h.db, "update messages set next_try = null where conn = ? and direction = 'out' and delivery = 'sent' and kind != 'signal'", c.id);
+  }
   await notice(h, c.account, messageNotice(c, m, "hold"));
   await queueDeliver(h, c.id);
   return [201, m];
 }
 
 async function queueDeliver(h: H, conn: string): Promise<void> {
-  await enqueue(h, conn, "deliver", "", Date.now());
+  await enqueue(h, conn, "deliver", "", clock());
   kick(h, conn, "deliver", "", [0]);
 }
 
@@ -377,44 +383,74 @@ export async function forgetMessages(h: H, conn: string): Promise<void> {
   ]);
 }
 
-const firstSent = (h: H, conn: string) =>
-  one<MessageRow>(h.db, "select * from messages where conn = ? and direction = 'out' and delivery = 'sent' order by seq limit 1", conn);
+type Lane = "signal" | "other";
+const LANES: Lane[] = ["signal", "other"];
+const laneWhere = (lane: Lane) => (lane === "signal" ? "kind = 'signal'" : "kind != 'signal'");
 
-/** 30 §8: post each message still sent, in seq order. The job's tries are the attempt. */
+const firstSent = (h: H, conn: string, lane: Lane) =>
+  one<MessageRow>(
+    h.db,
+    `select * from messages where conn = ? and direction = 'out' and delivery = 'sent' and ${laneWhere(lane)} order by seq limit 1`,
+    conn,
+  );
+
+/**
+ * 30 §8 and 40 §6: post each message still sent, in seq order, in two lanes. Signals go one at a
+ * time and are tried for 60 seconds; every other kind goes one at a time and is tried for 7 days.
+ * Neither lane waits on the other (decision 221). Each message keeps its own tries and next try.
+ */
 export async function runDeliver(h: H, j: JobRow): Promise<void> {
-  let attempt = j.tries;
+  const wake: number[] = [];
+  for (const lane of LANES) {
+    const when = await deliverLane(h, j.conn, lane);
+    if (when === "gone") return;
+    if (when !== null) wake.push(when);
+  }
+  if (wake.length) {
+    await run(h.db, "update jobs set due = ? where conn = ? and kind = 'deliver' and action = ''", Math.min(...wake), j.conn);
+    return;
+  }
+  await run(h.db, "delete from jobs where conn = ? and kind = 'deliver'", j.conn);
+  // A send stored while this ran would otherwise wait with no job.
+  for (const lane of LANES) {
+    const m = await firstSent(h, j.conn, lane);
+    if (m && (m.next_try === null || m.next_try <= clock())) return queueDeliver(h, j.conn);
+  }
+}
+
+/** Post the lane's messages until one must wait: the time it waits for, null, or "gone". */
+async function deliverLane(h: H, conn: string, lane: Lane): Promise<number | null | "gone"> {
+  const giveUp = lane === "signal" ? SIGNAL_GIVE_UP : DELIVERY_GIVE_UP;
   for (;;) {
-    const c = await one<ConnRow>(h.db, "select * from connections where id = ?", j.conn);
+    const c = await one<ConnRow>(h.db, "select * from connections where id = ?", conn);
     if (!c) {
-      await run(h.db, "delete from jobs where conn = ?", j.conn);
-      return;
+      await run(h.db, "delete from jobs where conn = ?", conn);
+      return "gone";
     }
-    if (c.state === "ended") return endMessages(h, c);
-    const m = await firstSent(h, c.id);
-    if (!m) {
-      await run(h.db, "delete from jobs where conn = ? and kind = 'deliver'", c.id);
-      // a send stored while this ran would otherwise wait with no job
-      if (await firstSent(h, c.id)) await queueDeliver(h, c.id);
-      return;
+    if (c.state === "ended") {
+      await endMessages(h, c);
+      return "gone";
     }
-    if (Date.now() - m.at >= DELIVERY_GIVE_UP) {
+    const m = await firstSent(h, c.id, lane);
+    if (!m) return null;
+    if (clock() - m.at >= giveUp) {
       await setDelivery(h, c, m, "failed", "timeout");
-      attempt = 0;
       continue;
     }
+    if (m.next_try !== null && m.next_try > clock()) return m.next_try;
     const [status, wait] = await postMessage(h, c, m);
     if (status !== null && status >= 200 && status < 300) {
       await setDelivery(h, c, m, "delivered");
-      attempt = 0;
       continue;
     }
     if (status === null || status === 401 || status === 429 || status >= 500) {
-      const gap = wait ?? Math.min(FIRST_GAP * 2 ** attempt, MOST_GAP);
-      await run(h.db, "update jobs set due = ?, tries = ? where conn = ? and kind = 'deliver' and action = ''", Date.now() + gap, attempt + 1, c.id);
-      return;
+      const gap = wait ?? Math.min(FIRST_GAP * 2 ** m.tries, MOST_GAP);
+      // Never past the give-up time, so that a signal is failed at 60 seconds, not later.
+      const when = Math.min(clock() + gap, m.at + giveUp);
+      await run(h.db, "update messages set tries = ?, next_try = ? where conn = ? and seq = ?", m.tries + 1, when, m.conn, m.seq);
+      return when;
     }
     await setDelivery(h, c, m, "failed", String(status));
-    attempt = 0;
     await refetchPeer(h, c);
   }
 }
@@ -444,12 +480,12 @@ async function postMessage(h: H, c: ConnRow, m: MessageRow): Promise<[number | n
 // ---- notices (32 §2 and §4) ----
 
 export const messageNotice = (c: ConnRow, m: MessageRow, urgency: string): Obj => ({
-  type: "notice", connection: c.id, urgency, seq: m.seq, at: now(),
+  type: "notice", connection: c.id, urgency, seq: m.seq, kind: m.kind, at: now(),
 });
 
 /** Every open event stream of the account reads it from here (decision 181). */
 export async function notice(h: H, account: string, n: Obj): Promise<void> {
-  const at = Date.now();
+  const at = clock();
   await h.db.batch([
     h.db.prepare("insert into notices (account, body, at) values (?, ?, ?)").bind(account, JSON.stringify(n), at),
     h.db.prepare("delete from notices where at < ?").bind(at - NOTICE_KEEP),
@@ -462,7 +498,7 @@ async function messageCame(h: H, c: ConnRow, m: MessageRow): Promise<void> {
   if (m.urgency === "interrupt") await queuePush(h, c.account, n);
   else if (m.urgency === "digest") {
     const a = (await accountRow(h, c.account))!;
-    const next = a.next_digest ?? nextDigest(digestTimes(a), a.zone ?? "UTC", Date.now());
+    const next = a.next_digest ?? nextDigest(digestTimes(a), a.zone ?? "UTC", clock());
     await run(h.db, "update accounts set digest_count = digest_count + 1, next_digest = ? where name = ?", next, c.account);
   }
 }
@@ -481,23 +517,23 @@ export function eventStream(h: H, account: string, o: StreamOpts): ReadableStrea
   const poll = o.pollMs ?? 500;
   const keep = o.keepMs ?? 15000;
   const work = (async () => {
-    const end = Date.now() + o.waitMs;
+    const end = clock() + o.waitMs;
     try {
       const top = await one<{ n: number | null }>(h.db, "select max(id) as n from notices where account = ?", account);
       let last = top?.n ?? 0;
       await w.write(enc.encode("retry: 1000\n: open\n\n"));
-      let quiet = Date.now();
-      while (Date.now() < end) {
-        await new Promise((r) => setTimeout(r, Math.min(poll, Math.max(0, end - Date.now()))));
+      let quiet = clock();
+      while (clock() < end) {
+        await new Promise((r) => setTimeout(r, Math.min(poll, Math.max(0, end - clock()))));
         const rows = await all<{ id: number; body: string }>(h.db, "select id, body from notices where account = ? and id > ? order by id", account, last);
         for (const r of rows) {
           last = r.id;
           await w.write(enc.encode(`event: notice\ndata: ${r.body}\n\n`));
-          quiet = Date.now();
+          quiet = clock();
         }
-        if (Date.now() - quiet >= keep) {
+        if (clock() - quiet >= keep) {
           await w.write(enc.encode(": still here\n\n"));
-          quiet = Date.now();
+          quiet = clock();
         }
       }
       await w.close();
@@ -520,7 +556,7 @@ const PUSH_CONN = (account: string) => `push:${account}`;
 export async function queuePush(h: H, account: string, n: Obj, pushId: string | null = null, attempt = 0, due: number | null = null): Promise<void> {
   if (pushId === null && !(await one(h.db, "select id from pushes where account = ? limit 1", account))) return;
   const action = newId("j");
-  const when = due ?? Date.now();
+  const when = due ?? clock();
   await enqueue(h, PUSH_CONN(account), "push", action, when, null, JSON.stringify({ notice: n, push: pushId, attempt }));
   if (due === null) kick(h, PUSH_CONN(account), "push", action, [0]);
 }
@@ -539,7 +575,8 @@ export async function runPush(h: H, j: JobRow): Promise<void> {
       try {
         if (fetchable(r.endpoint, h.dev)) continue;
         const sealed = await W.encrypt(body, K.unb64u(r.p256dh), K.unb64u(r.auth));
-        const headers = await W.headers(vapid, r.endpoint, data.notice.urgency as string, sub);
+        const ttl = data.notice.kind === "signal" ? W.SIGNAL_TTL : W.TTL; // 32 §2.1: a call is over before a day is
+        const headers = await W.headers(vapid, r.endpoint, data.notice.urgency as string, sub, undefined, ttl);
         status = await postBytes(r.endpoint, sealed, headers);
       } catch {
         continue;
@@ -547,7 +584,7 @@ export async function runPush(h: H, j: JobRow): Promise<void> {
       if (status === 404 || status === 410) {
         await run(h.db, "delete from pushes where account = ? and id = ?", account, r.id);
       } else if ((status === null || status === 429 || status >= 500) && data.attempt === 0) {
-        await queuePush(h, account, data.notice, r.id, 1, Date.now() + 10_000);
+        await queuePush(h, account, data.notice, r.id, 1, clock() + 10_000);
       }
     }
   } finally {
@@ -627,7 +664,7 @@ export async function addPush(h: H, account: string, got: Obj): Promise<PushRow>
   await run(
     h.db,
     "insert into pushes (account, id, name, endpoint, p256dh, auth, added) values (?, ?, ?, ?, ?, ?, ?)",
-    account, id, (got.name as string | undefined) || null, endpoint, got.p256dh, got.auth, Date.now(),
+    account, id, (got.name as string | undefined) || null, endpoint, got.p256dh, got.auth, clock(),
   );
   return (await pushOf(h, account, id))!;
 }
@@ -654,12 +691,12 @@ export async function setDigest(h: H, a: AccountRow, got: Obj): Promise<void> {
   await run(
     h.db,
     "update accounts set digest_times = ?, zone = ?, next_digest = ? where name = ?",
-    JSON.stringify(times), zone, nextDigest(times, zone, Date.now()), a.name,
+    JSON.stringify(times), zone, nextDigest(times, zone, clock()), a.name,
   );
 }
 
 export async function runDigests(h: H): Promise<number> {
-  const at = Date.now();
+  const at = clock();
   let done = 0;
   for (const a of await all<AccountRow>(h.db, "select * from accounts where next_digest is not null and next_digest <= ?", at)) {
     const next = nextDigest(digestTimes(a), a.zone ?? "UTC", at);
@@ -746,7 +783,7 @@ async function who(client: string, secret: string): Promise<string> {
 /** 31 §6: 429 past 3 notes an hour from one address or 50 a day for the form, or while 500
  *  requests are held. */
 export async function formLimit(h: H, row: FormRow, client: string): Promise<void> {
-  const at = Date.now();
+  const at = clock();
   const secret = row.secret!;
   await run(h.db, "delete from form_hits where at <= ?", at - DAY);
   const hour = await all<{ at: number }>(h.db, "select at from form_hits where form = ? and who = ? and at > ? order by at", secret, await who(client, secret), at - HOUR);
@@ -766,7 +803,7 @@ export async function formLimit(h: H, row: FormRow, client: string): Promise<voi
 export async function takeNote(h: H, row: FormRow, client: string, got: Obj): Promise<void> {
   if (!got.tel && !got.email) throw fieldError("tel", "a phone number or an email address");
   if (got.email && !(got.email as string).includes("@")) throw fieldError("email", "must contain @");
-  const at = Date.now();
+  const at = clock();
   const account = row.account;
   await h.db.batch([
     h.db.prepare("insert into form_hits (form, who, at) values (?, ?, ?)").bind(row.secret, await who(client, row.secret!), at),

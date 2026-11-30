@@ -154,6 +154,14 @@ at up to `digest`. A level 3 side that shows an inbox:
 A host fetches the peer's inbox whenever it fetches the peer's side and finds an `inbox` link, by
 GET, as JSON, signed when it signs side fetches (20, section 9.1). It holds what it last read.
 When the side shows no `inbox` link, it drops the inbox it held: the owner can no longer send.
+It reads the inbox again, with `If-None-Match`, even when the side answers `304`, since the
+inbox can change while the side does not.
+
+The `send` action's fields follow whether the connection is keyed, and that changes without any
+change to the side: when the host first holds the peer's key set, or when the owner first
+publishes one. So the host SHOULD post `changed` to the peer whenever its inbox's `send` offer
+changes, as it does for a change of policy. The peer's host then reads the side and the inbox,
+and its owner sees the sealed form within seconds, not at the next scheduled fetch.
 
 ## 4. The message
 

@@ -197,6 +197,8 @@ class Keyed:
                 pk["offered"] = ks.jws
         if pk != before or changes:
             self.save(conn, peer_keys=pk, **changes)
+        if held is None and outcome == "accept":
+            self.notify_changes(conn["account"])  # the inbox's send offer may turn sealed (30, section 3)
         return outcome
 
     def theirs_keys_json(self, conn: dict) -> dict | None:

@@ -8,6 +8,7 @@ import type { Body, Fields } from "./body.ts";
 import { HttpError } from "./body.ts";
 import { Res } from "./html.ts";
 import type { H } from "./jobs.ts";
+import { notifyChanged } from "./jobs.ts";
 import * as K from "./keys.ts";
 import type { KeySet } from "./keys.ts";
 import { fetchInbox } from "./messaging.ts";
@@ -17,6 +18,7 @@ import type { Fetched, Signer } from "./net.ts";
 import { jsonOf, safeFetch } from "./net.ts";
 import type { ConnRow, KeysRow, VouchRow, ViewRow } from "./store.ts";
 import { all, one, run, viewsOf } from "./store.ts";
+import { clock } from "./util.ts";
 
 export const VERIFIED: [string, string][] = [
   ["no", "Not verified"],
@@ -36,7 +38,7 @@ export const F_PUBLISH: Fields = {
   "new-root": { type: "boolean" },
 };
 
-const nowSec = () => Date.now() / 1000;
+const nowSec = () => clock() / 1000;
 
 export function fieldError(field: string, detail: string): HttpError {
   return new HttpError(422, `Field ${field}: ${detail}.`, { errors: [{ field, detail }] });
@@ -250,7 +252,7 @@ async function savePk(h: H, c: ConnRow, pk: PeerKeys, verified?: string): Promis
 }
 
 async function saveFetched(h: H, c: ConnRow): Promise<void> {
-  c.keys_fetched = Date.now();
+  c.keys_fetched = clock();
   await run(h.db, "update connections set keys_fetched = ? where id = ?", c.keys_fetched, c.id);
 }
 
@@ -306,8 +308,11 @@ export async function fetchKeys(h: H, c: ConnRow, href: string | null | undefine
   }
   // Adopted only when signed by a card host key that this very key set lists.
   if (!(await K.checkResponse(f.headers, 200, f.raw, f.finalUrl, ks, nowSec()))) return null;
+  const first = !pk.jws;
   const outcome = await hold(h, c, ks);
   await savePk(h, c, { ...pkOf(c), href, etag: f.headers.get("etag") });
+  // The inbox's send offer may turn sealed: tell the peer (30 §3, decision 224).
+  if (first && outcome === "accept") await notifyChanged(h, c.account, c.id);
   return outcome;
 }
 
@@ -430,7 +435,7 @@ async function keysAgain(h: H, c: ConnRow, movedTo: string | null): Promise<KeyS
     const outcome = await fetchKeys(h, c, linkHref(o, "keys"));
     return outcome === "accept" || outcome === "same" ? peerKeys(c) : null;
   }
-  if (c.keys_fetched !== null && Date.now() - c.keys_fetched < REFETCH_GAP) return null;
+  if (c.keys_fetched !== null && clock() - c.keys_fetched < REFETCH_GAP) return null;
   let href: string | null = c.theirs_actions ? ((JSON.parse(c.theirs_actions) as Record<string, string>).keys ?? null) : null;
   if (!href) {
     const f = c.peer ? await safeFetch(h.net, c.peer, { signer: sign }) : null;

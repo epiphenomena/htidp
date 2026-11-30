@@ -4,5 +4,5 @@
     "lib": ["es2023", "dom"],
     "types": ["node"]
   },
-  "include": ["./*.ts", "../src/util.ts", "../src/negotiate.ts", "../src/body.ts", "../src/card.ts", "../src/vcard.ts", "../src/html.ts", "../src/keys.ts", "../src/inbox.ts", "../src/webpush.ts", "../src/digest.ts"]
+  "include": ["./*.ts", "../src/util.ts", "../src/negotiate.ts", "../src/body.ts", "../src/card.ts", "../src/vcard.ts", "../src/html.ts", "../src/keys.ts", "../src/inbox.ts", "../src/webpush.ts", "../src/digest.ts", "../src/calls.ts"]
 }

@@ -38,6 +38,12 @@ q() { printf "'%s'" "${1//\'/}"; }
   echo "HTIDP_ACCOUNTS=$(q "${HTIDP_ACCOUNTS:-}")"
   echo "HTIDP_EVENTS_WAIT=$(q "${HTIDP_EVENTS_WAIT:-25}")"
   echo "HTIDP_VAPID_SUB=$(q "${HTIDP_VAPID_SUB:-mailto:operator@htidp.invalid}")"
+  # 40 §9, relay servers. The secret and the token are Worker secrets when deployed (README.md).
+  echo "HTIDP_STUN_URLS=$(q "${HTIDP_STUN_URLS:-}")"
+  echo "HTIDP_TURN_URLS=$(q "${HTIDP_TURN_URLS:-}")"
+  echo "HTIDP_TURN_SECRET=$(q "${HTIDP_TURN_SECRET:-}")"
+  echo "HTIDP_CF_TURN_KEY_ID=$(q "${HTIDP_CF_TURN_KEY_ID:-}")"
+  echo "HTIDP_CF_TURN_TOKEN=$(q "${HTIDP_CF_TURN_TOKEN:-}")"
 } >"$vars"
 chmod 600 "$vars"
 

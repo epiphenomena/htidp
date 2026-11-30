@@ -5,6 +5,7 @@ import { b64u, unb64u, type Bytes } from "./keys.ts";
 
 export const RECORD_SIZE = 4096;
 export const TTL = 86400;
+export const SIGNAL_TTL = 60; // 32 §2.1: a call is over before a day is
 
 const subtle = crypto.subtle;
 const utf8 = (s: string): Bytes => new TextEncoder().encode(s) as Bytes;
@@ -136,11 +137,13 @@ export async function vapidVerifies(pub: Uint8Array, token: string): Promise<Rec
 }
 
 /** 32 section 2.1, step 2. */
-export async function headers(vapid: JsonWebKey, endpoint: string, urgency: string, sub: string, nowSec?: number): Promise<Record<string, string>> {
+export async function headers(
+  vapid: JsonWebKey, endpoint: string, urgency: string, sub: string, nowSec?: number, ttl: number = TTL,
+): Promise<Record<string, string>> {
   const token = await vapidJwt(vapid, endpoint, sub, nowSec);
   return {
     "Content-Encoding": "aes128gcm", "Content-Type": "application/octet-stream",
-    TTL: String(TTL), Urgency: urgency === "interrupt" ? "high" : "normal",
+    TTL: String(ttl), Urgency: urgency === "interrupt" ? "high" : "normal",
     Authorization: `vapid t=${token}, k=${b64u(publicOf(vapid))}`,
   };
 }

@@ -995,6 +995,18 @@ Decided while writing:
      no-cache`.** *Why:* it holds a live credential, which no cache, even the browser's, should
      keep. 12 §1 now names it as the one exception. (40 §9; 12 §1)
 
+### 2026-11-30 Step 14b: what the Workers host found
+
+224. **A host posts `changed` when its inbox's `send` offer changes, not only when the side does;
+     the peer reads the inbox again after a `304` of the side.** The usual case is a host first
+     holding the peer's key set, which turns the offer from plain to sealed. Each host keeps
+     "keyed" in the hash of what the peer was last told, outside the side's ETag. *Why:* the
+     offer follows whether the connection is keyed (30 §3), and nothing told the peer, so a peer
+     that read the inbox a moment before held the plain form until its next scheduled fetch, up
+     to the side's `max-age`. The suite worked around it with a `refresh` on both sides. Keeping
+     the side's ETag as it was means a peer that has not changed answers `304` as before; the
+     inbox's own ETag carries the change. (30 §3; 10 §5.1)
+
 ## Where the brief was changed, and why
 
 The brief is `bearings/steps/01-spec-level-1.md`. In six places the specification does not do

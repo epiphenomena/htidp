@@ -22,6 +22,8 @@ spec alone. It runs locally under `wrangler dev`, which needs no Cloudflare acco
 | `src/inbox.ts`    | The inbox policy and the check of a post (30 §2-§5), pure.                    |
 | `src/webpush.ts`  | Web Push: RFC 8291 encryption and RFC 8292 VAPID, WebCrypto only.             |
 | `src/digest.ts`   | Digest times by a zone's clock (32 §3), pure.                                 |
+| `src/calls.ts`    | Level 4: relay credentials and Cloudflare's answer (40 §9), pure.             |
+| `src/relay.ts`    | Level 4: the `ice-servers` resource, its stored list and turn id.             |
 | `migrations/`     | The D1 schema.                                                                |
 | `public/`         | The one stylesheet. No page carries script.                                   |
 
@@ -64,7 +66,27 @@ Two more vars, both with defaults in `wrangler.toml` and `run`:
   services. The host's VAPID key is made on first use and kept in `host_values`.
 
 Outgoing posts, retries, digests and pushes run as jobs: tried at once in `ctx.waitUntil`, and
-again from `/__scheduled`.
+again from `/__scheduled`. Signals (level 4) go in their own lane of a connection's delivery
+job, tried at 0, 5, 15 and 35 seconds and failed at 60, and pushed with `TTL: 60`; the two
+lanes never wait on each other.
+
+### Level 4: relay servers and the dev clock
+
+The relay vars of `hosts/README.md` (`HTIDP_STUN_URLS`, `HTIDP_TURN_URLS`, `HTIDP_TURN_SECRET`,
+`HTIDP_CF_TURN_KEY_ID`, `HTIDP_CF_TURN_TOKEN`) pass through `run` to the Worker. Two are secrets:
+`HTIDP_TURN_SECRET` and `HTIDP_CF_TURN_TOKEN`. Deployed, set them with `npx wrangler secret put`;
+in local work outside `run`, put them in `.dev.vars`, which is not committed. The URLs and the
+key id may be plain vars in `wrangler.toml`.
+
+`GET /u/<account>/ice-servers` answers the list, `no-store`. A shared-secret TURN server gets a
+credential per account: HMAC-SHA1 over `expiry:id`, a day long, `id` a random 12 characters
+kept on the account. A Cloudflare key is asked for its servers by a POST with the token; URLs on
+port 53 are left out, and if the API fails its servers are left out and nothing is kept. A list
+is kept on the account and served again until half its life is gone, or the vars change.
+
+With `HTIDP_DEV=1`, `POST /dev/clock` with `{"advance": seconds}` moves this host's clock
+forward. The offset is kept in `host_values` and read at the start of each request and each
+scheduled run, since a Worker's module state does not outlast its isolate.
 
 ### D1 value size
 
@@ -85,7 +107,8 @@ uv run --script client/tests/flow.py --alice ts --bob python
 ```
 
 The node tests in `test/` cover cards, vCards, negotiation, form reading, the key vectors, the
-message vectors, RFC 8291 appendix A, VAPID, and digest times across changes of clocks.
+message vectors, RFC 8291 appendix A, VAPID, digest times across changes of clocks, the call
+vectors (the inbox check and the TURN credential), and Cloudflare's answer through a fake API.
 
 ## Fetching supplied URLs
 
@@ -117,7 +140,8 @@ Not run. These are the steps, for when there is an account.
 3. `npx wrangler d1 migrations apply htidp --remote`.
 4. Set the vars in `wrangler.toml` (`HTIDP_BASE_URL` to the public https URL, `HTIDP_DEV`
    empty, `HTIDP_CLIENT_ORIGIN` to the client's origin), and the accounts as a secret:
-   `npx wrangler secret put HTIDP_ACCOUNTS`.
+   `npx wrangler secret put HTIDP_ACCOUNTS`. For calls, the relay secrets the same way:
+   `npx wrangler secret put HTIDP_TURN_SECRET`, `npx wrangler secret put HTIDP_CF_TURN_TOKEN`.
 5. `npx wrangler deploy`. Add a custom domain or route for the base URL in the dashboard.
 
 The Cron Trigger in `wrangler.toml` deploys with the Worker.

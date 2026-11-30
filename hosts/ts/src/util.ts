@@ -1,7 +1,18 @@
 // Small helpers with no storage and no network: times, ids, secrets, digests.
 
+// The dev clock (hosts/README.md, decision 220): how far this host's time is moved forward, in ms.
+// Loaded from host_values at the start of each request and cron run with HTIDP_DEV=1; 0 otherwise.
+let clockOffset = 0;
+
+/** The host's time in ms: Date.now(), moved by the dev clock. */
+export const clock = (): number => Date.now() + clockOffset;
+
+export function setClockOffset(ms: number): void {
+  clockOffset = ms;
+}
+
 /** RFC 3339, UTC, whole seconds (00 section 13). */
-export function now(at: number = Date.now()): string {
+export function now(at: number = clock()): string {
   return new Date(Math.floor(at / 1000) * 1000).toISOString().replace(/\.\d{3}Z$/, "Z");
 }
 

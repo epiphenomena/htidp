@@ -5,7 +5,8 @@ import { cpLen } from "./util.ts";
 import type { Field, Fields } from "./body.ts";
 
 export const URGENCY = ["hold", "digest", "interrupt"]; // lowest first
-export const POLICY_KINDS = ["text", "file", "request"];
+export const POLICY_KINDS = ["text", "file", "request", "signal"]; // signal: level 4 (40 §5)
+export const KEYED_ONLY = ["signal", "reply"];
 export interface Policy {
   "may-send": boolean;
   kinds: string[];
@@ -20,8 +21,10 @@ export const INBOX_CAP = 1500000;
 export const MAX_TEXT = 2000;
 export const PAGE = 50;
 
-export const KIND_LABELS: Record<string, string> = { text: "Text", file: "Files", request: "Requests for card details" };
-export const SEND_KIND_LABELS: Record<string, string> = { text: "Text", file: "File", request: "Request", retract: "Retract" };
+export const KIND_LABELS: Record<string, string> = { text: "Text", file: "Files", request: "Requests for card details", signal: "Calls" };
+export const SEND_KIND_LABELS: Record<string, string> = {
+  text: "Text", file: "File", request: "Request", signal: "Call", reply: "Reply", retract: "Retract",
+};
 export const URGENCY_LABELS: Record<string, string> = { interrupt: "Interrupt", digest: "Digest", hold: "Hold" };
 
 type Obj = Record<string, unknown>;
@@ -67,7 +70,8 @@ export function policyChange(current: Policy, got: Obj): Policy | string {
 
 /** The fields of an inbox's `send` (30 section 3). */
 export function sendFields(policy: Policy, keyed: boolean): Fields {
-  const kinds = [...policy.kinds, "retract"];
+  // 40 §5: signal only when the policy lists it and the connection is keyed; reply on every keyed one.
+  const kinds = [...policy.kinds.filter((k) => keyed || !KEYED_ONLY.includes(k)), ...(keyed ? ["reply"] : []), "retract"];
   const top = URGENCY.indexOf(policy.urgency);
   const f: Fields = {
     id: { type: "text", required: true, max: 64 },
@@ -166,6 +170,13 @@ export function check(policy: InboxPolicy, body: unknown, devices: Set<string>):
     }
   }
   return null;
+}
+
+/** 40 §5: the receiver's check, 30 §5 with step 2 changed. Keyed, a reply is taken without the
+ *  policy naming it; unkeyed, neither a signal nor a reply is taken. */
+export function checkInbox(policy: InboxPolicy, body: unknown, devices: Set<string>): Refusal | null {
+  const kinds = policy.keyed ? [...policy.kinds, "reply"] : policy.kinds.filter((k) => !KEYED_ONLY.includes(k));
+  return check({ ...policy, kinds }, body, devices);
 }
 
 /** JSON with object keys sorted, at every depth: two bodies are the same when this is. */

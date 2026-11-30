@@ -185,6 +185,8 @@ class Host(Calls, Messaging, Keyed):
         marker = self.side_level3_marker(conn)
         if marker:
             core["level3"] = marker  # empty under the default policy
+        if self.keyed(conn):
+            core["keyed"] = True  # the inbox's send offer follows it (30, section 3; decision 224)
         return hashlib.sha256(json.dumps(core, sort_keys=True).encode()).hexdigest()
 
     def connection(self, account: str, id_: str):
