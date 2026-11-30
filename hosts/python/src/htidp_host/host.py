@@ -14,9 +14,11 @@ import time
 from typing import Callable
 
 from . import cards
+from . import keys as K
 from .cards import BadCard
 from .config import Config
 from .fetch import Answer, Fetcher, FetchFailed, url_allowed
+from .keyed import Keyed, keyset
 from .store import Store, new_secret
 from .web import Problem, field_error
 
@@ -64,7 +66,7 @@ F_ADD_ENTRY = {"property": {"type": "text", "required": True, "max": 64},
 F_RENAME = {"petname": {"type": "text", "max": 80}}
 
 
-class Host:
+class Host(Keyed):
     def __init__(self, config: Config, fetcher: Fetcher, clock: Callable[[], float] | None = None,
                  sleep: Callable | None = None):
         self.config = config
@@ -155,6 +157,7 @@ class Host:
         out["links"] = {"self": self.link(url)}
         if conn["state"] == "active":
             out["links"]["vcard"] = self.link(url + "/card.vcf")
+        out["links"].update(self.side_level2_links(conn, url))
         actions = {}
         if conn["peer"]:
             actions["changed"] = self.action(url + "/changed")
@@ -169,6 +172,9 @@ class Host:
     def shown_hash(self, conn: dict) -> str:
         shown = self.side_json(conn)
         core = {k: shown.get(k) for k in ("state", "name", "card", "peer")}
+        marker = self.side_level2_marker(conn)
+        if marker:
+            core["level2"] = marker  # empty for an account without keys: its hash is as it was
         return hashlib.sha256(json.dumps(core, sort_keys=True).encode()).hexdigest()
 
     def connection(self, account: str, id_: str):
@@ -186,7 +192,7 @@ class Host:
                 "one_sided": 0, "created": now, "petname": None, "peer": None, "was": [], "invite": None,
                 "connect_side": None, "theirs": {}, "peer_etag": None, "peer_actions": {}, "checked": 1,
                 "check_started": None, "forwarded_to": None, "next_fetch": None, "fetch_delay": None,
-                "shown_hash": None}
+                "shown_hash": None, "peer_keys": None, "verified": None, "keys_fetched": None}
         conn.update(fields)
         conn["shown_hash"] = self.shown_hash(conn)
         self.store.insert("connections", conn)
@@ -208,6 +214,8 @@ class Host:
                 return repeat, False
         if not self.invite_live(inv):
             raise Problem(410, "This invite has been used up, has expired or was revoked.")
+        peer_keys = self.connect_keys(body, self.invite_url(secret) + "/connect", read.request.headers,
+                                      await read.raw())
         fields = await read(F_CONNECT)
         if not url_allowed(fields["side"], self.config.dev):
             raise field_error("side", "must be an https URL this host may fetch")
@@ -220,6 +228,8 @@ class Host:
             inv["account"], state="pending" if inv["review"] else "active", name=inv["name"], view=inv["view"],
             peer=fields["side"], invite=inv["id"], connect_side=fields["side"], theirs=theirs, checked=0,
             check_started=now, next_fetch=now + CHECK_GAPS[0], fetch_delay=CHECK_GAPS[0])
+        if peer_keys is not None:
+            self.hold(conn, peer_keys)
         return conn, True
 
     def spend(self, inv: dict) -> None:
@@ -287,15 +297,18 @@ class Host:
         if side == conn["peer"]:
             return
         try:
-            answer = await self.fetcher.get(side)
+            answer = await self.get_from(conn["account"], side)
         except FetchFailed:
             raise Problem(409, "The new side could not be fetched.")
         data = answer.json() if answer.status == 200 else None
         if not (isinstance(data, dict) and data.get("type") == "connection"
                 and data.get("peer") in self.own_digests(conn)):
             raise Problem(409, "The new side does not name this side as its peer.")
+        if not await self.answer_signed(conn, answer, data):
+            raise Problem(409, "The new side is not signed by a host key of their key set.")
         self.save(conn, peer=answer.url if answer.permanent else side, checked=1)
         self.take_copy(conn, answer, data)
+        await self.after_side_200(conn, data)
 
     # ------------------------------------------------------------------------------------------
     # Reading the other side (10, sections 3 step 5 and 5)
@@ -318,6 +331,9 @@ class Host:
             href = ((data.get("actions") or {}).get(name) or {}).get("href")
             if isinstance(href, str):
                 actions[name] = href
+        keys_href = ((data.get("links") or {}).get("keys") or {}).get("href")
+        if isinstance(keys_href, str):
+            actions["keys"] = keys_href  # 20, section 9.2: where to read their keys again
         self.save(conn, theirs=theirs, peer_etag=answer.headers.get("etag"), peer_actions=actions,
                   next_fetch=self.now() + max_age(answer), fetch_delay=None)
 
@@ -327,7 +343,7 @@ class Host:
         if not conn["checked"]:
             return await self._check_peer(conn)
         try:
-            answer = await self.fetcher.get(conn["peer"], conn["peer_etag"])
+            answer = await self.get_from(conn["account"], conn["peer"], conn["peer_etag"])
         except FetchFailed as exc:
             self._fetch_failed(conn)
             return "failed", exc.status
@@ -340,10 +356,12 @@ class Host:
             self.side_ended_by_peer(conn)
             return "ended", 410
         data = answer.json() if answer.status == 200 else None
-        if isinstance(data, dict) and data.get("type") == "connection" and data.get("peer") in self.own_digests(conn):
+        if (isinstance(data, dict) and data.get("type") == "connection" and data.get("peer") in self.own_digests(conn)
+                and await self.answer_signed(conn, answer, data)):
             if answer.permanent:
                 self.save(conn, peer=answer.url)
             self.take_copy(conn, answer, data)
+            await self.after_side_200(conn, data)
             return "ok", 200
         self._fetch_failed(conn)
         return "failed", answer.status
@@ -355,7 +373,7 @@ class Host:
     async def _check_peer(self, conn: dict) -> tuple[str, int | None]:
         status = None
         try:
-            answer = await self.fetcher.get(conn["peer"])
+            answer = await self.get_from(conn["account"], conn["peer"])
             status = answer.status
         except FetchFailed as exc:
             answer = None
@@ -364,12 +382,14 @@ class Host:
             self.side_ended_by_peer(conn)
             return "ended", 410
         data = answer.json() if answer is not None and answer.status == 200 else None
-        if isinstance(data, dict) and data.get("type") == "connection" and "peer" in data:
+        if (isinstance(data, dict) and data.get("type") == "connection" and "peer" in data
+                and await self.answer_signed(conn, answer, data)):
             if data["peer"] in self.own_digests(conn):
                 self.save(conn, checked=1)
                 if answer.permanent:
                     self.save(conn, peer=answer.url)
                 self.take_copy(conn, answer, data)
+                await self.after_side_200(conn, data)
                 return "ok", 200
             # A different digest: this side was named by someone who does not hold it. End it,
             # and post nothing to a URL that is not ours to tell.
@@ -402,26 +422,33 @@ class Host:
         if href and not fresh:
             return href, None
         try:
-            answer = await self.fetcher.get(conn["peer"])
+            answer = await self.get_from(conn["account"], conn["peer"])
         except FetchFailed as exc:
             return None, exc.status
         if answer.status == 200 and answer.permanent:
             self.save(conn, peer=answer.url)
         data = answer.json() if answer.status == 200 else None
+        if fresh and answer.status == 200:
+            await self.after_side_200(conn, data)
         href = (((data or {}).get("actions") or {}).get(name) or {}).get("href") if isinstance(data, dict) else None
         return (href if isinstance(href, str) else None), answer.status
 
     async def post_peer_action(self, conn: dict, name: str) -> tuple[Answer | None, int | None]:
         """POST a peer's action. A 404 from a remembered href may mean the peer moved: fetch
-        their side again, which follows the 308, and post to the href found there (10, section 7)."""
+        their side again, which follows the 308, and post to the href found there (10, section 7).
+        A 401 means they hold a key set and want this signed: read their side and keys again, which
+        may also find that our key set reached them late, and repeat (20, section 9.3)."""
         href, status = await self.peer_action_href(conn, name)
         for again in (False, True):
             if not href:
                 return None, status
             try:
-                answer = await self.fetcher.post(href)
+                answer = await self.post_to(conn["account"], href)
             except FetchFailed as exc:
                 return None, exc.status
+            if answer.status == 401 and not again:
+                href, status = await self.peer_action_href(conn, name, fresh=True)
+                continue
             if answer.status != 404 or again or status is not None:
                 return answer, answer.status
             href, status = await self.peer_action_href(conn, name, fresh=True)
@@ -460,7 +487,7 @@ class Host:
     async def _post_moved(self, conn: dict, side: str) -> bool:
         """10, section 7, the sender. Returns True to try again later."""
         try:
-            answer = await self.fetcher.get(conn["peer"])
+            answer = await self.get_from(conn["account"], conn["peer"])
         except FetchFailed:
             return True
         if answer.status == 410:
@@ -472,8 +499,10 @@ class Host:
             return True
         if answer.permanent:
             self.save(conn, peer=answer.url)
+        if answer.status == 200:
+            await self.after_side_200(conn, data)
         try:
-            result = await self.fetcher.post(href, {"side": side})
+            result = await self.post_to(conn["account"], href, {"side": side})
         except FetchFailed:
             return True
         if result.status == 410:
@@ -484,8 +513,9 @@ class Host:
                 self.take_copy(conn, answer, data)
             return False
         # 10, section 7: repeat on 409, 429, 5xx; and on 404, which may be an old action URL, so
-        # the next try fetches the side again and posts to the href found there.
-        return result.status in (404, 409, 429) or result.status >= 500
+        # the next try fetches the side again and posts to the href found there. And on 401: the
+        # owner may not yet have published a key set that lists the new host key (20, section 9.3).
+        return result.status in (401, 404, 409, 429) or result.status >= 500
 
     async def run_due(self) -> int:
         """Do the work that is due: posts to peers, and fetches of peers' sides. Returns the count."""
@@ -511,7 +541,9 @@ class Host:
                 "links": {"self": self.link(self.u(account)), "card": self.link(self.u(account, "card")),
                           "views": self.link(self.u(account, "views")),
                           "invites": self.link(self.u(account, "invites")),
-                          "connections": self.link(self.u(account, "connections"))},
+                          "connections": self.link(self.u(account, "connections")),
+                          "keys": self.link(self.u(account, "keys")),
+                          "vouches": self.link(self.u(account, "vouches"))},
                 "actions": {"update": self.action(self.u(account, "update"), F_OWNER_UPDATE),
                             "export": self.action(self.u(account, "export")),
                             "import": self.action(self.u(account, "import"), F_IMPORT)}}
@@ -614,6 +646,8 @@ class Host:
         shown.append("rename")
         if state != "ended" and not conn["one_sided"]:
             shown.append("refresh")
+        if state != "ended" and self.peer_keys(conn) is not None:
+            shown.append("verify")
         if state in ("pending", "active"):
             shown.append("end")
         if state == "ended":
@@ -636,8 +670,16 @@ class Host:
             theirs["card"] = theirs_row["card"]
         if theirs_row.get("fetched"):
             theirs["fetched"] = iso(theirs_row["fetched"])
+        held = self.theirs_keys_json(conn)
+        if held:
+            theirs["keys"] = held
         out = {"type": "owner-connection", "id": conn["id"], "state": conn["state"], "name": conn["name"],
                "theirs": theirs}
+        if held:
+            out["verified"] = conn["verified"] or "no"
+            number = self.safety_number(conn)
+            if number:
+                out["safety-number"] = number
         if conn["petname"]:
             out["petname"] = conn["petname"]
         out.update({"view": conn["view"], "also": conn["also"], "except": conn["except"],
@@ -653,6 +695,8 @@ class Host:
         shown = self.connection_actions_shown(conn)
         share = self.share_fields(account) if "share" in shown else None
         fields = {"share": share, "rename": F_RENAME, "forward": F_SIDE}
+        if "verify" in shown:
+            fields["verify"] = self.verify_fields(conn)
         out["actions"] = {name: self.action(f"{url}/{name}", fields.get(name)) for name in shown}
         return out
 
@@ -676,6 +720,8 @@ class Host:
         if theirs_row.get("fetched"):
             theirs["fetched"] = iso(theirs_row["fetched"])
         out = {"type": "owner-connection-summary", "id": conn["id"], "state": conn["state"], "theirs": theirs}
+        if self.peer_keys(conn) is not None:
+            out["verified"] = conn["verified"] or "no"
         if conn["petname"]:
             out["petname"] = conn["petname"]
         out["one-sided"] = bool(conn["one_sided"])
@@ -794,6 +840,10 @@ class Host:
         if used or any(i["view"] == view["id"] for i in self.live_invites(account)):
             raise Problem(409, "A connection or a live invite uses this view. Move them to another view first.")
         self.store.run("DELETE FROM views WHERE account = ? AND id = ?", account, view["id"])
+        for v in self.store.vouches(account):
+            if view["id"] in v["views"]:
+                self.store.update("vouches", {"account": account, "id": v["id"]},
+                                  {"views": [i for i in v["views"] if i != view["id"]]})
 
     def invite(self, account: str, id_: str):
         inv = self.store.one("SELECT * FROM invites WHERE account = ? AND id = ?", account, id_)
@@ -821,10 +871,11 @@ class Host:
 
     async def accept(self, account: str, fields: dict) -> dict:
         """12, accept: steps 2 to 4 of the handshake, as the invited side."""
+        fields["invite"] = fields["invite"].split("#", 1)[0]  # 20, section 10.1: the #k= of a QR code
         if not url_allowed(fields["invite"], self.config.dev):
             raise field_error("invite", "must be an https URL this host may fetch")
         try:
-            answer = await self.fetcher.get(fields["invite"])
+            answer = await self.get_from(account, fields["invite"])
         except FetchFailed as exc:
             raise Problem(502, "The invite could not be fetched.", peer_status=exc.status)
         data = answer.json() if answer.status == 200 else None
@@ -845,11 +896,14 @@ class Host:
         body = {"side": side, "name": name}
         if fields.get("note"):
             body["note"] = fields["note"]
+        mine = self.owner_keys(account)
+        if mine is not None:
+            body["keys"] = mine.jws  # 20, section 8.2
 
         result, status = None, None
         for attempt in range(3):
             try:
-                result = await self.fetcher.post(href, body)
+                result = await self.post_to(account, href, body)
                 status = result.status
             except FetchFailed as exc:
                 result, status = None, exc.status
@@ -867,6 +921,7 @@ class Host:
             raise Problem(502, "The other host did not take the connection.", peer_status=status)
         self.save(conn, peer=peer, checked=1)
         self.take_copy(conn, result, reply)
+        await self.after_side_200(conn, reply)  # 20, section 8.2: the inviter's key set
         self.save(conn, shown_hash=self.shown_hash(conn))
         return conn
 
@@ -895,6 +950,8 @@ class Host:
             outcome, status = await self.read_peer(conn)
         if outcome in ("failed", "waiting"):
             raise Problem(502, "Their side could not be fetched.", peer_status=status)
+        if outcome == "ok" and status == 304:
+            await self.fetch_keys(conn, (conn["peer_actions"] or {}).get("keys"))  # 12, refresh
 
     def end(self, conn: dict) -> None:
         self.end_locally(conn)
@@ -939,9 +996,18 @@ class Host:
             theirs = self.owner_connection_json(c)["theirs"]
             theirs.pop("state", None)
             item["theirs"] = theirs
+            if "keys" in theirs:
+                item["verified"] = c["verified"] or "no"
             conns.append(item)
-        return {"type": "export", "exported": iso(self.now()), "name": self.owner_name(account),
-                "entries": entries, "views": views, "connections": conns}
+        out = {"type": "export", "exported": iso(self.now()), "name": self.owner_name(account)}
+        mine = self.owner_keys(account)
+        if mine is not None:
+            out["keys"] = mine.jws
+        out.update({"entries": entries, "views": views, "connections": conns})
+        vouches = [{"id": v["id"], "chain": v["chain"], "views": v["views"]} for v in self.store.vouches(account)]
+        if vouches:
+            out["vouches"] = vouches
+        return out
 
     def import_dump(self, account: str, data) -> None:
         if self.store.entries(account) or self.store.one("SELECT id FROM connections WHERE account = ?", account):
@@ -955,6 +1021,12 @@ class Host:
             return self.store.new_id(account, prefix)
 
         self.store.update("accounts", {"account": account}, {"name": dump["name"]})
+        if "keys" in dump:
+            # 12, section 8: a key set already published here stays when it is the dump's root
+            # with a higher seq; otherwise the dump's is served at once.
+            published, given = self.owner_keys(account), keyset(dump["keys"])
+            if not (published and published.payload["root"] == given.payload["root"] and published.seq > given.seq):
+                self.store.update("account_keys", {"account": account}, {"jws": given.jws})
         entry_ids = {}
         for pos, e in enumerate(dump["entries"], 1):
             entry_ids[e["id"]] = keep(e["id"], "e")
@@ -973,16 +1045,25 @@ class Host:
             theirs = dict(c.get("theirs") or {})
             if "fetched" in theirs:
                 theirs["fetched"] = parse_time(theirs["fetched"]) or now
+            held = theirs.pop("keys", None)
+            peer_keys = {k: held[k] for k in ("jws", "conflict", "offered") if k in held} if held else None
             conn = self.new_connection(
                 account, id=keep(c["id"], "k"), state=c["state"], name=c["name"], petname=c.get("petname"),
                 view=view_ids[c["view"]], also=[entry_ids[i] for i in c["also"]],
                 **{"except": [entry_ids[i] for i in c["except"]]}, one_sided=int(c["one-sided"]),
                 created=parse_time(c["created"]) or now, peer=c.get("peer"),
                 was=[c["side"]] + [u for u in c.get("was", []) if u != c["side"]], theirs=theirs,
-                next_fetch=(now + 60) if c.get("peer") else None)
+                next_fetch=(now + 60) if c.get("peer") else None,
+                peer_keys=peer_keys, verified=(c.get("verified") or "no") if peer_keys else None)
             if conn["peer"]:
                 self.store.add_job("moved", account, conn["id"], now,
                                    {"side": self.side_url(conn["secret"]), "started": now})
+        self.store.run("DELETE FROM vouches WHERE account = ?", account)
+        for pos, v in enumerate(dump.get("vouches", []), 1):
+            self.store.insert("vouches", {"account": account, "id": keep(v["id"], "vo"), "pos": pos,
+                                          "chain": v["chain"], "views": [view_ids[i] for i in v["views"]]})
+        for conn in self.store.all("SELECT * FROM connections WHERE account = ?", account):
+            self.save(conn, shown_hash=self.shown_hash(conn))  # the peers learn it all from moved
 
 
 def parse_time(text) -> float | None:
@@ -1066,4 +1147,43 @@ def check_dump(data) -> dict:
                 theirs["card"] = cards.check_card(theirs["card"], limit=65536)
             except BadCard as exc:
                 raise bad(f"connection {c['id']}: {exc}")
+        held = theirs.get("keys")
+        if held is not None:
+            if not isinstance(held, dict) or not isinstance(held.get("jws"), str):
+                raise bad(f"connection {c['id']}: theirs.keys holds a jws")
+            for name in ("jws", "conflict", "offered"):
+                if name in held:
+                    check_key_set(held[name], f"connection {c['id']}: theirs.keys.{name}")
+            if c.get("verified", "no") not in VERIFIED_VALUES:
+                raise bad(f"connection {c['id']}: verified is no, safety-number or in-person")
+    # Level 2 (12, section 8): the owner's key set, and the vouches, each checked as add does.
+    mine = None
+    if "keys" in data:
+        mine = check_key_set(data["keys"], "keys")
+    vouches = data.get("vouches", [])
+    if not isinstance(vouches, list) or len(vouches) > 8:
+        raise bad("vouches: a list of at most 8")
+    vouch_ids = set()
+    for v in vouches:
+        if not isinstance(v, dict) or not isinstance(v.get("id"), str) or v["id"] in vouch_ids:
+            raise bad("a vouch without a unique id")
+        vouch_ids.add(v["id"])
+        if mine is None:
+            raise bad(f"vouch {v['id']}: a vouch needs the dump's keys")
+        try:
+            K.vouch_shape(v.get("chain"), mine.root_kid)
+        except K.Refused as exc:
+            raise bad(f"vouch {v['id']}: the chain fails 21, section 4.3: {exc.reason}")
+        if not isinstance(v.get("views"), list) or any(i not in view_ids for i in v["views"]):
+            raise bad(f"vouch {v['id']}: refers to a view the dump does not hold")
     return data
+
+
+VERIFIED_VALUES = {"no", "safety-number", "in-person"}
+
+
+def check_key_set(jws, where: str):
+    try:
+        return K.read_key_set(jws)
+    except K.Refused as exc:
+        raise field_error("data", f"{where}: the key set fails 20, section 7.3: {exc.reason}")

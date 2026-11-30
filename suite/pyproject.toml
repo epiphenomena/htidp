@@ -12,6 +12,8 @@ dependencies = [
     "referencing",
     "beautifulsoup4",
     "mf2py>=2.0",
+    # Level 2: the suite's own keys and signatures (harness/keys.py), and check.py's key readers.
+    "pynacl",
 ]
 
 [tool.uv]

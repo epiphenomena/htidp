@@ -24,9 +24,10 @@ LABELS = {
     "postal-code": "Postal code", "country-name": "Country", "entries": "Entries", "view": "View",
     "uses": "Uses", "expires": "Open for (seconds)", "review": "Review each connection before it is active",
     "invite": "Invite URL", "also": "Also show", "except": "Never show", "petname": "Your name for them",
-    "data": "Export (JSON)",
+    "data": "Export (JSON)", "jws": "Key set", "new-root": "New root", "verified": "Verified",
+    "root-kid": "Root", "chain": "Chain", "views": "Shown in",
 }
-TEXTAREAS = {"note", "card", "keys", "data"}
+TEXTAREAS = {"note", "card", "keys", "data", "jws", "chain"}
 INPUT_TYPES = {"tel": "tel", "email": "email"}
 
 

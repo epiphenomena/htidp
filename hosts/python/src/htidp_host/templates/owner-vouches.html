@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block body %}
+<body data-type="owner-vouches">
+
+<p><a rel="owner" href="{{ r.links.owner.href }}">Home</a></p>
+<h1>Vouches</h1>
+
+<ul>
+{% for v in r.vouches %}
+<li data-member="vouches" data-type="owner-vouch-summary">
+  <h2><a rel="self" href="{{ v.links.self.href }}">{{ member("org", v.org) }}: {{ member("role", v.role) }}</a></h2>
+  <p>{{ member("id", v.id, "code") }}, until {{ when("until", v.until) }}.</p>
+</li>
+{% endfor %}
+</ul>
+
+<h2>Add a vouch</h2>
+{{ form("add", r.actions.add, "Add") }}
+
+</body>
+{% endblock %}

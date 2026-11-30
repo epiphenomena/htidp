@@ -15,6 +15,12 @@
 {% if r.links.vcard %}
 <p><a rel="vcard" href="{{ r.links.vcard.href }}" type="text/vcard" download>Save to contacts</a></p>
 {% endif %}
+{% if r.links.get("keys") %}
+<p><a rel="keys" href="{{ r.links.get("keys").href }}">Key set</a></p>
+{% endif %}
+{% if r.links.vouches %}
+<p><a rel="vouches" href="{{ r.links.vouches.href }}">Vouches</a></p>
+{% endif %}
 
 {% if r.actions.changed %}
 {{ form("changed", r.actions.changed, "Tell " ~ r.name ~ " your details changed") }}

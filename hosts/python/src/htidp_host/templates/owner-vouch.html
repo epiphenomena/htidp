@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block body %}
+<body data-type="owner-vouch">
+
+<p><a href="{{ r.links.self.href.rsplit('/', 1)[0] }}">Vouches</a></p>
+<h1>Vouch: {{ member("org", r.org) }}</h1>
+<p>{{ member("id", r.id, "code") }}. Role {{ member("role", r.role) }},
+  until {{ when("until", r.until) }}.</p>
+
+<h2>Chain</h2>
+<ol>
+{% for c in r.chain %}
+  <li>{{ member("chain", c, "code") }}</li>
+{% endfor %}
+</ol>
+
+<h2>Shown in</h2>
+<ul>
+{% for v in r.views %}
+  <li>{{ option_member("views", v, r.actions["update"].fields.views.options) }}</li>
+{% endfor %}
+</ul>
+
+{{ form("update", r.actions["update"], "Save", current={"views": r.views}) }}
+
+{{ form("remove", r.actions.remove, "Remove this vouch") }}
+
+</body>
+{% endblock %}

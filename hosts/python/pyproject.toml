@@ -8,6 +8,7 @@ dependencies = [
     "uvicorn",
     "jinja2",
     "httpx",
+    "cryptography",
 ]
 
 [dependency-groups]

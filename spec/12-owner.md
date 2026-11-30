@@ -712,6 +712,10 @@ Otherwise `201` with the new vouch; to an HTML request, `303` to the vouches lis
 
 A host MAY drop a vouch whose `until` has passed, and SHOULD NOT show one on any side.
 
+After a `publish` with `new-root` (section 9), a vouch whose last subject is the old root is
+shown on no side, since a peer holding the new root would refuse it at `subject`. The host keeps
+it in the owner's list until the owner removes it, so the owner can see what to ask for again.
+
 ### `update` (on a vouch)
 
 Field `views` (list, with options), not required. Left out, it stays as it was. Its current

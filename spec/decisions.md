@@ -609,6 +609,10 @@ Decided while writing:
      (21 §3.3)
 121. **Vouch ids are random, from at least 16 bytes.** *Why:* `revoked` names them, and a guessable
      id would let anyone predict which ids exist. (21 §4.1)
+122. **A vouch for a replaced root stays in the owner's list and is shown on no side.** The spec
+     said nothing of vouches across a new root. *Why:* every peer would refuse it at `subject`,
+     so showing it only costs bytes; dropping it silently would hide from the owner which
+     organisations to ask again. Found writing the Python host (step 8a). (12 §10)
 
 ## Where the brief was changed, and why
 
@@ -680,14 +684,19 @@ Step 7b (`bearings/steps/07b-spec-vouch-sign-seal.md`) is changed in two places:
 - Sealing has no forward secrecy and is not deniable; `ct` gives away the statement's length.
   (98; 23 §1, §10)
 - A sealed payload has no size cap until level 3. (117)
-- `check.py` reads the vectors with its own code, but nothing yet issues, shows or checks a
-  vouch on a live host or in a client; steps 8 and 9 do.
+- The Python host takes and shows vouches, checking their shape only, as 21 §5.2 says. Nothing
+  yet checks a whole chain against an organisation file on a live peer; the client does that in
+  step 9, and the suite does not serve `/.well-known/htidp-org`.
 - A stolen root lets the thief race the owner on `seq` wherever the thief can publish. Peers see a
   conflict; the only remedy is a new root, which every contact must verify again. (92; 20 §11)
 - A host can serve an old key set to a peer that never saw a newer one, and can withhold a new
   one. `seq` catches a replay only once a newer key set has been seen. (20 §8.1, §14)
-- `check.py` checks the vectors and the examples' key sets, not a host. The suite has no level 2
-  tests yet; step 8 adds them.
+- The suite's level 2 tests (`test_keys.py`, `test_vouch.py`) run against the Python host only;
+  the Workers and Go hosts skip them until steps 8b and 8c. They do not reach: the refetch on an
+  unknown `keyid` (at most once a minute, 20 §9.2) other than through a move; a `created` more
+  than 300 seconds off; a host key past its `until` on a live connection; and the 7-day repeat
+  of an unsigned `moved` after an import made before the publish (20 §12), since that waits a
+  minute or more.
 - Entries cannot be reordered.
 - There are no HTML examples for `owner`, `owner-views`, `owner-invites` or the problem page. The checker's vCard reader handles the properties of 11 §7 only, and does
   not check parameter order or case beyond what it reads.

@@ -52,10 +52,17 @@ class Reader:
         self.request = request
         self.limit = limit
         self._body: Body | None = None
+        self._raw: bytes | None = None
+
+    async def raw(self) -> bytes:
+        """The bytes as sent, for a signature's content digest (20, section 9). Only 413 here."""
+        if self._raw is None:
+            self._raw = await read_body(self.request, self.limit)
+        return self._raw
 
     async def body(self) -> Body:
         if self._body is None:
-            self._body = parse_body(self.request, await read_body(self.request, self.limit))
+            self._body = parse_body(self.request, await self.raw())
         return self._body
 
     async def __call__(self, fields: dict | None):
@@ -65,7 +72,7 @@ class Reader:
     async def drain(self) -> None:
         """An action with no fields takes any body of any type (00, section 5)."""
         if self._body is None:
-            await read_body(self.request, self.limit)
+            await self.raw()
             self._body = Body("empty")
 
 
@@ -114,8 +121,10 @@ class App:
 
     def resource(self, request: Request, data: dict, template: str, *, title: str, vcard: bytes | None = None,
                  vcard_name: str = "", cache: str | None = None, extra: dict | None = None,
-                 context: dict | None = None) -> Response:
-        """A resource in the form the request asks for, with an ETag per form (00, section 12)."""
+                 context: dict | None = None, salt: str = "", sign=None) -> Response:
+        """A resource in the form the request asks for, with an ETag per form (00, section 12).
+        `salt` goes into the ETag for what the body does not show; sign(body) gives the headers
+        that sign a JSON 200 (20, section 9.4)."""
         form = negotiate(request.headers.get("accept"), has_vcard=vcard is not None)
         if form == "json":
             body, ctype = json.dumps(data, ensure_ascii=False).encode("utf-8"), "application/json"
@@ -131,10 +140,12 @@ class App:
         if form == "vcard":
             headers["Content-Disposition"] = f'attachment; filename="{cards.vcard_filename(vcard_name)}"'
         self.vary(request, headers)
-        tag = etag_of(form, body)
+        tag = etag_of(form, body + salt.encode())
         headers["ETag"] = tag
         if etag_matches(request, tag):
             return Response(status_code=304, headers=headers)
+        if sign is not None and form == "json":
+            headers.update(sign(body))
         return self.send(request, 200, body, ctype, headers)
 
     def html(self, template: str, data: dict, title: str, context: dict | None = None) -> str:
@@ -179,7 +190,7 @@ class App:
         self.vary(request, headers)
         body = exc.body()
         if negotiate(request.headers.get("accept")) == "json":
-            if exc.status == 401:
+            if exc.status == 401 and "WWW-Authenticate" not in exc.headers:
                 headers["WWW-Authenticate"] = 'Bearer realm="htidp"'
             return self.send(request, exc.status, json.dumps(body, ensure_ascii=False).encode("utf-8"),
                              "application/problem+json", headers)
@@ -272,6 +283,16 @@ class App:
                              cache=f"private, max-age={self.config.side_max_age}")
         raise Problem(404, "Nothing here.")
 
+    @staticmethod
+    async def moved_side_hint(request: Request, raw: bytes) -> str | None:
+        """The `side` of a moved body, read early and quietly: 415 and 400 come after 401."""
+        try:
+            body = parse_body(request, raw)
+        except Problem:
+            return None
+        side = (body.form.get("side") or [None])[0] if body.kind == "form" else (body.data or {}).get("side")
+        return side if isinstance(side, str) else None
+
     def side_or_fail(self, secret: str, rest: list[str]) -> dict:
         conn = self.store.connection_by_secret(secret)
         if conn is None:
@@ -286,12 +307,15 @@ class App:
 
     async def side_area(self, request: Request, secret: str, rest: list[str]) -> Response:
         host = self.host
-        if rest not in ([], ["card.vcf"], ["changed"], ["moved"], ["end"]):
+        if rest not in ([], ["card.vcf"], ["changed"], ["moved"], ["end"], ["keys"], ["vouches"]):
             raise Problem(404, "Nothing here.")
-        conn = self.side_or_fail(secret, rest)
+        level2 = rest in (["keys"], ["vouches"])
+        conn = self.side_or_fail(secret, [] if level2 else rest)
         cache = f"private, max-age={self.config.side_max_age}"
-        if rest == []:
+        if rest == [] or (level2 and conn["forwarded_to"]):
             if conn["forwarded_to"]:
+                # 20, section 8.1: keys and vouches answer as the side does; the new side is the
+                # only URL known, and its links lead on (decision 122).
                 self.method(request, GET)
                 headers = self.area_headers(request)
                 headers["Location"] = conn["forwarded_to"]
@@ -299,9 +323,24 @@ class App:
             self.method(request, GET)
             data = host.side_json(conn)
             active = conn["state"] == "active"
+            url = host.side_url(conn["secret"])
             return self.resource(request, data, "connection.html", title=conn["name"], cache=cache,
                                  vcard=cards.vcard(data["card"], conn["name"]) if active else None,
-                                 vcard_name=conn["name"])
+                                 vcard_name=conn["name"], salt=host.side_level2_marker(conn),
+                                 sign=lambda body: host.response_signature(conn["account"], 200, body, url))
+        if level2:
+            links = host.side_json(conn)["links"]
+            if rest[0] not in links:
+                raise Problem(404, "Nothing here.")
+            self.method(request, GET)
+            url = links[rest[0]]["href"]
+            if rest == ["keys"]:
+                data, template, title = host.side_keys_json(conn), "keys.html", "Key set"
+            else:
+                data, template, title = host.side_vouches_json(conn), "vouches.html", "Vouches"
+            return self.resource(request, data, template, title=title, cache=cache,
+                                 salt=host.side_level2_marker(conn),
+                                 sign=lambda body: host.response_signature(conn["account"], 200, body, url))
         if rest == ["card.vcf"]:
             if conn["state"] != "active":
                 raise Problem(404, "A pending connection has no card yet.")
@@ -313,6 +352,11 @@ class App:
         self.method(request, ("POST",))
         read = Reader(request)
         side = host.side_url(conn["secret"])
+        raw = await read.raw()  # 413 before 401: the digest needs the body (20, section 9.3)
+        moved_to = None
+        if name == "moved":
+            moved_to = await self.moved_side_hint(request, raw)
+        await host.check_signed(conn, "POST", f"{side}/{name}", request.headers, raw, moved_to)
         if name == "changed":
             await read.drain()
             host.side_changed(conn)
@@ -412,7 +456,53 @@ class App:
             return await self.invites_area(request, account, rest[1:])
         if head == "connections":
             return await self.connections_area(request, account, rest[1:])
+        if head == "keys":
+            return await self.keys_area(request, account, rest[1:])
+        if head == "vouches":
+            return await self.vouches_area(request, account, rest[1:])
         raise Problem(404, "Nothing here.")
+
+    async def keys_area(self, request: Request, account: str, rest: list[str]) -> Response:
+        """12, section 9."""
+        host = self.host
+        if rest == []:
+            self.method(request, GET)
+            return self.owner_page(request, account, host.owner_keys_json(account), "owner-keys.html", "Keys")
+        if rest != ["publish"]:
+            raise Problem(404, "Nothing here.")
+        self.method(request, ("POST",))
+        fields = await Reader(request)(host.owner_keys_json(account)["actions"]["publish"]["fields"])
+        host.publish(account, fields)
+        return self.done(request, 200, host.owner_keys_json(account), html_to=host.u(account, "keys"))
+
+    async def vouches_area(self, request: Request, account: str, rest: list[str]) -> Response:
+        """12, section 10."""
+        host = self.host
+        list_url = host.u(account, "vouches")
+        if rest == []:
+            self.method(request, GET)
+            return self.owner_page(request, account, host.vouches_json(account), "owner-vouches.html", "Vouches")
+        if rest == ["add"]:
+            self.method(request, ("POST",))
+            read = Reader(request)
+            fields = await read(host.vouch_add_fields(account))
+            data = host.vouch_json(host.add_vouch(account, fields))
+            return self.done(request, 201, data, location=data["links"]["self"]["href"], html_to=list_url)
+        v = host.vouch(account, rest[0])
+        if v is None or len(rest) > 2 or (len(rest) == 2 and rest[1] not in ("update", "remove")):
+            raise Problem(404, "No such vouch.")
+        if len(rest) == 1:
+            self.method(request, GET)
+            data = host.vouch_json(v)
+            return self.owner_page(request, account, data, "owner-vouch.html", f"{data['org']}: {data['role']}")
+        self.method(request, ("POST",))
+        read = Reader(request)
+        if rest[1] == "update":
+            fields = await read(host.vouch_json(v)["actions"]["update"]["fields"])
+            return self.done(request, 200, host.vouch_json(host.update_vouch(v, fields)), html_to=list_url)
+        await read.drain()
+        host.remove_vouch(v)
+        return self.done(request, 204, html_to=list_url)
 
     async def owner_action(self, request: Request, account: str, name: str) -> Response:
         host = self.host
@@ -508,7 +598,7 @@ class App:
         host.revoke_invite(inv)
         return self.done(request, 204, html_to=invites_url)
 
-    CONNECTION_ACTIONS = ("approve", "share", "rename", "refresh", "end", "remove", "forward")
+    CONNECTION_ACTIONS = ("approve", "share", "rename", "refresh", "verify", "end", "remove", "forward")
 
     async def connections_area(self, request: Request, account: str, rest: list[str]) -> Response:
         host = self.host
@@ -519,7 +609,14 @@ class App:
                                    "Connections")
         if rest == ["accept"]:
             self.method(request, ("POST",))
-            fields = await Reader(request)(host.accept_fields(account))
+            read = Reader(request)
+            body = await read.body()
+            # 20, section 10.1: a level 2 host strips the #k= of an in-person code before the check.
+            if body.kind == "form" and body.form.get("invite"):
+                body.form["invite"] = [v.split("#", 1)[0] for v in body.form["invite"]]
+            elif isinstance(body.data.get("invite"), str):
+                body.data["invite"] = body.data["invite"].split("#", 1)[0]
+            fields = await read(host.accept_fields(account))
             data = host.owner_connection_json(await host.accept(account, fields))
             url = data["links"]["self"]["href"]
             return self.done(request, 201, data, location=url, html_to=url)
@@ -556,6 +653,8 @@ class App:
             host.rename(conn, got)
         elif name == "refresh":
             await host.refresh(conn)
+        elif name == "verify":
+            host.verify(conn, got)
         elif name == "end":
             host.end(conn)
         elif name == "forward":

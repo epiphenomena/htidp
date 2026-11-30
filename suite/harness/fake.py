@@ -37,6 +37,9 @@ class FakeSide:
     extra: dict = field(default_factory=dict)  # more members, to test must-ignore
     extra_actions: dict = field(default_factory=dict)
     status: int = 200  # 410 once ended
+    keys: str | None = None  # level 2: the key set its keys link serves
+    host: object | None = None  # level 2: a harness.keys.Key that signs its 200 answers
+    sign: bool = True  # sign side and keys answers when `host` is set
 
     def body(self) -> dict:
         doc = {"type": "connection", "state": self.state, "name": self.name,
@@ -49,8 +52,17 @@ class FakeSide:
             doc["card"] = self.card or {"type": ["h-card"], "properties": {"name": [self.name]}}
         if self.peer:
             doc["peer"] = self.peer
+        if self.keys:
+            doc["links"]["keys"] = {"href": self.url + "/keys"}
         doc.update(self.extra)
         return doc
+
+    def signed(self, status: int, content: bytes, uri: str) -> dict:
+        if self.host is None or not self.sign:
+            return {}
+        from .keys import sign_response
+
+        return sign_response(self.host, status, content, uri)
 
 
 class FakePeer:
@@ -100,13 +112,19 @@ class FakePeer:
 
     def respond(self, method: str, path: str) -> tuple[int, dict, bytes]:
         side = self.sides.get(path)
+        plain = {"Content-Type": "application/json", "Cache-Control": "private, max-age=3600",
+                 "ETag": f'"{secrets.token_hex(4)}"', "Vary": "Accept"}
         if side is not None and method in ("GET", "HEAD"):
             if side.status != 200:
                 return side.status, {"Content-Type": "application/problem+json"}, \
                     json.dumps({"title": "Gone", "status": side.status}).encode()
-            return 200, {"Content-Type": "application/json", "Cache-Control": "private, max-age=3600",
-                         "ETag": f'"{secrets.token_hex(4)}"', "Vary": "Accept"}, \
-                json.dumps(side.body()).encode()
+            content = json.dumps(side.body()).encode()
+            return 200, {**plain, **side.signed(200, content, self.base + path)}, content
+        keyed = self.sides.get(path.removesuffix("/keys")) if path.endswith("/keys") else None
+        if keyed is not None and keyed.keys and keyed.status == 200 and method in ("GET", "HEAD"):
+            content = json.dumps({"type": "keys", "jws": keyed.keys,
+                                  "links": {"self": {"href": keyed.url + "/keys"}}}).encode()
+            return 200, {**plain, **keyed.signed(200, content, self.base + path)}, content
         for spath, s in self.sides.items():
             if path.startswith(spath + "/") and method == "POST":
                 if s.status != 200:

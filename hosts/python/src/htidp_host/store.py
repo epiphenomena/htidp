@@ -33,9 +33,16 @@ CREATE TABLE IF NOT EXISTS dead_secrets (secret TEXT PRIMARY KEY);
 CREATE TABLE IF NOT EXISTS jobs (
     job INTEGER PRIMARY KEY AUTOINCREMENT, kind TEXT, account TEXT, conn TEXT, due REAL,
     attempt INTEGER DEFAULT 0, data TEXT);
+CREATE TABLE IF NOT EXISTS account_keys (account TEXT PRIMARY KEY, seed TEXT, jws TEXT);
+CREATE TABLE IF NOT EXISTS vouches (
+    account TEXT, id TEXT, pos INTEGER, chain TEXT, views TEXT, PRIMARY KEY (account, id));
 """
 
-JSON_COLUMNS = {"value", "entries", "also", "except_", "was", "theirs", "peer_actions", "data"}
+# Level 2 columns of a connection, added to a database made before them.
+LEVEL2_COLUMNS = {"peer_keys": "TEXT", "verified": "TEXT", "keys_fetched": "REAL"}
+
+JSON_COLUMNS = {"value", "entries", "also", "except_", "was", "theirs", "peer_actions", "data",
+                "peer_keys", "chain", "views"}
 
 
 def new_secret() -> str:
@@ -53,6 +60,10 @@ class Store:
         self.db = sqlite3.connect(path, check_same_thread=False, isolation_level=None)
         self.db.row_factory = sqlite3.Row
         self.db.executescript(SCHEMA)
+        have = {r[1] for r in self.db.execute("PRAGMA table_info(connections)")}
+        for col, kind in LEVEL2_COLUMNS.items():
+            if col not in have:
+                self.db.execute(f"ALTER TABLE connections ADD COLUMN {col} {kind}")
 
     # -- plumbing
 
@@ -145,6 +156,18 @@ class Store:
 
     def views(self, account: str) -> list[dict]:
         return self.all("SELECT * FROM views WHERE account = ? ORDER BY pos", account)
+
+    def account_keys(self, account: str) -> dict:
+        """The account's host key seed (made on first need, 20 §6) and its published key set."""
+        row = self.one("SELECT * FROM account_keys WHERE account = ?", account)
+        if row is None:
+            from .keys import new_seed
+            row = {"account": account, "seed": new_seed().hex(), "jws": None}
+            self.insert("account_keys", row)
+        return row
+
+    def vouches(self, account: str) -> list[dict]:
+        return self.all("SELECT * FROM vouches WHERE account = ? ORDER BY pos", account)
 
     def connection_by_secret(self, secret: str):
         return self.one("SELECT * FROM connections WHERE secret = ?", secret)

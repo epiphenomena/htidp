@@ -112,21 +112,24 @@ class Fetcher:
     async def close(self) -> None:
         await self.client.aclose()
 
-    async def get(self, url: str, etag: str | None = None) -> Answer:
+    async def get(self, url: str, etag: str | None = None, signer=None) -> Answer:
         headers = {"If-None-Match": etag} if etag else {}
-        return await self.send("GET", url, headers=headers)
+        return await self.send("GET", url, headers=headers, signer=signer)
 
-    async def post(self, url: str, data: dict | None = None) -> Answer:
-        return await self.send("POST", url, data=data if data is not None else {})
+    async def post(self, url: str, data: dict | None = None, signer=None) -> Answer:
+        return await self.send("POST", url, data=data if data is not None else {}, signer=signer)
 
-    async def send(self, method: str, url: str, *, headers: dict | None = None, data: dict | None = None) -> Answer:
+    async def send(self, method: str, url: str, *, headers: dict | None = None, data: dict | None = None,
+                   signer=None) -> Answer:
+        """signer(method, url, body) gives the signature headers for one hop (20, section 9.1):
+        each hop is signed again, since the target URI is part of what is signed."""
         try:
             async with asyncio.timeout(10):
-                return await self._send(method, url, headers or {}, data)
+                return await self._send(method, url, headers or {}, data, signer)
         except TimeoutError:
             raise FetchFailed("timed out")
 
-    async def _send(self, method: str, url: str, extra: dict, data: dict | None) -> Answer:
+    async def _send(self, method: str, url: str, extra: dict, data: dict | None, signer=None) -> Answer:
         permanent = True
         content = None if data is None else json.dumps(data).encode("utf-8")
         for hop in range(MAX_REDIRECTS + 1):
@@ -136,6 +139,8 @@ class Fetcher:
                        **extra}
             if content is not None:
                 headers["Content-Type"] = "application/json"
+            if signer is not None:
+                headers.update(signer(method, url, content))
             request = httpx.Request(method, url, headers=headers, content=content)
             try:
                 response = await self.client.send(request, stream=True)

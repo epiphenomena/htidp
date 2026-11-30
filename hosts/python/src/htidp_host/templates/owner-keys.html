@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block body %}
+<body data-type="owner-keys">
+
+<p><a rel="owner" href="{{ r.links.owner.href }}">Home</a></p>
+<h1>Keys</h1>
+
+<h2>Your key set</h2>
+{% if r.jws %}
+<p>Number {{ member("seq", r.seq) }}, root {{ member("root-kid", r["root-kid"], "code") }}.</p>
+<details>
+  <summary>Key set</summary>
+  <p>{{ member("jws", r.jws, "code") }}</p>
+</details>
+{% else %}
+<p>None published.</p>
+{% endif %}
+
+<h2>This host's key</h2>
+<p>Key {{ member("host-key", r["host-key"], "code") }},
+  kid {{ member("host-kid", r["host-kid"], "code") }}.</p>
+
+<h2>Publish</h2>
+{{ form("publish", r.actions.publish, "Publish") }}
+
+</body>
+{% endblock %}

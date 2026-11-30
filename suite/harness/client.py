@@ -94,7 +94,7 @@ class Registry:
         hrefs = [l.get("href") for l in links.values() if isinstance(l, dict)]
         hrefs += [a.get("href") for a in actions.values() if isinstance(a, dict)]
         hrefs = [h for h in hrefs if isinstance(h, str)]
-        if rtype in ("invite", "connection"):
+        if rtype in ("invite", "connection", "keys", "vouches"):
             self.secret.update(hrefs)
             if isinstance(links.get("vcard"), dict):
                 self.vcard.add(links["vcard"]["href"])
@@ -562,7 +562,7 @@ class Client:
         errs += more
         if isinstance(data.get("type"), str) and data["type"].startswith("owner"):
             errs += Checker.owner_headers(r)
-        if data.get("type") in ("invite", "connection"):
+        if data.get("type") in ("invite", "connection", "keys", "vouches"):
             errs += self.checker.headers(r)  # now that the URL is known to be secret
         fail_if(errs)
         if agree:

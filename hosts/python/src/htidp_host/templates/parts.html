@@ -67,7 +67,30 @@
 {% if t.fetched %}
     <p>Fetched {{ when("fetched", t.fetched) }}.</p>
 {% endif %}
+{% set k = t.get("keys") %}
+{% if k %}
+    <div data-member="keys">
+      <p>Key set number {{ member("seq", k.seq) }},
+        root {{ member("root-kid", k["root-kid"], "code") }}.</p>
+      <details>
+        <summary>Key set</summary>
+        <p>{{ member("jws", k.jws, "code") }}</p>
+{% if k.conflict %}
+        <p>Conflicting set: {{ member("conflict", k.conflict, "code") }}</p>
+{% endif %}
+{% if k.offered %}
+        <p>Offered set with a new root: {{ member("offered", k.offered, "code") }}</p>
+{% endif %}
+      </details>
+    </div>
+{% endif %}
   </div>
+{% if c.verified %}
+  <p>Verified: {{ member("verified", c.verified) }}.
+{%- if c["safety-number"] %}
+    Safety number: {{ member("safety-number", c["safety-number"], "code") }}
+{%- endif %}</p>
+{% endif %}
   <p>What they see: view <data data-member="view" value="{{ c.view }}">{{ views.get(c.view, c.view) }}</data>
 {%- for id in c.also %},
     also <data data-member="also" value="{{ id }}">{{ labels.get(id, id) }}</data>
@@ -102,7 +125,11 @@
 {% endif %}
 {{ form("rename", a.rename, "Rename", values={"petname": c.petname}) }}
 {% if a.refresh %}
-{{ form("refresh", a.refresh, "Fetch their card now") }}
+{{ form("refresh", a.refresh, "Fetch their card and keys now") }}
+{% endif %}
+{% if a.verify %}
+{{ form("verify", a.verify, "Save", current={"verified": c.verified},
+        labels={"verified": "Verified", "root-kid": "Root"}) }}
 {% endif %}
 {% if a.forward %}
 {{ form("forward", a.forward, "Forward", labels={"side": "New URL of your side"}) }}
@@ -135,7 +162,8 @@
   <h2>{{ title(t.name, c.links.self.href) }}</h2>
 {% endif %}
   <p>Connection {{ member("id", c.id, "code") }}: {{ member("state", c.state) }}.
-    One-sided: {{ member("one-sided", c["one-sided"]) }}.</p>
+    One-sided: {{ member("one-sided", c["one-sided"]) }}.
+{%- if c.verified %} Verified: {{ member("verified", c.verified) }}.{% endif %}</p>
   <div data-member="theirs">
     <p>{% if t.photo %}<data data-member="photo" value="{{ t.photo }}"><img src="{{ t.photo }}" alt="" width="48" height="48"></data>
     {% endif %}Their side: {{ member("name", t.name) }}{% if t.state %}, {{ member("state", t.state) }}{% endif %}.

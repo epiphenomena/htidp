@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block body %}
+<body data-type="vouches">
+
+<h1>Vouches</h1>
+<ol>
+{% for v in r.vouches %}
+  <li>{{ member("vouches", v, "code") }}</li>
+{% endfor %}
+</ol>
+
+</body>
+{% endblock %}
