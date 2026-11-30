@@ -214,7 +214,9 @@ interface [examples/owner-card.html](examples/owner-card.html),
    `Content-Type` on a body that is not empty gets `415`.
 3. A JSON body is one object, field name to value. `text` and `url` are strings, `integer` a
    number, `boolean` `true` or `false`, `list` an array of strings, and `json` the value itself,
-   not a string holding it. A `list` is never written as one string. A JSON body needs no
+   not a string holding it. A `json` field whose value is a string that is empty or only white
+   space counts as left out, in a JSON body as in a form, since no `json` field here takes a
+   string. A `list` is never written as one string. A JSON body needs no
    `_lists`; a `_lists` member in one is ignored. A `list` field left out of a JSON body is left
    as it was (rule 8).
 4. A form body carries each field as a string: `integer` in base 10; `boolean` as `true` or
@@ -269,6 +271,9 @@ An error has the same status code in every form.
 - With `422`, the object SHOULD hold `errors`: a list of `{"field": name, "detail": text}`.
 - With `502`, the object SHOULD hold `peer-status`: the status code the other host answered, when
   it answered at all.
+- In HTML, `errors` and `peer-status` are members of the page like the others, by the rules of
+  section 4: `errors` is a list of objects, each with the members `field` and `detail`. A list
+  of the same errors as plain text does not count.
 
 Schema: [schemas/problem.json](schemas/problem.json). Examples:
 [examples/problem.json](examples/problem.json), [examples/problem.gone.json](examples/problem.gone.json),

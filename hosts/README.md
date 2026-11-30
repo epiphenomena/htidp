@@ -4,10 +4,11 @@ Each directory here is one host of the protocol in `spec/`. They differ in langu
 everything the spec leaves to a host (URL layout, storage, sign-in pages), and agree on the
 profile below, so that one conformance suite and one client can start and use any of them.
 
-| host       | language                    | state        |
-|------------|-----------------------------|--------------|
-| `python/`  | Python, Starlette, sqlite3  | level 1      |
-| `ts/`      | TypeScript, Workers, D1     | level 1      |
+| host       | language                     | state        |
+|------------|------------------------------|--------------|
+| `python/`  | Python, Starlette, sqlite3   | level 1      |
+| `ts/`      | TypeScript, Workers, D1      | level 1      |
+| `go/`      | Go, net/http, modernc SQLite | level 1      |
 
 ## The host profile
 

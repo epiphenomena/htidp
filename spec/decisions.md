@@ -322,6 +322,46 @@ up these gaps.
     6761), so outside development they are refused without a lookup and answer `422`, as a
     literal does. *Why:* 38's own reason: the cause is in the URL the owner typed. (12 §7)
 
+### 2026-11-29 Step 6: what the third host found
+
+The brief is `bearings/steps/06-go-host.md`. Building `hosts/go` from the spec alone turned up
+these gaps. Each is a clarification. One, 58, settles a case where the other two hosts were seen
+to differ, and so changes what one of them does.
+
+54. **`errors` on an HTML problem page.** 00 §7 named the page's members as `status`, `title`
+    and `detail`, and said `errors` SHOULD be on "the object", which read as the JSON one. The
+    first draft of this host printed the errors as a plain list, and the suite's
+    `test_422_with_errors` failed its HTML run. `errors` and `peer-status` are members of the
+    page too, by 00 §4. *Why:* 00 §4 makes the page and the JSON one resource; a member found in
+    one and not the other breaks that. (00 §7)
+55. **The first check may wait.** 10 §3 step 5 asks for the first try within 10 seconds. A try
+    made the instant Alice's host answers can only find no peer, since Bob's host has not yet
+    read the answer. A host MAY wait a second or two; this one waits 2 s. *Why:* the first try
+    otherwise costs a request and finds nothing. The suite's HTML run also reads a new side
+    twice in a row and expects the same answer both times; a check that ends a liar's connection
+    between those reads failed `test_check_finds_410` and `test_check_finds_other_digest` for this
+    host. (10 §3)
+56. **A side action that is not shown answers `404`.** 10 §4 lists when a side shows `changed`
+    and `moved`, but not what a POST gets where one is not shown, as on a one-sided side. It is
+    `404`: the side offers no such URL (00 §9). 12's rule of `409` for an action not shown is for
+    the owner interface, where the action's URL is known to the owner. *Why:* both other hosts
+    answer `404` there when probed through their `run` scripts, and a `409` would tell a guesser
+    that the URL exists. (10 §4)
+57. **The order of `import`'s checks.** 12 §8 gave `409` for an owner who is not empty and `422`
+    for a bad dump, but not which comes first. A missing or oversized `data` is `422`, then the
+    `409`, then the dump is read. *Why:* 00 §7's order puts `422` before `409` for the fields;
+    reading a 4 MiB dump for an owner who may not import at all is wasted work, and both other
+    hosts were seen to answer `409` to a bad dump from an owner who is not empty, and `422` to
+    a body with no `data`. (12 §8)
+58. **An empty string for a `json` field.** 00 §5 rule 3 says a `json` field in a JSON body is
+    the value itself, and rule 8 says an empty string is no value, but only for fields that are
+    not required. So `{"data": ""}` to `import` was either a missing field (`422`) or a value
+    that is not a dump. Probed through their `run` scripts, the Python host answered `422` and
+    the Workers host `409`, at an owner who is not empty. A blank string for a `json` field now
+    counts as left out, in either body. *Why:* no `json` field here takes a string, and a form
+    that sends `data=` already means "missing"; the two bodies should not answer differently
+    (00 §4). The Workers host must change to answer `422` there. (00 §5)
+
 ## Where the brief was changed, and why
 
 The brief is `bearings/steps/01-spec-level-1.md`. In six places the specification does not do

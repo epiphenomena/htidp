@@ -230,13 +230,14 @@ export function readFields(body: Body, fields: Fields): { values: Record<string,
       }
       case "json": {
         let v: unknown = raw;
+        // A blank string is a field left out, in either kind of body (decision 58).
+        if (typeof raw === "string" && raw.trim() === "") {
+          if (f.required) err(name, "required");
+          break;
+        }
         if (form) {
           if (typeof raw !== "string") {
             err(name, "must be JSON text");
-            break;
-          }
-          if (raw.trim() === "") {
-            if (f.required) err(name, "required");
             break;
           }
           try {

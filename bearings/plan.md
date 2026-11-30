@@ -89,8 +89,10 @@ Level 1
 6. Go host; passes the suite; all nine host pairs connect.
 
 Level 2
-7. Spec: keys, device keys, recovery phrase, signed requests, delegation, document
-   signatures, sealed payloads; test vectors.
+7. Spec, in two parts (split 2026-11-29 so each is checked on its own):
+   7a. keys, device keys, the key set, recovery phrase, verifying a contact, host keys and
+       signed requests; test vectors.
+   7b. organisation delegation, document signatures, sealed payloads; test vectors.
 8. Hosts (all three) and suite: key fields, signed requests, delegation chains.
 9. Client: key creation and recovery, verification screen, sign and verify, organization
    badge.

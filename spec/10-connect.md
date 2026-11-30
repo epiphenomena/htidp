@@ -171,7 +171,8 @@ If the POST fails:
 ### Step 5. Alice's host checks Bob's side
 
 Alice's host MUST fetch Bob's side, as JSON, soon after it answers: the first try SHOULD come
-within 10 seconds. It looks for `type: "connection"` and a `peer` member equal to the digest of
+within 10 seconds. It MAY wait a second or two first: Bob's host cannot show the `peer` until
+it has read the answer, so a try made at once can only find no peer yet. It looks for `type: "connection"` and a `peer` member equal to the digest of
 the URL of Alice's side (section 4.2).
 
 | what the fetch finds                              | Alice's host                                    |
@@ -269,6 +270,9 @@ Actions:
 | `changed` | when the side has a peer                     |
 | `moved`   | when the side has a peer                     |
 | `end`     | always                                       |
+
+A side that shows no `changed` or `moved` offers no such URL, so a POST where one would be
+answers `404` (00, section 9).
 
 A reader that meets a `state` it does not know treats it as `pending`: it shows no card.
 

@@ -1,0 +1,11 @@
+#!/bin/sh
+# Build the Go host and start it in the foreground. Settings come from the environment
+# (hosts/README.md). Hosts started at once each build to a file of their own, then rename it
+# into place, so no start runs a half-written binary.
+set -eu
+here="$(dirname "$(readlink -f "$0")")"
+cd "$here"
+tmp="htidp-server.$$"
+go build -o "$tmp" .
+mv -f "$tmp" htidp-server
+exec ./htidp-server

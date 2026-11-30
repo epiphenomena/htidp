@@ -502,6 +502,8 @@ The request body may be up to 4 MiB plus 64 KiB.
 
 - `409` if the owner already has a connection or an entry. Import is for a new, empty owner.
 - `422` if `data` is not a dump, or refers to an entry or view it does not hold.
+- A missing or oversized `data` is `422` before the `409`. Whether `data` is a dump is read
+  only after it: an owner who is not empty gets `409` whatever the dump holds.
 - Otherwise the host sets `name`, replaces the views with those of the dump, and creates the
   entries and connections. It keeps the ids of the dump where it can; where it cannot, it keeps
   every reference pointing at the same thing. It revokes the owner's live invites first, since

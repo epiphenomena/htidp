@@ -53,6 +53,8 @@ def test_move(three, people, visitor, run, request):
 
     # import is for an empty owner only
     alice.act(alice.owner(), "import", {"data": dump}, expect=409)
+    # a blank json field is a field left out, checked before the owner is (decisions 57, 58)
+    alice.act(alice.owner(), "import", {"data": ""}, expect=422)
     bob_c = people.owner(C, "bob", run)
     bob_c.act(bob_c.owner(), "import", {"data": {"type": "not-an-export"}}, expect=422)
 
