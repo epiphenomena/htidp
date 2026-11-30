@@ -7,7 +7,7 @@ home: wally
 zmx: w.htidp
 waiting_on: []
 blocked: []
-next: [step 11a level 3 Python host and suite (running), 11b Workers, 11c Go]
+next: [step 11b level 3 Workers host (running), 11c Go, 12 level 3 client]
 ---
 ## Upkeep
 - README / CLAUDE.md: when how to build, run or test changes.
@@ -39,7 +39,7 @@ next: [step 11a level 3 Python host and suite (running), 11b Workers, 11c Go]
 
 ### Level 3 messages
 - [x] 10 Spec: inbox, policy, contact form, sealed messages, push
-- [ ] 11a Python host and level 3 suite
+- [x] 11a Python host and level 3 suite
 - [ ] 11b Workers host
 - [ ] 11c Go host
 - [ ] 12 Client
@@ -82,6 +82,7 @@ next: [step 11a level 3 Python host and suite (running), 11b Workers, 11c Go]
 ## Inbox
 
 ## Done
+- 2026-11-30 Step 11a: level 3 on the Python host; suite 364 passed, 3 skipped (python); level 3 tests skip on ts and go
 - 2026-11-30 Step 10: level 3 messages spec (30-32); check.py 276 passed incl. 153 vector checks and RFC 8291 A
 - 2026-11-30 Step 9: level 2 client; vectors 88 passed; flow passes on three host pairs; suite 334 passed, 1 skipped
 - 2026-11-30 Step 8c: level 2 on the Go host; suite 332 passed, 1 skipped on all three hosts; level 2 tests pass for every pair with go
