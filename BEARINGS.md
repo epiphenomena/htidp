@@ -23,7 +23,7 @@ next: [step 5 TypeScript host on Workers, step 6 Go host, step 7 level 2 spec]
 - [x] 2 Python host
 - [x] 3 Conformance suite (JSON and HTML), two Python hosts connected
 - [x] 4 Client PWA
-- [ ] 5 TypeScript host on Cloudflare Workers, run locally
+- [x] 5 TypeScript host on Cloudflare Workers, run locally
 - [ ] 6 Go host; all nine host pairs connect
 - [x] 1b Spec patch: list fields as checkboxes, peer link as a digest, owner HTML examples
 - [x] Python host: owner pages took 27-39 s once an account held a suite's worth of connections; find the slow path and fix it
@@ -68,6 +68,7 @@ next: [step 5 TypeScript host on Workers, step 6 Go host, step 7 level 2 spec]
 ## Inbox
 
 ## Done
+- 2026-11-29 Step 5: TypeScript Workers host; suite 291 passed, 1 skipped; both pairs with python pass
 - 2026-11-29 Step 4b: owner lists hold summaries; connections list 1/30 the size; suite 291 passed, 1 skipped
 - 2026-11-29 Step 4: client app; flow test passes in a headless browser; owner list 4x faster
 - 2026-11-29 Step 3: conformance suite, 287 passed and 1 skipped against python:python (JSON and HTML runs)
