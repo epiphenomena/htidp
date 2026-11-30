@@ -30,7 +30,7 @@ next: [step 7a level 2 keys spec, step 7b delegation, signatures and sealing spe
 - [x] 4b Owner lists carry summaries, not whole items (the connections list grew as connections x entries: 4.4 MB at 200 x 100)
 
 ### Level 2 keys
-- [ ] 7a Spec: keys, key set, recovery, verifying, host keys, signed requests
+- [x] 7a Spec: keys, key set, recovery, verifying, host keys, signed requests
 - [ ] 7b Spec: delegation, document signatures, sealed payloads
 - [ ] 8 Hosts and suite  - [ ] 9 Client
 
@@ -75,6 +75,7 @@ next: [step 7a level 2 keys spec, step 7b delegation, signatures and sealing spe
 ## Inbox
 
 ## Done
+- 2026-11-29 Step 7a: level 2 keys spec (spec/20-keys.md); check.py 111 passed incl. 45 vector checks; level 1 suite unchanged
 - 2026-11-29 Step 6: Go host; suite 291 passed, 1 skipped; all nine host pairs connect
 - 2026-11-29 Step 5: TypeScript Workers host; suite 291 passed, 1 skipped; both pairs with python pass
 - 2026-11-29 Step 4b: owner lists hold summaries; connections list 1/30 the size; suite 291 passed, 1 skipped
