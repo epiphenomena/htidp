@@ -10,6 +10,7 @@ import { Res } from "./html.ts";
 import type { H } from "./jobs.ts";
 import * as K from "./keys.ts";
 import type { KeySet } from "./keys.ts";
+import { fetchInbox } from "./messaging.ts";
 import { Refused } from "./keys.ts";
 import { U, viewOptions } from "./model.ts";
 import type { Fetched, Signer } from "./net.ts";
@@ -331,6 +332,7 @@ export async function afterSide200(h: H, c: ConnRow, o: Record<string, unknown> 
   const href = linkHref(o, "keys");
   if (href) await fetchKeys(h, c, href);
   await fetchVouches(h, c, linkHref(o, "vouches"));
+  await fetchInbox(h, c, linkHref(o, "inbox")); // 30 §3, after the keys its check needs
 }
 
 const VOUCH_SHAPE = /^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]{86}$/;

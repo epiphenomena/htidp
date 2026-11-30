@@ -10,12 +10,61 @@ export interface Env {
   HTIDP_DEV?: string;
   HTIDP_CLIENT_ORIGIN?: string;
   HTIDP_ACCOUNTS?: string;
+  /** Seconds an event stream stays open (32 §4); 25 by default. */
+  HTIDP_EVENTS_WAIT?: string;
+  /** The VAPID `sub` claim (RFC 8292): a mailto: or https: URL. */
+  HTIDP_VAPID_SUB?: string;
 }
 
 export interface AccountRow {
   name: string;
   token_hash: string;
   owner_name: string;
+  digest_times: string | null;
+  zone: string | null;
+  digest_count: number;
+  next_digest: number | null;
+}
+
+export interface MessageRow {
+  account: string;
+  conn: string;
+  seq: number;
+  id: string;
+  direction: string;
+  kind: string;
+  urgency: string;
+  at: number;
+  body: string;
+  has_file: number;
+  delivery: string | null;
+  reason: string | null;
+}
+
+export interface RequestRow {
+  account: string;
+  id: string;
+  name: string;
+  tel: string | null;
+  email: string | null;
+  message: string;
+  received: number;
+}
+
+export interface PushRow {
+  account: string;
+  id: string;
+  name: string | null;
+  endpoint: string;
+  p256dh: string;
+  auth: string;
+  added: number;
+}
+
+export interface FormRow {
+  account: string;
+  secret: string | null;
+  is_on: number;
 }
 
 export interface EntryRow {
@@ -33,6 +82,7 @@ export interface ViewRow {
   pos: number;
   name: string;
   entries: string;
+  policy: string | null;
 }
 
 export interface InviteRow {
@@ -80,6 +130,8 @@ export interface ConnRow {
   peer_keys: string | null;
   verified: string | null;
   keys_fetched: number | null;
+  policy: string | null;
+  peer_inbox: string | null;
 }
 
 export interface KeysRow {

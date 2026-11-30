@@ -24,3 +24,7 @@ HTIDP_BASE_URL = "http://127.0.0.1:8787"
 HTIDP_DEV = ""
 HTIDP_CLIENT_ORIGIN = ""
 HTIDP_ACCOUNTS = ""
+# Seconds an event stream stays open before the client reconnects (decision 181).
+HTIDP_EVENTS_WAIT = "25"
+# The VAPID subject (RFC 8292) sent to push services.
+HTIDP_VAPID_SUB = "mailto:operator@htidp.invalid"

@@ -91,7 +91,7 @@ export interface Ctx {
   nav?: { home: string; card: string; views: string; invites: string; connections: string };
 }
 
-const TIMES = new Set(["created", "expires", "fetched", "exported"]);
+const TIMES = new Set(["created", "expires", "fetched", "exported", "at", "added", "received"]);
 const ID_LISTS = new Set(["entries", "also", "except"]);
 
 const timeFmt = (() => {
@@ -259,6 +259,17 @@ const LINK_TEXT: Record<string, string> = {
   side: "Your side",
   peer: "Their side",
   vcard: "Save to contacts",
+  messages: "Messages",
+  requests: "Requests",
+  "contact-form": "Contact form",
+  pushes: "Devices for notifications",
+  events: "Notices as events",
+  inbox: "Send a message",
+  connection: "Connection",
+  file: "File",
+  earlier: "Earlier",
+  later: "Later",
+  form: "The form",
 };
 
 function linksHtml(r: Res, nested: boolean): Safe {
@@ -325,6 +336,11 @@ const BUTTONS: Record<string, string> = {
   "leave-card": "Send",
   changed: "Tell them your details changed",
   moved: "Tell them you moved",
+  policy: "Save",
+  digest: "Save",
+  send: "Send",
+  invite: "Invite",
+  delete: "Delete",
 };
 
 export function formHtml(name: string, a: Action): Safe {

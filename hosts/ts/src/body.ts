@@ -68,8 +68,9 @@ export async function readRaw(req: Request, limit = 65536): Promise<Uint8Array<A
 }
 
 export async function parseBody(req: Request, bytes: Uint8Array<ArrayBuffer>): Promise<Body> {
-  if (bytes.length === 0) return { kind: "empty" };
   const ctype = (req.headers.get("content-type") ?? "").split(";")[0].trim().toLowerCase();
+  // a browser sends an empty body for a form whose only fields are unchecked boxes: they are false
+  if (bytes.length === 0) return ctype === "application/x-www-form-urlencoded" ? { kind: "form", params: [] } : { kind: "empty" };
   if (ctype === "application/x-www-form-urlencoded") {
     let text: string;
     try {

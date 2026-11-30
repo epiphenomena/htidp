@@ -36,6 +36,8 @@ q() { printf "'%s'" "${1//\'/}"; }
   echo "HTIDP_DEV=$(q "${HTIDP_DEV:-}")"
   echo "HTIDP_CLIENT_ORIGIN=$(q "${HTIDP_CLIENT_ORIGIN:-}")"
   echo "HTIDP_ACCOUNTS=$(q "${HTIDP_ACCOUNTS:-}")"
+  echo "HTIDP_EVENTS_WAIT=$(q "${HTIDP_EVENTS_WAIT:-25}")"
+  echo "HTIDP_VAPID_SUB=$(q "${HTIDP_VAPID_SUB:-mailto:operator@htidp.invalid}")"
 } >"$vars"
 chmod 600 "$vars"
 

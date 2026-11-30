@@ -5,6 +5,8 @@ import type { Card } from "./card.ts";
 import { ADR_PARTS, buildCard, chosenIds, firstHttpsPhoto, optionLabel, plainValue, summaryLine } from "./card.ts";
 import type { Ctx } from "./html.ts";
 import { Res } from "./html.ts";
+import type { Policy } from "./inbox.ts";
+import { cleanPolicy, policyFields } from "./inbox.ts";
 import type { AccountRow, ConnRow, EntryRow, InviteRow, ViewRow } from "./store.ts";
 import { cardOf, list, toEntry } from "./store.ts";
 import { now, peerDigest } from "./util.ts";
@@ -35,7 +37,52 @@ export const U = {
   keys: (b: string) => `${b}/keys`,
   vouches: (b: string) => `${b}/vouches`,
   vouch: (b: string, id: string) => `${b}/vouches/${id}`,
+  messages: (b: string, id: string) => `${b}/connections/${id}/messages`,
+  requests: (b: string) => `${b}/requests`,
+  request: (b: string, id: string) => `${b}/requests/${id}`,
+  contactForm: (b: string) => `${b}/contact-form`,
+  pushes: (b: string) => `${b}/pushes`,
+  push: (b: string, id: string) => `${b}/pushes/${id}`,
+  events: (b: string) => `${b}/events`,
+  digest: (b: string) => `${b}/digest`,
 };
+
+// ---- policy (30 §2.1) ----
+
+const parsedPolicy = (s: string | null | undefined): Partial<Policy> | null => (s ? (JSON.parse(s) as Partial<Policy>) : null);
+
+export const viewPolicy = (v: ViewRow | null | undefined): Policy => cleanPolicy(parsedPolicy(v?.policy));
+
+/** The policy in force: the connection's own, else its view's. */
+export function policyWith(c: ConnRow, view: ViewRow | null | undefined): Policy {
+  return c.policy ? cleanPolicy(parsedPolicy(c.policy)) : viewPolicy(view);
+}
+
+/** The policy fields with the current values ticked, for a page. */
+/** `use-view` is never prefilled: a form sent as it stands would otherwise undo every change made
+ *  in the other fields, since `use-view` ignores them (12 §7). */
+export function policyFieldsFor(p: Policy, useView: boolean): Fields {
+  const f = policyFields(useView);
+  f["may-send"] = { ...f["may-send"], current: p["may-send"] ? "true" : "" };
+  f.kinds = { ...f.kinds, current: p.kinds };
+  f.urgency = { ...f.urgency, current: p.urgency };
+  return f;
+}
+
+const DIGEST_HOURS = Array.from({ length: 24 }, (_, i) => `${String(i).padStart(2, "0")}:00`);
+export const DEFAULT_DIGEST = ["18:00"];
+
+export function digestTimes(a: AccountRow): string[] {
+  const t = a.digest_times ? (JSON.parse(a.digest_times) as string[]) : [];
+  return t.length ? t : DEFAULT_DIGEST;
+}
+
+export function digestFields(a: AccountRow | null = null): Fields {
+  return {
+    "digest-times": { type: "list", options: DIGEST_HOURS.map((h) => ({ value: h, label: h })), current: a ? digestTimes(a) : undefined },
+    zone: { type: "text", max: 64, prefill: a ? (a.zone ?? "UTC") : undefined },
+  };
+}
 
 export function ownerCtx(base: string, entries: EntryRow[] = []): Ctx {
   return {
@@ -55,13 +102,15 @@ export function ownerRes(base: string, a: AccountRow): Res {
   const o = U.owner(base);
   return new Res(
     "owner",
-    { name: a.owner_name },
+    { name: a.owner_name, "digest-times": digestTimes(a), zone: a.zone ?? "UTC" },
     {
       self: o, card: U.card(base), views: U.views(base), invites: U.invites(base), connections: U.conns(base),
-      keys: U.keys(base), vouches: U.vouches(base),
+      keys: U.keys(base), vouches: U.vouches(base), requests: U.requests(base), "contact-form": U.contactForm(base),
+      pushes: U.pushes(base), events: U.events(base),
     },
     {
       update: { href: `${o}/update`, fields: { name: { type: "text", required: true, max: 80, prefill: a.owner_name } } },
+      digest: { href: U.digest(base), fields: digestFields(a) },
       export: { href: `${o}/export`, fields: {} },
       import: { href: `${o}/import`, fields: { data: { type: "json", required: true, max: 4194304 } } },
     },
@@ -123,9 +172,10 @@ export function viewSummary(base: string, v: ViewRow): Res {
 
 export function viewRes(base: string, v: ViewRow, entries: EntryRow[]): Res {
   const self = U.view(base, v.id);
+  const p = viewPolicy(v);
   return new Res(
     "owner-view",
-    { id: v.id, name: v.name, entries: list(v.entries) },
+    { id: v.id, name: v.name, entries: list(v.entries), "may-send": p["may-send"], kinds: p.kinds, urgency: p.urgency },
     { self },
     {
       update: {
@@ -135,6 +185,7 @@ export function viewRes(base: string, v: ViewRow, entries: EntryRow[]): Res {
           entries: { type: "list", options: entryOptions(entries), current: list(v.entries) },
         },
       },
+      policy: { href: `${self}/policy`, fields: policyFieldsFor(p, false) },
       remove: { href: `${self}/remove`, fields: {} },
     },
     v.name,
@@ -316,6 +367,12 @@ function connLinks(base: string, c: ConnRow): Record<string, string> {
   return links;
 }
 
+function connLinksFull(base: string, c: ConnRow): Record<string, string> {
+  const links = connLinks(base, c);
+  if (!c.one_sided) links.messages = U.messages(base, c.id);
+  return links;
+}
+
 export function connSummary(base: string, c: ConnRow): Res {
   const was = list(c.was);
   return new Res(
@@ -337,6 +394,7 @@ export function connActions(c: ConnRow): Set<string> {
   const s = new Set<string>();
   if (c.state === "pending") s.add("approve");
   if (live) s.add("share");
+  if (c.state !== "ended" && !c.one_sided) s.add("policy");
   s.add("rename");
   if (c.state !== "ended" && !c.one_sided) s.add("refresh");
   if (c.state !== "ended" && holdsKeys(c)) s.add("verify");
@@ -362,6 +420,7 @@ export function connRes(base: string, c: ConnRow, entries: EntryRow[], views: Vi
   const t = theirs(c, false);
   if (l2) t.keys = l2.keys;
   if (l2?.vouches) t.vouches = l2.vouches;
+  const policy = policyWith(c, views.find((v) => v.id === c.view));
   const all: Res["actions"] = {
     approve: { href: `${self}/approve`, fields: {} },
     share: {
@@ -372,6 +431,7 @@ export function connRes(base: string, c: ConnRow, entries: EntryRow[], views: Vi
         except: { type: "list", options: entryOptions(entries), current: list(c.except_ids) },
       },
     },
+    policy: { href: `${self}/policy`, fields: policyFieldsFor(policy, true) },
     rename: { href: `${self}/rename`, fields: { petname: { type: "text", max: 80, prefill: c.petname ?? "" } } },
     refresh: { href: `${self}/refresh`, fields: {} },
     verify: { href: `${self}/verify`, fields: l2?.verify ?? {} },
@@ -397,8 +457,11 @@ export function connRes(base: string, c: ConnRow, entries: EntryRow[], views: Vi
       "one-sided": !!c.one_sided,
       created: now(c.created),
       was: was.length ? was : undefined,
+      ...(c.one_sided
+        ? {}
+        : { policy: c.policy ? "own" : "view", "may-send": policy["may-send"], kinds: policy.kinds, urgency: policy.urgency }),
     },
-    connLinks(base, c),
+    connLinksFull(base, c),
     actions,
     displayName(c),
   );

@@ -9,11 +9,15 @@ import { ADR_PARTS, cardError } from "./card.ts";
 import type { Ctx } from "./html.ts";
 import { Res, page } from "./html.ts";
 import type { Kind } from "./http.ts";
-import { doneOr303, formOf, noContent, problem, represent, seeOther, signinForm, vcardResponse } from "./http.ts";
+import { doneOr303, formOf, kindHeaders, noContent, problem, represent, seeOther, signinForm, vcardResponse } from "./http.ts";
+import * as I from "./inbox.ts";
 import type { H, Outcome } from "./jobs.ts";
-import { CHECK_FOR, copyOf, endConn, enqueue, fetchPeer, freshKey, kick, notifyChanged, ownDigests, runDue, setFetchDue } from "./jobs.ts";
+import { CHECK_FOR, bothMarkers, copyOf, endConn, enqueue, fetchPeer, freshKey, kick, notifyChanged, ownDigests, runDue, setFetchDue } from "./jobs.ts";
+import * as M from "./messaging.ts";
 import {
   U,
+  digestFields,
+  policyWith,
   ownerBase,
   cardRes,
   connActions,
@@ -36,7 +40,7 @@ import type { NetCtx } from "./net.ts";
 import { fetchable, jsonOf, maxAgeOf, rule1, safeFetch } from "./net.ts";
 import type { AccountRow, ConnRow, EntryRow, Env, InviteRow, ViewRow } from "./store.ts";
 import { all, cardOf, entriesOf, list, liveInvite, nextPos, one, run, setup, tokenHash, viewsOf } from "./store.ts";
-import { cpLen, cpSlice, newId, newSecret, now, sleep } from "./util.ts";
+import { b64url, cpLen, cpSlice, newId, newSecret, now, sha256, sleep } from "./util.ts";
 import { toVcard } from "./vcard.ts";
 
 const COOKIE = "htidp_session";
@@ -105,9 +109,11 @@ export class App implements H {
   net: NetCtx;
   origin: string;
   clientOrigins: string[];
+  vapidSub?: string;
 
   constructor(env: Env, ctx: ExecutionContext | null) {
     this.env = env;
+    this.vapidSub = env.HTIDP_VAPID_SUB;
     this.ctx = ctx;
     this.db = env.DB;
     this.base = (env.HTIDP_BASE_URL ?? "").replace(/\/+$/, "");
@@ -128,6 +134,7 @@ export class App implements H {
   async cron(): Promise<void> {
     await setup(this.env);
     await runDue(this);
+    await M.runDigests(this);
   }
 
   // ---- the front door ----
@@ -138,7 +145,7 @@ export class App implements H {
     let path = url.pathname;
     if (basePath && path.startsWith(basePath)) path = path.slice(basePath.length) || "/";
     const segs = path.split("/").slice(1);
-    const kind: Kind = segs[0] === "i" || segs[0] === "c" ? "secret" : "owner";
+    const kind: Kind = segs[0] === "i" || segs[0] === "c" || segs[0] === "f" ? "secret" : "owner";
     let res: Response;
     try {
       await setup(this.env);
@@ -155,7 +162,7 @@ export class App implements H {
 
   cors(req: Request, segs: string[], res: Response): Response {
     const origin = req.headers.get("origin");
-    const ownerPath = segs[0] !== "i" && segs[0] !== "c";
+    const ownerPath = segs[0] !== "i" && segs[0] !== "c" && segs[0] !== "f";
     if (!ownerPath || !origin || !this.clientOrigins.includes(origin)) return res;
     try {
       res.headers.set("Access-Control-Allow-Origin", origin);
@@ -179,6 +186,7 @@ export class App implements H {
     if (a === "healthz" && segs.length === 1) return new Response("ok\n", { headers: { "Content-Type": "text/plain" } });
     if (a === "i" && b) return this.invitePublic(req, b, segs.slice(2));
     if (a === "c" && b) return this.side(req, b, segs.slice(2));
+    if (a === "f" && b) return this.formArea(req, b, segs.slice(2));
     if (a === "signin" && segs.length === 1) return this.signin(req);
     if (a === "" && segs.length === 1) {
       const acct = await this.account(req);
@@ -192,6 +200,8 @@ export class App implements H {
       // Another account's URL answers as any unknown item does.
       if (decodeURIComponent(b) !== acct.name) return this.notFound(req);
       this.ob = ownerBase(this.base, acct.name);
+      // a digest that is due goes out on the owner's next request too, not only from cron
+      if (acct.next_digest !== null && acct.next_digest <= Date.now()) this.later(M.runDigests(this));
       return this.owner(req, acct, segs.slice(2));
     }
     return problem(req, 404, "There is nothing here.", { kind: kind === "secret" ? "secret" : "public" });
@@ -308,6 +318,16 @@ export class App implements H {
         return need("GET") ?? this.show(req, viewRes(this.ob, v, entries), acct, entries);
       }
       if (s.length === 3 && (c === "update" || c === "remove")) return need("POST") ?? this.viewAction(req, acct, v, c);
+      if (s.length === 3 && c === "policy") {
+        const no = need("POST");
+        if (no) return no;
+        const entries = await entriesOf(this.db, acct.name);
+        const got = check(await readBody(req), viewRes(this.ob, v, entries).actions.policy.fields);
+        await M.setViewPolicy(this, v, got);
+        await notifyChanged(this, acct.name);
+        const fresh = (await one<ViewRow>(this.db, "select * from views where id = ?", v.id))!;
+        return this.changed(req, viewRes(this.ob, fresh, entries), acct, U.view(this.ob, v.id));
+      }
       return this.notFound(req);
     }
     if (a === "invites") {
@@ -330,7 +350,8 @@ export class App implements H {
       const k = await one<ConnRow>(this.db, "select * from connections where id = ? and account = ? and listed = 1", b, acct.name);
       if (!k) return this.notFound(req);
       if (s.length === 2) return need("GET") ?? this.showConn(req, acct, k);
-      const acts = ["approve", "share", "rename", "refresh", "verify", "end", "remove", "forward"];
+      if (c === "messages") return this.messagesArea(req, acct, k, s.slice(3), need);
+      const acts = ["approve", "share", "policy", "rename", "refresh", "verify", "end", "remove", "forward"];
       if (s.length === 3 && acts.includes(c)) return need("POST") ?? this.connAction(req, acct, k, c);
       return this.notFound(req);
     }
@@ -340,8 +361,144 @@ export class App implements H {
       return this.notFound(req);
     }
     if (a === "vouches") return this.vouchArea(req, acct, s.slice(1), need);
+    if (a === "digest" && s.length === 1) {
+      const no = need("POST");
+      if (no) return no;
+      const got = check(await readBody(req), digestFields());
+      await M.setDigest(this, acct, got);
+      const fresh = (await M.accountRow(this, acct.name))!;
+      return this.changed(req, ownerRes(this.ob, fresh), fresh, U.owner(this.ob));
+    }
+    if (a === "contact-form") return this.contactFormArea(req, acct, s.slice(1), need);
+    if (a === "requests") return this.requestsArea(req, acct, s.slice(1), need);
+    if (a === "pushes") return this.pushesArea(req, acct, s.slice(1), need);
+    if (a === "events" && s.length === 1) return need("GET") ?? this.events(req, acct);
     void d;
     return this.notFound(req);
+  }
+
+  // ---- level 3 for the owner (12 §11 and §12) ----
+
+  async messagesArea(req: Request, acct: AccountRow, c: ConnRow, s: string[], need: (m: "GET" | "POST") => Response | null): Promise<Response> {
+    if (c.one_sided) return this.notFound(req);
+    const notFound = (detail: string) => problem(req, 404, detail, { kind: "owner" });
+    if (s.length === 0) {
+      const no = need("GET");
+      if (no) return no;
+      const q = new URL(req.url).searchParams;
+      const num = (k: string): number | null | undefined => {
+        const raw = q.get(k);
+        if (raw === null) return null;
+        return /^\d{1,15}$/.test(raw) ? Number(raw) : undefined;
+      };
+      const before = num("before");
+      const after = num("after");
+      if (before === undefined || after === undefined) return notFound("No such page.");
+      return this.show(req, await M.messagesRes(this, this.ob, c, before, after), acct);
+    }
+    if (s.length === 1 && s[0] === "send") {
+      const no = need("POST");
+      if (no) return no;
+      const raw = await readRaw(req, I.INBOX_CAP);
+      const body = await parseBody(req, raw);
+      if (body.kind === "json" && (body.obj === null || typeof body.obj !== "object" || Array.isArray(body.obj))) {
+        throw new HttpError(400, "The body is not a JSON object.");
+      }
+      const post = M.ownerPostOf(body, c);
+      const [status, m] = await M.ownerSend(this, c, post);
+      const r = M.messageRes(this.ob, c, m);
+      if (this.html(req)) return seeOther(U.messages(this.ob, c.id), "owner");
+      return represent(req, r, { kind: "owner", status, location: status === 201 ? r.links.self : undefined, ctx: ownerCtx(this.ob) });
+    }
+    const m = s[0] ? await M.messageOf(this, c, s[0]) : null;
+    if (!m || s.length > 2 || (s.length === 2 && s[1] !== "file")) return notFound("No such message.");
+    const no = need("GET");
+    if (no) return no;
+    if (s.length === 1) return this.show(req, M.messageRes(this.ob, c, m), acct);
+    const file = await M.fileOf(this, m);
+    if (file === null) return notFound("No such message.");
+    const text = JSON.stringify(file);
+    const tag = `"f-${b64url(await sha256(text)).slice(0, 22)}"`;
+    const headers = new Headers({ "Content-Type": "application/json", ETag: tag, "Cache-Control": "private, no-cache", "Referrer-Policy": "no-referrer", Vary: "Accept" });
+    const inm = req.headers.get("if-none-match");
+    if (inm && inm.split(",").some((t) => t.trim().replace(/^W\//, "") === tag)) {
+      headers.delete("Content-Type");
+      return new Response(null, { status: 304, headers });
+    }
+    return new Response(req.method === "HEAD" ? null : text, { headers });
+  }
+
+  async contactFormArea(req: Request, acct: AccountRow, s: string[], need: (m: "GET" | "POST") => Response | null): Promise<Response> {
+    const self = U.contactForm(this.ob);
+    if (s.length === 0) return need("GET") ?? this.show(req, await M.ownerFormRes(this, this.ob, acct.name), acct);
+    if (s.length === 1 && s[0] === "update") {
+      const no = need("POST");
+      if (no) return no;
+      const got = check(await readBody(req), M.F_FORM_UPDATE);
+      await M.updateForm(this, acct.name, got);
+      return this.changed(req, await M.ownerFormRes(this, this.ob, acct.name), acct, self);
+    }
+    return this.notFound(req);
+  }
+
+  async requestsArea(req: Request, acct: AccountRow, s: string[], need: (m: "GET" | "POST") => Response | null): Promise<Response> {
+    const listUrl = U.requests(this.ob);
+    if (s.length === 0) return need("GET") ?? this.show(req, await M.requestsRes(this, this.ob, acct.name), acct);
+    const r = await M.requestOf(this, acct.name, s[0]);
+    if (!r || s.length > 2 || (s.length === 2 && s[1] !== "invite" && s[1] !== "delete")) {
+      return problem(req, 404, "No such request.", { kind: "owner" });
+    }
+    const views = await viewsOf(this.db, acct.name);
+    if (s.length === 1) return need("GET") ?? this.show(req, M.requestRes(this.ob, r, views), acct);
+    const no = need("POST");
+    if (no) return no;
+    if (s[1] === "delete") {
+      await readBody(req);
+      await M.deleteRequest(this, r);
+      return doneOr303(req, listUrl, "owner");
+    }
+    const got = check(await readBody(req), M.requestRes(this.ob, r, views).actions.invite.fields);
+    const i = await this.newInvite(acct, { view: got.view as string, name: acct.owner_name, note: null, review: false, uses: 1, expires: 604800 });
+    await M.deleteRequest(this, r);
+    const res = inviteRes(this.ob, i);
+    return this.created(req, res, acct, res.links.self);
+  }
+
+  async pushesArea(req: Request, acct: AccountRow, s: string[], need: (m: "GET" | "POST") => Response | null): Promise<Response> {
+    const listUrl = U.pushes(this.ob);
+    if (s.length === 0) return need("GET") ?? this.show(req, await M.pushesRes(this, this.ob, acct.name), acct);
+    if (s.length === 1 && s[0] === "add") {
+      const no = need("POST");
+      if (no) return no;
+      const got = check(await readBody(req), M.F_PUSH_ADD);
+      const p = await M.addPush(this, acct.name, got);
+      const r = M.pushRes(this.ob, p);
+      if (this.html(req)) return seeOther(listUrl, "owner");
+      return represent(req, r, { kind: "owner", status: 201, location: r.links.self, ctx: ownerCtx(this.ob) });
+    }
+    const p = await M.pushOf(this, acct.name, s[0]);
+    if (!p || s.length > 2 || (s.length === 2 && s[1] !== "remove")) return problem(req, 404, "No such subscription.", { kind: "owner" });
+    if (s.length === 1) return need("GET") ?? this.show(req, M.pushRes(this.ob, p), acct);
+    const no = need("POST");
+    if (no) return no;
+    await readBody(req);
+    await run(this.db, "delete from pushes where account = ? and id = ?", acct.name, p.id);
+    return doneOr303(req, listUrl, "owner");
+  }
+
+  /** 32 §4: the account's notices as server-sent events, until HTIDP_EVENTS_WAIT (decision 181). */
+  events(req: Request, acct: AccountRow): Response {
+    const accept = req.headers.get("accept") ?? "";
+    const headers = new Headers({ "Cache-Control": "no-store", "Referrer-Policy": "no-referrer", "X-Accel-Buffering": "no" });
+    if (!/text\/event-stream/i.test(accept)) {
+      headers.set("Content-Type", "text/plain; charset=utf-8");
+      return new Response(req.method === "HEAD" ? null : "This URL is the event stream of your notices. Ask for text/event-stream.\n", { headers });
+    }
+    headers.set("Content-Type", "text/event-stream");
+    if (req.method === "HEAD") return new Response(null, { headers });
+    const wait = Number(this.env.HTIDP_EVENTS_WAIT ?? "25");
+    const body = M.eventStream(this, acct.name, { waitMs: (Number.isFinite(wait) && wait > 0 ? wait : 25) * 1000 });
+    return new Response(body, { headers });
   }
 
   // keys and vouches (12 §9 and §10)
@@ -570,26 +727,24 @@ export class App implements H {
     if (uses < 1) errors.push({ field: "uses", detail: "at least 1" });
     if (expires < 60) errors.push({ field: "expires", detail: "at least 60" });
     if (errors.length) throw bad(errors);
+    const i = await this.newInvite(acct, {
+      view: v.view as string, name: (v.name as string | undefined) || acct.owner_name, note: (v.note as string | undefined) || null,
+      review: !!v.review, uses, expires,
+    });
+    const r = inviteRes(this.ob, i);
+    return this.created(req, r, acct, r.links.self);
+  }
+
+  async newInvite(acct: AccountRow, o: { view: string; name: string; note: string | null; review: boolean; uses: number; expires: number }): Promise<InviteRow> {
     const id = newId("i");
     const at = Date.now();
     await run(
       this.db,
       `insert into invites (id, account, secret, name, note, view, review, uses_left, expires, created, revoked)
        values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0)`,
-      id,
-      acct.name,
-      newSecret(),
-      (v.name as string | undefined) || acct.owner_name,
-      (v.note as string | undefined) || null,
-      v.view,
-      v.review ? 1 : 0,
-      uses,
-      at + expires * 1000,
-      at,
+      id, acct.name, newSecret(), o.name, o.note, o.view, o.review ? 1 : 0, o.uses, at + o.expires * 1000, at,
     );
-    const i = (await one<InviteRow>(this.db, "select * from invites where id = ?", id))!;
-    const r = inviteRes(this.ob, i);
-    return this.created(req, r, acct, r.links.self);
+    return (await one<InviteRow>(this.db, "select * from invites where id = ?", id))!;
   }
 
   // connections
@@ -637,6 +792,10 @@ export class App implements H {
         await notifyChanged(this, acct.name, c.id);
         return answer();
       }
+      case "policy":
+        await M.setConnPolicy(this, c, v);
+        await notifyChanged(this, acct.name, c.id);
+        return answer();
       case "rename":
         await run(this.db, "update connections set petname = ? where id = ?", (v.petname as string | undefined) || null, c.id);
         return answer();
@@ -654,6 +813,7 @@ export class App implements H {
       case "remove":
         await run(this.db, "delete from connections where id = ?", c.id);
         await run(this.db, "delete from jobs where conn = ?", c.id);
+        await M.forgetMessages(this, c.id);
         return doneOr303(req, U.conns(this.ob), "owner");
       case "forward": {
         const why = rule1(v.side, this.dev);
@@ -946,14 +1106,62 @@ export class App implements H {
     const view = await one<ViewRow>(this.db, "select * from views where id = ?", c.view);
     const s = await this.sideLevel2(c);
     const r = await sideRes(this.base, c, sideCard(c, entries, view), s.links);
-    return represent(req, r, { kind: "secret", status, location: self, maxAge: SIDE_MAX_AGE, salt: s.marker });
+    return represent(req, r, { kind: "secret", status, location: self, maxAge: SIDE_MAX_AGE, salt: s.salt });
   }
 
   /** What a side shows of its owner's keys and vouches (20 §8.1; 21 §5.1). */
   async sideLevel2(c: ConnRow) {
     const url = sideUrl(this.base, c);
     const l2 = await L.level2(this, c.account);
-    return { l2, url, links: await L.sideLinks(l2, c.view, url), marker: await L.sideMarker(l2, c.view) };
+    const links = await L.sideLinks(l2, c.view, url);
+    const marker = await L.sideMarker(l2, c.view);
+    const view = await one<ViewRow>(this.db, "select * from views where id = ?", c.view);
+    const policy = policyWith(c, view);
+    if (M.shownWith(c, policy)) links.inbox = M.inboxUrl(this.base, c);
+    // the side's ETag follows the policy too, which its body shows only as the inbox link
+    return { l2, url, links, marker, salt: await bothMarkers(marker, c, view) };
+  }
+
+  /** 31 §3 and §4: the contact form, for people with no host. */
+  async formArea(req: Request, secret: string, rest: string[]): Promise<Response> {
+    const sub = rest.join("/");
+    if (rest.length > 1 || !["", "send", "sent"].includes(sub)) throw new HttpError(404, "Nothing here.");
+    const row = await M.formBySecret(this, secret);
+    if (sub === "" || sub === "sent") {
+      if (!this.isGet(req)) return this.notAllowed(req, "GET, HEAD", "secret");
+      const r = sub === "" ? await M.formRes(this, row) : await M.formSentRes(this, row);
+      return represent(req, r, { kind: "secret" });
+    }
+    if (req.method !== "POST") return this.notAllowed(req, "POST", "secret");
+    const client = req.headers.get("cf-connecting-ip") ?? "";
+    await M.formLimit(this, row, client);
+    const got = check(await readBody(req), M.F_FORM_SEND);
+    await M.takeNote(this, row, client, got);
+    return doneOr303(req, `${M.formUrl(this.base, row.secret!)}/sent`, "secret");
+  }
+
+  /** 30 §3 and §5: the inbox of a side, where the peer sends messages. */
+  async inbox(req: Request, c: ConnRow): Promise<Response> {
+    if (!(await M.inboxShown(this, c))) return this.notFound(req, "secret");
+    const url = M.inboxUrl(this.base, c);
+    if (this.isGet(req)) {
+      const s = await this.sideLevel2(c);
+      const r = await M.inboxRes(this, c);
+      return represent(req, r, { kind: "secret", maxAge: SIDE_MAX_AGE, salt: s.marker, sign: L.responseSigner(this, c.account, url) });
+    }
+    if (req.method !== "POST") return this.notAllowed(req, "GET, HEAD, POST", "secret");
+    const raw = await readRaw(req, I.INBOX_CAP);
+    if (await M.keyedConn(this, c)) await L.checkSigned(this, c, "POST", url, req.headers, raw, null);
+    const body = await parseBody(req, raw);
+    if (body.kind === "json" && (body.obj === null || typeof body.obj !== "object" || Array.isArray(body.obj))) {
+      throw new HttpError(400, "The body is not a JSON object.");
+    }
+    const fields = I.sendFields(await M.policyInForce(this, c), await M.keyedConn(this, c));
+    await M.takeMessage(this, c, M.postOf(body, fields));
+    if (this.html(req)) return seeOther(sideUrl(this.base, c), "secret");
+    const headers = new Headers({ Vary: "Accept" });
+    kindHeaders(headers, "secret");
+    return new Response(null, { status: 202, headers });
   }
 
   async connect(req: Request, i: InviteRow, live: boolean, gone: () => Response): Promise<Response> {
@@ -1077,7 +1285,7 @@ export class App implements H {
   async side(req: Request, secret: string, rest: string[]): Promise<Response> {
     const c = await one<ConnRow>(this.db, "select * from connections where secret = ?", secret);
     const sub = rest.join("/");
-    const known = ["", "card.vcf", "changed", "moved", "end", "keys", "vouches"];
+    const known = ["", "card.vcf", "changed", "moved", "end", "keys", "vouches", "inbox"];
     if (!c || rest.length > 1 || !known.includes(sub)) return this.notFound(req, "secret");
     const level2 = sub === "keys" || sub === "vouches";
     if (c.forwarded) {
@@ -1104,7 +1312,7 @@ export class App implements H {
         kind: "secret",
         maxAge: SIDE_MAX_AGE,
         vcard: c.state === "active" ? vcard : undefined,
-        salt: s.marker,
+        salt: s.salt,
         sign: L.responseSigner(this, c.account, self),
       });
     }
@@ -1116,6 +1324,7 @@ export class App implements H {
       const r = sub === "keys" ? L.sideKeysRes(s.l2, self) : await L.sideVouchesRes(s.l2, c.view, self);
       return represent(req, r, { kind: "secret", maxAge: SIDE_MAX_AGE, salt: s.marker, sign: L.responseSigner(this, c.account, href) });
     }
+    if (sub === "inbox") return this.inbox(req, c);
     if (req.method !== "POST") return this.notAllowed(req, "POST", "secret");
     // 413 before 401: the digest needs the body (20 §9.3).
     const raw = await readRaw(req);

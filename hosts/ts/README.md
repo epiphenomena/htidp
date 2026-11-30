@@ -17,6 +17,11 @@ spec alone. It runs locally under `wrangler dev`, which needs no Cloudflare acco
 | `src/http.ts`     | Negotiated answers, ETags, 304, problems.                                     |
 | `src/body.ts`     | Reading JSON and form bodies against an action's fields.                      |
 | `src/card.ts`     | Cards: building, checking, summaries. `src/vcard.ts`: vCard 4.0 with CRLF.    |
+| `src/keys.ts`     | Level 2: key sets, JWS, host keys, signed requests (WebCrypto).               |
+| `src/messaging.ts`| Level 3: inboxes, messages, delivery, contact form, requests, push, events.   |
+| `src/inbox.ts`    | The inbox policy and the check of a post (30 §2-§5), pure.                    |
+| `src/webpush.ts`  | Web Push: RFC 8291 encryption and RFC 8292 VAPID, WebCrypto only.             |
+| `src/digest.ts`   | Digest times by a zone's clock (32 §3), pure.                                 |
 | `migrations/`     | The D1 schema.                                                                |
 | `public/`         | The one stylesheet. No page carries script.                                   |
 
@@ -47,7 +52,28 @@ any background job runs at once in `ctx.waitUntil`, and the first peer check is 
 `request.cf` data from Cloudflare. No login is needed and none is made.
 
 No Durable Object is used. Every write that must not race (spending an invite use, claiming a
-job) is one conditional `UPDATE` in D1, which is enough.
+job, taking a message's place in a connection) is one conditional statement in D1, which is
+enough.
+
+Two more vars, both with defaults in `wrangler.toml` and `run`:
+
+- `HTIDP_EVENTS_WAIT` (default 25): seconds an event stream stays open (decision 181). The
+  stream polls the `notices` table every 500 ms, sends a comment every 15 s, and ends at the
+  limit; the client reconnects. Under `wrangler dev` a streamed response arrives line by line.
+- `HTIDP_VAPID_SUB` (default `mailto:operator@htidp.invalid`): the VAPID subject sent to push
+  services. The host's VAPID key is made on first use and kept in `host_values`.
+
+Outgoing posts, retries, digests and pushes run as jobs: tried at once in `ctx.waitUntil`, and
+again from `/__scheduled`.
+
+### D1 value size
+
+Cloudflare documents a limit of 2,000,000 bytes for a string, blob or row, 100,000 bytes for an
+SQL statement, and 100 bound parameters. Local D1 under wrangler 4.169.1 does not enforce the
+first: a probe stored and read back text values of 2,000,001 and 3,000,000 bytes, and refused
+only a 20,000,000-byte one (`SQLITE_TOOBIG`). An inbox takes 1,500,000 bytes (30 §3), which fits
+under the documented limit, so every value goes in as a bound parameter and a message's file box
+has its own row in `message_files`, apart from the message.
 
 ## Test
 
@@ -58,7 +84,8 @@ cd suite && uv run pytest --pair ts:python -k "connect or share or end or move"
 uv run --script client/tests/flow.py --alice ts --bob python
 ```
 
-The node tests in `test/` cover cards, vCards, negotiation and form reading.
+The node tests in `test/` cover cards, vCards, negotiation, form reading, the key vectors, the
+message vectors, RFC 8291 appendix A, VAPID, and digest times across changes of clocks.
 
 ## Fetching supplied URLs
 
@@ -107,3 +134,14 @@ The Cron Trigger in `wrangler.toml` deploys with the Worker.
 - A property name ending in a digit is accepted, but its `p-` class does not parse back in
   microformats2.
 - A `photo` value of the form `{value, alt}` whose URL is not https cannot round-trip.
+- Each open event stream reads D1 every 500 ms. That is cheap for one owner with a few devices,
+  and nothing more was measured. Notices are kept an hour, so a client away longer misses them
+  and should read the lists again.
+- Digests go out from the cron (once a minute once deployed) or on the owner's next request,
+  so a digest can be up to a minute late.
+- The production D1 limits (2,000,000 bytes a value or row) are not enforced locally, so a full
+  1,500,000-byte message has been stored only under `wrangler dev`.
+- The contact form's limit of 3 notes an hour counts by `CF-Connecting-IP`. Behind another proxy
+  it would count the proxy.
+- Web Push was tested against the vectors and a fake push service only; no real push service
+  was contacted.

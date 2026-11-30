@@ -9,7 +9,8 @@
 import type { Json } from "./card.ts";
 import { cardError } from "./card.ts";
 import { afterSide200, answerSigned, fetchKeys, level2, sideMarker, signer } from "./keyed.ts";
-import { sideCard, sideKey, sideUrl } from "./model.ts";
+import { endMessages, fetchInbox, inboxAgain, level3Marker, runDeliver, runPush } from "./messaging.ts";
+import { policyWith, sideCard, sideKey, sideUrl } from "./model.ts";
 import type { NetCtx } from "./net.ts";
 import { jsonOf, maxAgeOf, safeFetch } from "./net.ts";
 import type { ConnRow, JobRow, ViewRow } from "./store.ts";
@@ -22,6 +23,8 @@ export interface H {
   dev: boolean;
   net: NetCtx;
   later(p: Promise<unknown>): void;
+  /** The VAPID subject (RFC 8292): a mailto: or https: URL for push services to reach the operator. */
+  vapidSub?: string;
 }
 
 const MIN = 60_000;
@@ -85,6 +88,8 @@ export async function endConn(h: H, c: ConnRow, post: boolean, theirsEnded = fal
     c.id,
   );
   await run(h.db, "delete from jobs where conn = ?", c.id);
+  await endMessages(h, c); // 30 §8: what was still sent fails, 410
+  if (c.peer_inbox) await fetchInbox(h, c, null);
   if (post && c.peer && !c.one_sided && !c.forwarded && c.state !== "ended") {
     await enqueue(h, c.id, "post", "end", Date.now(), Date.now() + HOUR);
     kick(h, c.id, "post", "end", [0]);
@@ -149,6 +154,7 @@ export async function fetchPeer(h: H, c: ConnRow, refresh = false): Promise<Outc
     await setFetchDue(h, c.id, at + maxAgeOf(f.headers) * 1000);
     // 12, refresh: their side is as it was, but their key set may not be
     if (refresh && c.theirs_actions) await fetchKeys(h, c, (JSON.parse(c.theirs_actions) as Record<string, string>).keys);
+    await inboxAgain(h, c); // 30 §3: its fields follow their key set's view of mine, which the side does not show
     return "ok";
   }
   const o = f.status === 200 ? jsonOf(f) : null;
@@ -196,6 +202,9 @@ export async function setFetchDue(h: H, conn: string, due: number): Promise<void
 }
 
 /** The href of one of the peer's actions: from the last copy, or from a fresh GET. */
+/** Read their side again, with its keys and inbox, after they refused a post. */
+export const refetchPeer = (h: H, c: ConnRow) => peerHref(h, c, "changed", true);
+
 async function peerHref(h: H, c: ConnRow, action: string, fresh: boolean): Promise<string | null> {
   if (!fresh && c.theirs_actions) {
     const known = (JSON.parse(c.theirs_actions) as Record<string, string>)[action];
@@ -243,6 +252,8 @@ async function postJob(h: H, c: ConnRow, j: JobRow): Promise<void> {
 }
 
 async function runJob(h: H, j: JobRow): Promise<void> {
+  if (j.kind === "push") return runPush(h, j);
+  if (j.kind === "deliver") return runDeliver(h, j);
   const c = await getConn(h, j.conn);
   if (!c) return void (await run(h.db, "delete from jobs where conn = ?", j.conn));
   if (j.kind === "post") return postJob(h, c, j);
@@ -303,7 +314,8 @@ export async function notifyChanged(h: H, account: string, onlyConn?: string): P
   const changed: string[] = [];
   const l2 = await level2(h, account);
   for (const c of conns) {
-    const key = await sideKey(c, sideCard(c, entries, views.get(c.view) ?? null), await sideMarker(l2, c.view));
+    const view = views.get(c.view) ?? null;
+    const key = await sideKey(c, sideCard(c, entries, view), await bothMarkers(await sideMarker(l2, c.view), c, view));
     if (key === c.side_hash) continue;
     changed.push(c.id);
     stmts.push(h.db.prepare("update connections set side_hash = ? where id = ?").bind(key, c.id));
@@ -324,5 +336,11 @@ export async function notifyChanged(h: H, account: string, onlyConn?: string): P
 export async function freshKey(h: H, c: ConnRow): Promise<string> {
   const entries = await entriesOf(h.db, c.account);
   const view = await one<ViewRow>(h.db, "select * from views where id = ?", c.view);
-  return sideKey(c, sideCard(c, entries, view), await sideMarker(await level2(h, c.account), c.view));
+  return sideKey(c, sideCard(c, entries, view), await bothMarkers(await sideMarker(await level2(h, c.account), c.view), c, view));
+}
+
+/** What a side's ETag and key follow beyond its body: level 2's marker, then the policy's. */
+export async function bothMarkers(l2: string, c: ConnRow, view: ViewRow | null): Promise<string> {
+  const l3 = await level3Marker(policyWith(c, view));
+  return l3 ? `${l2}|${l3}` : l2;
 }
