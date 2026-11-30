@@ -8,6 +8,7 @@
 
 import type { Json } from "./card.ts";
 import { cardError } from "./card.ts";
+import { afterSide200, answerSigned, fetchKeys, level2, sideMarker, signer } from "./keyed.ts";
 import { sideCard, sideKey, sideUrl } from "./model.ts";
 import type { NetCtx } from "./net.ts";
 import { jsonOf, maxAgeOf, safeFetch } from "./net.ts";
@@ -102,6 +103,9 @@ function actionsOf(o: Record<string, unknown>): Record<string, string> {
       if (typeof href === "string") out[k] = href;
     }
   }
+  // 20 §9.2: where to read their keys again
+  const keys = (o.links as Record<string, { href?: unknown }> | undefined)?.keys?.href;
+  if (typeof keys === "string") out.keys = keys;
   return out;
 }
 
@@ -118,10 +122,10 @@ export function copyOf(o: Record<string, unknown>, fallbackName: string) {
  * Fetch the peer's side and apply what it says: the check of 10 §3 step 5 until it has passed,
  * then the table of 10 §5. Schedules the next try or the next refresh.
  */
-export async function fetchPeer(h: H, c: ConnRow): Promise<Outcome> {
+export async function fetchPeer(h: H, c: ConnRow, refresh = false): Promise<Outcome> {
   if (!c.peer || c.one_sided || c.forwarded || c.state === "ended") return "failed";
   const kind = c.checked ? "fetch" : "check";
-  const f = await safeFetch(h.net, c.peer, { etag: c.checked ? c.theirs_etag : null });
+  const f = await safeFetch(h.net, c.peer, { etag: c.checked ? c.theirs_etag : null, signer: await signer(h, c.account) });
   const at = Date.now();
   const fail = async (): Promise<Outcome> => {
     if (!c.checked) {
@@ -143,10 +147,13 @@ export async function fetchPeer(h: H, c: ConnRow): Promise<Outcome> {
   if (f.status === 304 && c.checked && c.theirs_etag) {
     await run(h.db, "update connections set theirs_fetched = ? where id = ?", at, c.id);
     await setFetchDue(h, c.id, at + maxAgeOf(f.headers) * 1000);
+    // 12, refresh: their side is as it was, but their key set may not be
+    if (refresh && c.theirs_actions) await fetchKeys(h, c, (JSON.parse(c.theirs_actions) as Record<string, string>).keys);
     return "ok";
   }
   const o = f.status === 200 ? jsonOf(f) : null;
   if (!o || o.type !== "connection" || typeof o.peer !== "string") return fail();
+  if (!(await answerSigned(h, c, f, o))) return fail(); // 20 §9.4
   if (!(await ownDigests(h, c)).includes(o.peer)) {
     if (!c.checked) {
       await endConn(h, c, false);
@@ -171,6 +178,8 @@ export async function fetchPeer(h: H, c: ConnRow): Promise<Outcome> {
   );
   if (kind === "check") await dropJob(h, c.id, "check");
   await setFetchDue(h, c.id, at + maxAgeOf(f.headers) * 1000);
+  c.theirs_actions = copy.actions;
+  await afterSide200(h, c, o);
   if (peer !== c.peer) await notifyChanged(h, c.account, c.id);
   return "ok";
 }
@@ -193,11 +202,13 @@ async function peerHref(h: H, c: ConnRow, action: string, fresh: boolean): Promi
     if (known) return known;
   }
   if (!c.peer) return null;
-  const f = await safeFetch(h.net, c.peer);
+  const f = await safeFetch(h.net, c.peer, { signer: await signer(h, c.account) });
   const o = f && f.status === 200 ? jsonOf(f) : null;
   if (!o || o.type !== "connection") return null;
   const acts = actionsOf(o);
-  await run(h.db, "update connections set theirs_actions = ? where id = ?", JSON.stringify(acts), c.id);
+  c.theirs_actions = JSON.stringify(acts);
+  await run(h.db, "update connections set theirs_actions = ? where id = ?", c.theirs_actions, c.id);
+  await afterSide200(h, c, o);
   return acts[action] ?? null;
 }
 
@@ -207,9 +218,11 @@ async function postJob(h: H, c: ConnRow, j: JobRow): Promise<void> {
   if (j.action !== "end" && c.state === "ended") return void (await done());
   const expired = j.until !== null && Date.now() > j.until;
   let href = await peerHref(h, c, j.action, false);
-  const send = async (u: string) => safeFetch(h.net, u, { method: "POST", body: j.body });
+  const sign = await signer(h, c.account);
+  const send = async (u: string) => safeFetch(h.net, u, { method: "POST", body: j.body, signer: sign });
   let r = href ? await send(href) : null;
-  if (r && r.status === 404 && j.action !== "end") {
+  // 401: they hold a key set and want this signed; read their side and keys again, then once more.
+  if (r && (r.status === 401 || (r.status === 404 && j.action !== "end"))) {
     href = await peerHref(h, c, j.action, true);
     r = href ? await send(href) : null;
   }
@@ -288,8 +301,9 @@ export async function notifyChanged(h: H, account: string, onlyConn?: string): P
   const stmts: D1PreparedStatement[] = [];
   const at = Date.now();
   const changed: string[] = [];
+  const l2 = await level2(h, account);
   for (const c of conns) {
-    const key = await sideKey(c, sideCard(c, entries, views.get(c.view) ?? null));
+    const key = await sideKey(c, sideCard(c, entries, views.get(c.view) ?? null), await sideMarker(l2, c.view));
     if (key === c.side_hash) continue;
     changed.push(c.id);
     stmts.push(h.db.prepare("update connections set side_hash = ? where id = ?").bind(key, c.id));
@@ -310,5 +324,5 @@ export async function notifyChanged(h: H, account: string, onlyConn?: string): P
 export async function freshKey(h: H, c: ConnRow): Promise<string> {
   const entries = await entriesOf(h.db, c.account);
   const view = await one<ViewRow>(h.db, "select * from views where id = ?", c.view);
-  return sideKey(c, sideCard(c, entries, view));
+  return sideKey(c, sideCard(c, entries, view), await sideMarker(await level2(h, c.account), c.view));
 }

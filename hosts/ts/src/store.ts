@@ -77,6 +77,24 @@ export interface ConnRow {
   theirs_fetched: number | null;
   theirs_etag: string | null;
   theirs_actions: string | null;
+  peer_keys: string | null;
+  verified: string | null;
+  keys_fetched: number | null;
+}
+
+export interface KeysRow {
+  account: string;
+  seed: string;
+  key: string;
+  jws: string | null;
+}
+
+export interface VouchRow {
+  account: string;
+  id: string;
+  pos: number;
+  chain: string;
+  views: string;
 }
 
 export interface JobRow {

@@ -32,6 +32,9 @@ export const U = {
   conn: (b: string, id: string) => `${b}/connections/${id}`,
   side: (b: string, secret: string) => `${root(b)}/c/${secret}`,
   pub: (b: string, secret: string) => `${root(b)}/i/${secret}`,
+  keys: (b: string) => `${b}/keys`,
+  vouches: (b: string) => `${b}/vouches`,
+  vouch: (b: string, id: string) => `${b}/vouches/${id}`,
 };
 
 export function ownerCtx(base: string, entries: EntryRow[] = []): Ctx {
@@ -53,7 +56,10 @@ export function ownerRes(base: string, a: AccountRow): Res {
   return new Res(
     "owner",
     { name: a.owner_name },
-    { self: o, card: U.card(base), views: U.views(base), invites: U.invites(base), connections: U.conns(base) },
+    {
+      self: o, card: U.card(base), views: U.views(base), invites: U.invites(base), connections: U.conns(base),
+      keys: U.keys(base), vouches: U.vouches(base),
+    },
     {
       update: { href: `${o}/update`, fields: { name: { type: "text", required: true, max: 80, prefill: a.owner_name } } },
       export: { href: `${o}/export`, fields: {} },
@@ -248,7 +254,7 @@ export function sideUrl(base: string, c: ConnRow): string {
   return U.side(base, c.secret);
 }
 
-export async function sideRes(base: string, c: ConnRow, card: Card): Promise<Res> {
+export async function sideRes(base: string, c: ConnRow, card: Card, level2: Record<string, string> = {}): Promise<Res> {
   const self = sideUrl(base, c);
   const active = c.state === "active";
   const members: Record<string, unknown> = { state: c.state, name: c.name };
@@ -256,6 +262,7 @@ export async function sideRes(base: string, c: ConnRow, card: Card): Promise<Res
   if (c.peer && !c.one_sided) members.peer = await peerDigest(c.peer);
   const links: Record<string, string> = { self };
   if (active) links.vcard = `${self}/card.vcf`;
+  Object.assign(links, level2);
   const actions: Res["actions"] = {};
   if (c.peer && !c.one_sided) {
     actions.changed = { href: `${self}/changed`, fields: {} };
@@ -266,9 +273,13 @@ export async function sideRes(base: string, c: ConnRow, card: Card): Promise<Res
 }
 
 /** What changes on a side that a peer should hear of (10, section 5.1). */
-export async function sideKey(c: ConnRow, card: Card): Promise<string> {
-  return JSON.stringify([c.state, c.name, c.state === "active" ? card : null, c.peer]);
+export async function sideKey(c: ConnRow, card: Card, marker = ""): Promise<string> {
+  const core: unknown[] = [c.state, c.name, c.state === "active" ? card : null, c.peer];
+  if (marker) core.push(marker); // empty for an account without keys: the key is as it was
+  return JSON.stringify(core);
 }
+
+const holdsKeys = (c: ConnRow): boolean => !!c.peer_keys && !!(JSON.parse(c.peer_keys) as { jws?: string }).jws;
 
 // ---- connections ----
 
@@ -309,7 +320,10 @@ export function connSummary(base: string, c: ConnRow): Res {
   const was = list(c.was);
   return new Res(
     "owner-connection-summary",
-    { id: c.id, state: c.state, "one-sided": !!c.one_sided, petname: c.petname ?? undefined, theirs: theirs(c, true), was: was.length ? was : undefined },
+    {
+      id: c.id, state: c.state, theirs: theirs(c, true), verified: holdsKeys(c) ? c.verified || "no" : undefined,
+      petname: c.petname ?? undefined, "one-sided": !!c.one_sided, was: was.length ? was : undefined,
+    },
     connLinks(base, c),
     {},
     displayName(c),
@@ -325,16 +339,27 @@ export function connActions(c: ConnRow): Set<string> {
   if (live) s.add("share");
   s.add("rename");
   if (c.state !== "ended" && !c.one_sided) s.add("refresh");
+  if (c.state !== "ended" && holdsKeys(c)) s.add("verify");
   if (live) s.add("end");
   if (c.state === "ended") s.add("remove");
   if (live) s.add("forward");
   return s;
 }
 
-export function connRes(base: string, c: ConnRow, entries: EntryRow[], views: ViewRow[]): Res {
+/** What the owner's connection shows of level 2, worked out ahead (keyed.ts, connLevel2). */
+export interface ConnKeys {
+  keys: Record<string, unknown>;
+  verified: string;
+  safety: string | null;
+  verify: Fields;
+}
+
+export function connRes(base: string, c: ConnRow, entries: EntryRow[], views: ViewRow[], l2: ConnKeys | null = null): Res {
   const self = U.conn(base, c.id);
   const was = list(c.was);
   const shown = connActions(c);
+  const t = theirs(c, false);
+  if (l2) t.keys = l2.keys;
   const all: Res["actions"] = {
     approve: { href: `${self}/approve`, fields: {} },
     share: {
@@ -347,6 +372,7 @@ export function connRes(base: string, c: ConnRow, entries: EntryRow[], views: Vi
     },
     rename: { href: `${self}/rename`, fields: { petname: { type: "text", max: 80, prefill: c.petname ?? "" } } },
     refresh: { href: `${self}/refresh`, fields: {} },
+    verify: { href: `${self}/verify`, fields: l2?.verify ?? {} },
     end: { href: `${self}/end`, fields: {} },
     remove: { href: `${self}/remove`, fields: {} },
     forward: { href: `${self}/forward`, fields: { side: { type: "url", required: true, max: 2048, caption: "New side URL" } } },
@@ -359,7 +385,9 @@ export function connRes(base: string, c: ConnRow, entries: EntryRow[], views: Vi
       id: c.id,
       state: c.state,
       name: c.name,
-      theirs: theirs(c, false),
+      theirs: t,
+      verified: l2 ? l2.verified : undefined,
+      "safety-number": l2?.safety ?? undefined,
       petname: c.petname ?? undefined,
       view: c.view,
       also: list(c.also),

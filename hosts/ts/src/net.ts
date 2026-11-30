@@ -10,6 +10,8 @@ export interface Fetched {
   status: number;
   headers: Headers;
   text: string;
+  /** The body's bytes as received: a signed answer's content digest is over these (20 §9.4). */
+  raw: Uint8Array;
   finalUrl: string;
   /** Every redirect followed was 301 or 308. */
   permanent: boolean;
@@ -105,8 +107,11 @@ export function fetchable(url: unknown, dev: boolean): string | null {
   return rule1(url, dev) ?? rule2(url as string, dev);
 }
 
-async function readLimited(res: Response, limit: number): Promise<string | null> {
-  if (!res.body) return "";
+/** Headers that sign one request (20 §9.1): for the method, the exact URL and the exact body. */
+export type Signer = (method: string, url: string, body: Uint8Array | null) => Promise<Record<string, string>>;
+
+async function readLimited(res: Response, limit: number): Promise<{ text: string; raw: Uint8Array } | null> {
+  if (!res.body) return { text: "", raw: new Uint8Array(0) };
   const reader = res.body.getReader();
   const chunks: Uint8Array[] = [];
   let n = 0;
@@ -127,7 +132,7 @@ async function readLimited(res: Response, limit: number): Promise<string | null>
     off += c.length;
   }
   try {
-    return new TextDecoder("utf-8", { fatal: true, ignoreBOM: false }).decode(all);
+    return { text: new TextDecoder("utf-8", { fatal: true, ignoreBOM: false }).decode(all), raw: all };
   } catch {
     return null;
   }
@@ -137,9 +142,11 @@ async function readLimited(res: Response, limit: number): Promise<string | null>
 export async function safeFetch(
   net: NetCtx,
   url: string,
-  init: { method?: "GET" | "POST"; body?: string; etag?: string | null } = {},
+  init: { method?: "GET" | "POST"; body?: string; etag?: string | null; signer?: Signer | null } = {},
 ): Promise<Fetched | null> {
   const method = init.method ?? "GET";
+  const body = method === "POST" ? (init.body ?? "{}") : undefined;
+  const bytes = body === undefined ? null : new TextEncoder().encode(body);
   let at = url;
   let permanent = true;
   for (let hop = 0; hop <= 3; hop++) {
@@ -149,7 +156,9 @@ export async function safeFetch(
     if (method === "POST") headers.set("Content-Type", "application/json");
     let res: Response;
     try {
-      const req = new Request(at, { method, headers, body: method === "POST" ? (init.body ?? "{}") : undefined, redirect: "manual" });
+      // Each hop is signed again: the target URI is part of what is signed (20 §9.1).
+      if (init.signer) for (const [k, v] of Object.entries(await init.signer(method, at, bytes))) headers.set(k, v);
+      const req = new Request(at, { method, headers, body: bytes ?? undefined, redirect: "manual" });
       if (at.startsWith(net.base + "/")) {
         res = await net.dispatch(req);
       } else {
@@ -172,14 +181,14 @@ export async function safeFetch(
       }
       continue;
     }
-    let text: string | null;
+    let got: { text: string; raw: Uint8Array } | null;
     try {
-      text = await readLimited(res, LIMIT);
+      got = await readLimited(res, LIMIT);
     } catch {
       return null;
     }
-    if (text === null) return null;
-    return { status: res.status, headers: res.headers, text, finalUrl: at, permanent: permanent && at !== url };
+    if (got === null) return null;
+    return { status: res.status, headers: res.headers, text: got.text, raw: got.raw, finalUrl: at, permanent: permanent && at !== url };
   }
   return null;
 }

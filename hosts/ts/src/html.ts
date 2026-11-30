@@ -132,6 +132,12 @@ const CAPTIONS: Record<string, string> = {
   tel: "Phone",
   invite: "Invite URL",
   side: "Side URL",
+  jws: "Key set",
+  "new-root": "New root",
+  verified: "Verified",
+  "root-kid": "Root",
+  chain: "Chain",
+  "safety-number": "Safety number",
 };
 
 function caption(name: string): string {
@@ -312,6 +318,9 @@ const BUTTONS: Record<string, string> = {
   forward: "Forward",
   export: "Export",
   import: "Import",
+  publish: "Publish",
+  verify: "Save",
+  add: "Add",
   connect: "Connect",
   "leave-card": "Send",
   changed: "Tell them your details changed",

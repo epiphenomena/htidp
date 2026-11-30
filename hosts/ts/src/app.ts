@@ -1,7 +1,9 @@
 // The Worker's requests: routing, signing in, CORS, and one handler per resource and action.
 
 import type { Body, Fields } from "./body.ts";
-import { HttpError, readBody, readFields } from "./body.ts";
+import { HttpError, parseBody, readBody, readFields, readRaw } from "./body.ts";
+import * as L from "./keyed.ts";
+import * as K from "./keys.ts";
 import type { Card, Json } from "./card.ts";
 import { ADR_PARTS, cardError } from "./card.ts";
 import type { Ctx } from "./html.ts";
@@ -142,7 +144,7 @@ export class App implements H {
       await setup(this.env);
       res = await this.route(req, segs, kind);
     } catch (e) {
-      if (e instanceof HttpError) res = problem(req, e.status, e.detail, { kind, extra: e.extra });
+      if (e instanceof HttpError) res = problem(req, e.status, e.detail, { kind, extra: e.extra, headers: e.headers });
       else {
         console.log(`error: ${e instanceof Error ? e.stack : e}`);
         res = problem(req, 500, "Something went wrong on this host.", { kind });
@@ -328,12 +330,62 @@ export class App implements H {
       const k = await one<ConnRow>(this.db, "select * from connections where id = ? and account = ? and listed = 1", b, acct.name);
       if (!k) return this.notFound(req);
       if (s.length === 2) return need("GET") ?? this.showConn(req, acct, k);
-      const acts = ["approve", "share", "rename", "refresh", "end", "remove", "forward"];
+      const acts = ["approve", "share", "rename", "refresh", "verify", "end", "remove", "forward"];
       if (s.length === 3 && acts.includes(c)) return need("POST") ?? this.connAction(req, acct, k, c);
       return this.notFound(req);
     }
+    if (a === "keys") {
+      if (s.length === 1) return need("GET") ?? this.show(req, await L.ownerKeysRes(this, this.ob, acct.name), acct);
+      if (s.length === 2 && b === "publish") return need("POST") ?? this.publishKeys(req, acct);
+      return this.notFound(req);
+    }
+    if (a === "vouches") return this.vouchArea(req, acct, s.slice(1), need);
     void d;
     return this.notFound(req);
+  }
+
+  // keys and vouches (12 §9 and §10)
+
+  async publishKeys(req: Request, acct: AccountRow): Promise<Response> {
+    const v = check(await readBody(req), L.F_PUBLISH);
+    await L.publish(this, acct.name, v);
+    await notifyChanged(this, acct.name);
+    const r = await L.ownerKeysRes(this, this.ob, acct.name);
+    return this.changed(req, r, acct, U.keys(this.ob));
+  }
+
+  async vouchArea(req: Request, acct: AccountRow, s: string[], need: (m: "GET" | "POST") => Response | null): Promise<Response> {
+    const listUrl = U.vouches(this.ob);
+    if (s.length === 0) return need("GET") ?? this.show(req, await L.vouchesRes(this, this.ob, acct.name), acct);
+    if (s.length === 1 && s[0] === "add") {
+      const no = need("POST");
+      if (no) return no;
+      const v = check(await readBody(req), L.vouchAddFields(await viewsOf(this.db, acct.name)));
+      const row = await L.addVouch(this, acct.name, v);
+      await notifyChanged(this, acct.name);
+      const r = await L.vouchRes(this.ob, row, await viewsOf(this.db, acct.name));
+      return this.created(req, r, acct, listUrl);
+    }
+    const vo = await L.vouchOf(this, acct.name, s[0]);
+    if (!vo || s.length > 2 || (s.length === 2 && s[1] !== "update" && s[1] !== "remove")) return this.notFound(req);
+    const views = await viewsOf(this.db, acct.name);
+    if (s.length === 1) return need("GET") ?? this.show(req, await L.vouchRes(this.ob, vo, views), acct);
+    const no = need("POST");
+    if (no) return no;
+    if (s[1] === "update") {
+      const fields = (await L.vouchRes(this.ob, vo, views)).actions.update.fields;
+      const v = check(await readBody(req), fields);
+      if ("views" in v) {
+        vo.views = JSON.stringify(v.views);
+        await run(this.db, "update vouches set views = ? where account = ? and id = ?", vo.views, acct.name, vo.id);
+        await notifyChanged(this, acct.name);
+      }
+      return this.changed(req, await L.vouchRes(this.ob, vo, views), acct, listUrl);
+    }
+    await readBody(req);
+    await run(this.db, "delete from vouches where account = ? and id = ?", acct.name, vo.id);
+    await notifyChanged(this, acct.name);
+    return doneOr303(req, listUrl, "owner");
   }
 
   // owner
@@ -473,6 +525,12 @@ export class App implements H {
         (await one(this.db, "select 1 from invites where account = ? and view = ? and revoked = 0 and uses_left > 0 and expires > ? limit 1", acct.name, view.id, at));
       if (used) throw new HttpError(409, "A connection or a live invite uses this view. Move them to another view first.");
       await run(this.db, "delete from views where id = ?", view.id);
+      for (const vo of await L.vouchesOf(this, acct.name)) {
+        const kept = (JSON.parse(vo.views) as string[]).filter((x) => x !== view.id);
+        if (kept.length !== JSON.parse(vo.views).length) {
+          await run(this.db, "update vouches set views = ? where account = ? and id = ?", JSON.stringify(kept), acct.name, vo.id);
+        }
+      }
       return doneOr303(req, U.views(this.ob), "owner");
     }
     const entries = await entriesOf(this.db, acct.name);
@@ -544,7 +602,7 @@ export class App implements H {
   async connResOf(acct: AccountRow, id: string): Promise<{ r: Res; entries: EntryRow[] }> {
     const c = (await one<ConnRow>(this.db, "select * from connections where id = ?", id))!;
     const entries = await entriesOf(this.db, acct.name);
-    return { r: connRes(this.ob, c, entries, await viewsOf(this.db, acct.name)), entries };
+    return { r: connRes(this.ob, c, entries, await viewsOf(this.db, acct.name), await L.connLevel2(this, c)), entries };
   }
 
   async showConn(req: Request, acct: AccountRow, c: ConnRow): Promise<Response> {
@@ -556,7 +614,7 @@ export class App implements H {
     const self = U.conn(this.ob, c.id);
     const entries = await entriesOf(this.db, acct.name);
     const views = await viewsOf(this.db, acct.name);
-    const full = connRes(this.ob, { ...c, forwarded: null, state: "active" }, entries, views);
+    const full = connRes(this.ob, { ...c, forwarded: null, state: "active" }, entries, views, await L.connLevel2(this, c));
     const shown = connActions(c);
     let v: Record<string, unknown> = {};
     const fields = full.actions[act]?.fields ?? {};
@@ -583,10 +641,13 @@ export class App implements H {
         await run(this.db, "update connections set petname = ? where id = ?", (v.petname as string | undefined) || null, c.id);
         return answer();
       case "refresh": {
-        const out: Outcome = await fetchPeer(this, c);
+        const out: Outcome = await fetchPeer(this, c, true);
         if (out === "failed") throw new HttpError(502, "Their side could not be fetched.");
         return answer();
       }
+      case "verify":
+        await L.verify(this, c, v);
+        return answer();
       case "end":
         await endConn(this, c, true);
         return answer();
@@ -609,15 +670,21 @@ export class App implements H {
   async accept(req: Request, acct: AccountRow): Promise<Response> {
     const views = await viewsOf(this.db, acct.name);
     const body = await readBody(req);
+    // 20 §8.2: an invite may carry `#k=`, the inviter's root for the client; it is not the host's.
+    const strip = (s: unknown) => (typeof s === "string" && s.includes("#") ? s.slice(0, s.indexOf("#")) : s);
+    if (body.kind === "form") body.params = body.params.map(([k, x]) => [k, k === "invite" ? (strip(x) as string) : x]);
+    else if (body.kind === "json" && "invite" in body.obj) body.obj.invite = strip(body.obj.invite);
     const v = check(body, connsRes(this.ob, [], views).actions.accept.fields);
     const inviteUrl = v.invite as string;
+    const sign = await L.signer(this, acct.name);
+    const mine = await L.ownerKeys(this, acct.name);
     const why = fetchable(inviteUrl, this.dev);
     if (why) throw bad([{ field: "invite", detail: why }]);
     const name = (v.name as string | undefined) || acct.owner_name;
     const note = (v.note as string | undefined) || null;
 
     const gateway = (detail: string, status?: number) => new HttpError(502, detail, status ? { "peer-status": status } : {});
-    const got = await safeFetch(this.net, inviteUrl);
+    const got = await safeFetch(this.net, inviteUrl, { signer: sign });
     if (!got) throw gateway("The invite could not be fetched.");
     if (got.status !== 200) throw gateway(got.status === 410 ? "The invite has been used up or has expired." : `The invite answered ${got.status}.`, got.status);
     const inv = jsonOf(got);
@@ -645,10 +712,11 @@ export class App implements H {
     const mySide = U.side(this.base, secret);
     const payload: Record<string, unknown> = { side: mySide, name };
     if (note) payload.note = note;
+    if (mine) payload.keys = mine.jws; // 20 §8.2
     let r = null;
     for (let t = 0; t < 3; t++) {
       if (t) await sleep(1000);
-      r = await safeFetch(this.net, connectHref, { method: "POST", body: JSON.stringify(payload) });
+      r = await safeFetch(this.net, connectHref, { method: "POST", body: JSON.stringify(payload), signer: sign });
       if (r && r.status < 500) break;
     }
     const sideBody = r && r.status === 201 ? jsonOf(r) : null;
@@ -674,6 +742,7 @@ export class App implements H {
       id,
     );
     const c = (await one<ConnRow>(this.db, "select * from connections where id = ?", id))!;
+    if (sideBody) await L.afterSide200(this, c, sideBody); // 20 §8.2: the inviter's key set
     await run(this.db, "update connections set side_hash = ? where id = ?", await freshKey(this, c), id);
     await setFetchDue(this, id, Date.now() + maxAgeOf(r.headers) * 1000);
     const { r: res } = await this.connResOf(acct, id);
@@ -690,10 +759,18 @@ export class App implements H {
       "select * from connections where account = ? and listed = 1 and state in ('pending', 'active') and forwarded is null order by created, rowid",
       acct.name,
     );
-    const dump = {
+    const mine = await L.ownerKeys(this, acct.name);
+    const held = new Map<string, Record<string, unknown>>();
+    for (const c of conns) {
+      const t = await L.theirsKeys(c);
+      if (t) held.set(c.id, t);
+    }
+    const vouches = await L.vouchesOf(this, acct.name);
+    const dump: Record<string, unknown> = {
       type: "export",
       exported: now(),
       name: acct.owner_name,
+      keys: mine?.jws,
       entries: entries.map((e) => {
         const o: Record<string, unknown> = { id: e.id, property: e.property, value: JSON.parse(e.value) };
         if (e.label) o.label = e.label;
@@ -710,10 +787,14 @@ export class App implements H {
         if (c.theirs_note) t.note = c.theirs_note;
         if (c.theirs_card) t.card = cardOf(c.theirs_card);
         if (c.theirs_fetched) t.fetched = now(c.theirs_fetched);
+        const keys = held.get(c.id);
+        if (keys) t.keys = keys;
         o.theirs = t;
+        if (keys) o.verified = c.verified || "no";
         return o;
       }),
     };
+    if (vouches.length) dump.vouches = vouches.map((x) => ({ id: x.id, chain: JSON.parse(x.chain), views: JSON.parse(x.views) }));
     const headers = new Headers({
       "Content-Type": "application/json",
       "Content-Disposition": 'attachment; filename="htidp-export.json"',
@@ -730,7 +811,7 @@ export class App implements H {
       (await one(this.db, "select 1 from entries where account = ? limit 1", acct.name)) ??
       (await one(this.db, "select 1 from connections where account = ? limit 1", acct.name));
     if (has) throw new HttpError(409, "Import is for an owner with no entries and no connections.");
-    const dump = parseDump(v.data, this.dev);
+    const dump = await parseDump(v.data, this.dev);
     if (typeof dump === "string") throw bad([{ field: "data", detail: dump }]);
 
     const at = Date.now();
@@ -770,8 +851,8 @@ export class App implements H {
         this.db
           .prepare(
             `insert into connections (id, account, secret, listed, state, name, petname, view, also, except_ids, one_sided, created,
-               peer, was, checked, theirs_name, theirs_note, theirs_card, theirs_fetched)
-             values (?, ?, ?, 1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?)`,
+               peer, was, checked, theirs_name, theirs_note, theirs_card, theirs_fetched, peer_keys, verified)
+             values (?, ?, ?, 1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?, ?, ?)`,
           )
           .bind(
             id,
@@ -791,9 +872,31 @@ export class App implements H {
             t.note ?? null,
             t.card ? JSON.stringify(t.card) : null,
             t.fetched ?? null,
+            k.keys ? JSON.stringify(k.keys) : null,
+            k.keys ? (k.verified ?? "no") : null,
           ),
       );
       made.push({ id, secret, peer: k.oneSided ? null : (k.peer ?? null) });
+    }
+    if (dump.keys) {
+      // 12 §8: a key set already published here stays when it is the dump's root with a higher
+      // seq; otherwise the dump's is served at once.
+      const published = await L.ownerKeys(this, acct.name);
+      const given = await K.readKeySet(dump.keys);
+      if (!(published && published.rootText === given.rootText && published.seq > given.seq)) {
+        await L.hostRow(this, acct.name);
+        stmts.push(this.db.prepare("update account_keys set jws = ? where account = ?").bind(given.jws, acct.name));
+      }
+    }
+    stmts.push(this.db.prepare("delete from vouches where account = ?").bind(acct.name));
+    pos = 0;
+    for (const w of dump.vouches) {
+      const views = await Promise.all(w.views.map(vid));
+      stmts.push(
+        this.db
+          .prepare("insert into vouches (account, id, pos, chain, views) values (?, ?, ?, ?, ?)")
+          .bind(acct.name, await remap("vouches", "vo", w.id), ++pos, JSON.stringify(w.chain), JSON.stringify(views)),
+      );
     }
     await this.db.batch(stmts);
     for (const m of made) {
@@ -841,12 +944,21 @@ export class App implements H {
     if (this.html(req)) return seeOther(self, "secret");
     const entries = await entriesOf(this.db, c.account);
     const view = await one<ViewRow>(this.db, "select * from views where id = ?", c.view);
-    const r = await sideRes(this.base, c, sideCard(c, entries, view));
-    return represent(req, r, { kind: "secret", status, location: self, maxAge: SIDE_MAX_AGE });
+    const s = await this.sideLevel2(c);
+    const r = await sideRes(this.base, c, sideCard(c, entries, view), s.links);
+    return represent(req, r, { kind: "secret", status, location: self, maxAge: SIDE_MAX_AGE, salt: s.marker });
+  }
+
+  /** What a side shows of its owner's keys and vouches (20 §8.1; 21 §5.1). */
+  async sideLevel2(c: ConnRow) {
+    const url = sideUrl(this.base, c);
+    const l2 = await L.level2(this, c.account);
+    return { l2, url, links: await L.sideLinks(l2, c.view, url), marker: await L.sideMarker(l2, c.view) };
   }
 
   async connect(req: Request, i: InviteRow, live: boolean, gone: () => Response): Promise<Response> {
-    const body = await readBody(req);
+    const raw = await readRaw(req);
+    const body = await parseBody(req, raw);
     const side = sideFromBody(body);
     const repeat = async () => {
       const k = side ? await one<ConnRow>(this.db, "select * from connections where invite = ? and connect_side = ?", i.id, side) : null;
@@ -857,6 +969,8 @@ export class App implements H {
     const again = await repeat();
     if (again) return again;
     if (!live) return gone();
+    // 20 §8.2: 422 for a keys field that fails, then 401 for a connect it does not sign.
+    const theirKeys = await L.connectKeys(body, U.pub(this.base, i.secret) + "/connect", req.headers, raw);
     const r = publicInviteRes(this.base, i, { type: ["h-card"], properties: {} });
     const v = check(body, r.actions.connect.fields);
     const why = rule1(v.side, this.dev);
@@ -898,6 +1012,7 @@ export class App implements H {
       throw e;
     }
     const c = (await one<ConnRow>(this.db, "select * from connections where id = ?", id))!;
+    if (theirKeys) await L.hold(this, c, theirKeys);
     await run(this.db, "update connections set side_hash = ? where id = ?", await freshKey(this, c), id);
     // The other host stores this side's URL only once this answer reaches it, so the first
     // tries come soon and close together; the cron carries on with the rest (10 §3 step 5).
@@ -962,10 +1077,12 @@ export class App implements H {
   async side(req: Request, secret: string, rest: string[]): Promise<Response> {
     const c = await one<ConnRow>(this.db, "select * from connections where secret = ?", secret);
     const sub = rest.join("/");
-    const known = ["", "card.vcf", "changed", "moved", "end"];
+    const known = ["", "card.vcf", "changed", "moved", "end", "keys", "vouches"];
     if (!c || rest.length > 1 || !known.includes(sub)) return this.notFound(req, "secret");
+    const level2 = sub === "keys" || sub === "vouches";
     if (c.forwarded) {
-      if (sub !== "") return this.notFound(req, "secret");
+      // 20 §8.1: keys and vouches answer as the side does; the new side's links lead on.
+      if (sub !== "" && !level2) return this.notFound(req, "secret");
       if (!this.isGet(req)) return this.notAllowed(req, "GET, HEAD", "secret");
       return seeOther(c.forwarded, "secret", {}).status === 303 ? this.redirect308(c.forwarded) : this.notFound(req, "secret");
     }
@@ -981,10 +1098,30 @@ export class App implements H {
       const card = sideCard(c, entries, view);
       const vcard = () => ({ text: toVcard(card, c.name), filename: vcfName(c.name) });
       if (sub === "card.vcf") return vcardResponse(req, vcard().text, vcard().filename);
-      const r = await sideRes(this.base, c, card);
-      return represent(req, r, { kind: "secret", maxAge: SIDE_MAX_AGE, vcard: c.state === "active" ? vcard : undefined });
+      const s = await this.sideLevel2(c);
+      const r = await sideRes(this.base, c, card, s.links);
+      return represent(req, r, {
+        kind: "secret",
+        maxAge: SIDE_MAX_AGE,
+        vcard: c.state === "active" ? vcard : undefined,
+        salt: s.marker,
+        sign: L.responseSigner(this, c.account, self),
+      });
+    }
+    if (level2) {
+      const s = await this.sideLevel2(c);
+      const href = s.links[sub];
+      if (!href) return this.notFound(req, "secret");
+      if (!this.isGet(req)) return this.notAllowed(req, "GET, HEAD", "secret");
+      const r = sub === "keys" ? L.sideKeysRes(s.l2, self) : await L.sideVouchesRes(s.l2, c.view, self);
+      return represent(req, r, { kind: "secret", maxAge: SIDE_MAX_AGE, salt: s.marker, sign: L.responseSigner(this, c.account, href) });
     }
     if (req.method !== "POST") return this.notAllowed(req, "POST", "secret");
+    // 413 before 401: the digest needs the body (20 §9.3).
+    const raw = await readRaw(req);
+    const body = await parseBody(req, raw).catch(() => null);
+    const movedTo = sub === "moved" && body ? sideFromBody(body) : null;
+    await L.checkSigned(this, c, "POST", `${self}/${sub}`, req.headers, raw, movedTo);
     if (sub === "end") {
       // Whoever holds this side ended it; when that is the peer, its side is gone too.
       await endConn(this, c, false, true);
@@ -1001,18 +1138,18 @@ export class App implements H {
       return doneOr303(req, self, "secret");
     }
     // moved
-    const body = await readBody(req);
-    const v = check(body, { side: { type: "url", required: true, max: 2048 } });
+    const v = check(body ?? (await parseBody(req, raw)), { side: { type: "url", required: true, max: 2048 } });
     const target = v.side as string;
     const why = rule1(target, this.dev);
     if (why) throw bad([{ field: "side", detail: why }]);
     if (target === c.peer) return doneOr303(req, self, "secret");
-    const f = await safeFetch(this.net, target);
+    const f = await safeFetch(this.net, target, { signer: await L.signer(this, c.account) });
     const o = f && f.status === 200 ? jsonOf(f) : null;
     const digests = await ownDigests(this, c);
     if (!f || !o || o.type !== "connection" || typeof o.peer !== "string" || !digests.includes(o.peer)) {
       throw new HttpError(409, "The new side does not name this side as its peer.");
     }
+    if (!(await L.answerSigned(this, c, f, o))) throw new HttpError(409, "The new side is not signed by a host key of their key set.");
     const copy = copyOf(o, c.theirs_name);
     await run(
       this.db,
@@ -1029,6 +1166,8 @@ export class App implements H {
     );
     await run(this.db, "delete from jobs where conn = ? and kind = 'check'", c.id);
     await setFetchDue(this, c.id, Date.now() + maxAgeOf(f.headers) * 1000);
+    c.theirs_actions = copy.actions;
+    await L.afterSide200(this, c, o);
     await notifyChanged(this, c.account, c.id);
     return doneOr303(req, self, "secret");
   }
@@ -1058,9 +1197,13 @@ interface DumpConn {
   peer?: string;
   was: string[];
   theirs?: { name?: string; note?: string; card?: Card; fetched?: number };
+  keys?: { jws: string; conflict?: string; offered?: string };
+  verified?: string;
 }
 interface Dump {
   name: string;
+  keys?: string;
+  vouches: { id: string; chain: string[]; views: string[] }[];
   entries: { id: string; property: string; value: string | Record<string, string>; label?: string }[];
   views: { id: string; name: string; entries: string[] }[];
   connections: DumpConn[];
@@ -1076,11 +1219,11 @@ const timeMs = (x: unknown): number | undefined => {
 };
 
 /** Check a dump. Returns it in the shape the import needs, or a reason it is not a dump. */
-export function parseDump(d: unknown, dev: boolean): Dump | string {
+export async function parseDump(d: unknown, dev: boolean): Promise<Dump | string> {
   if (!isObj(d) || d.type !== "export") return "is not an export dump (type must be export)";
   if (!text(d.name, 80)) return "name must be 1 to 80 characters";
   if (!Array.isArray(d.entries) || !Array.isArray(d.views) || !Array.isArray(d.connections)) return "entries, views and connections must be lists";
-  const out: Dump = { name: (d.name as string).trim(), entries: [], views: [], connections: [] };
+  const out: Dump = { name: (d.name as string).trim(), entries: [], views: [], connections: [], vouches: [] };
   const eids = new Set<string>();
   for (const e of d.entries) {
     if (!isObj(e) || typeof e.id !== "string" || !ID.test(e.id) || eids.has(e.id)) return "an entry has a missing or repeated id";
@@ -1153,6 +1296,59 @@ export function parseDump(d: unknown, dev: boolean): Dump | string {
       was,
       theirs,
     });
+    // Level 2 (12 §8): the key sets held of the peer, each checked as on the wire.
+    const held = isObj(k.theirs) ? k.theirs.keys : undefined;
+    if (held !== undefined) {
+      if (!isObj(held) || typeof held.jws !== "string") return `connection ${k.id}: theirs.keys holds a jws`;
+      for (const name of ["jws", "conflict", "offered"]) {
+        if (!(name in held)) continue;
+        const why = await refusal(held[name]);
+        if (why) return `connection ${k.id}: theirs.keys.${name}: the key set fails 20, section 7.3: ${why}`;
+      }
+      const verified = k.verified ?? "no";
+      if (typeof verified !== "string" || !L.VERIFIED_VALUES.has(verified)) return `connection ${k.id}: verified is no, safety-number or in-person`;
+      const pk: { jws: string; conflict?: string; offered?: string } = { jws: held.jws };
+      if (typeof held.conflict === "string") pk.conflict = held.conflict;
+      if (typeof held.offered === "string") pk.offered = held.offered;
+      const last = out.connections[out.connections.length - 1];
+      last.keys = pk;
+      last.verified = verified;
+    }
+  }
+  // The owner's key set, and the vouches, each checked as add does.
+  let mine: K.KeySet | null = null;
+  if ("keys" in d) {
+    const why = await refusal(d.keys);
+    if (why) return `keys: the key set fails 20, section 7.3: ${why}`;
+    mine = await K.readKeySet(d.keys);
+    out.keys = mine.jws;
+  }
+  const vouches = d.vouches ?? [];
+  if (!Array.isArray(vouches) || vouches.length > L.MOST_VOUCHES) return "vouches: a list of at most 8";
+  const voids = new Set<string>();
+  for (const v of vouches) {
+    if (!isObj(v) || typeof v.id !== "string" || voids.has(v.id)) return "a vouch without a unique id";
+    voids.add(v.id);
+    if (!mine) return `vouch ${v.id}: a vouch needs the dump's keys`;
+    try {
+      await K.vouchShape(v.chain, mine.rootKid);
+    } catch (e) {
+      if (e instanceof K.Refused) return `vouch ${v.id}: the chain fails 21, section 4.3: ${e.reason}`;
+      throw e;
+    }
+    if (!isStrList(v.views) || v.views.some((x) => !vids.has(x))) return `vouch ${v.id}: refers to a view the dump does not hold`;
+    out.vouches.push({ id: v.id, chain: v.chain as string[], views: [...new Set(v.views)] });
   }
   return out;
+}
+
+/** Why a key set fails 20 §7.3, or null when it passes. */
+async function refusal(jws: unknown): Promise<string | null> {
+  try {
+    await K.readKeySet(jws);
+    return null;
+  } catch (e) {
+    if (e instanceof K.Refused) return e.reason;
+    throw e;
+  }
 }

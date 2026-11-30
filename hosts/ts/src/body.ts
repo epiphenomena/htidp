@@ -38,11 +38,13 @@ export class HttpError extends Error {
   status: number;
   detail: string;
   extra: Record<string, unknown>;
-  constructor(status: number, detail: string, extra: Record<string, unknown> = {}) {
+  headers: Record<string, string>;
+  constructor(status: number, detail: string, extra: Record<string, unknown> = {}, headers: Record<string, string> = {}) {
     super(detail);
     this.status = status;
     this.detail = detail;
     this.extra = extra;
+    this.headers = headers;
   }
 }
 
@@ -53,10 +55,19 @@ export interface FieldError {
 
 /** Read a request body by its Content-Type. Throws HttpError 413, 415 or 400. */
 export async function readBody(req: Request, limit = 65536): Promise<Body> {
+  return parseBody(req, await readRaw(req, limit));
+}
+
+/** The body's bytes, as a signature covers them (20 §9.1). Throws HttpError 413. */
+export async function readRaw(req: Request, limit = 65536): Promise<Uint8Array<ArrayBuffer>> {
   const declared = Number(req.headers.get("content-length") ?? "0");
   if (declared > limit) throw new HttpError(413, `The body is larger than ${limit} bytes.`);
   const bytes = new Uint8Array(await req.arrayBuffer());
   if (bytes.length > limit) throw new HttpError(413, `The body is larger than ${limit} bytes.`);
+  return bytes;
+}
+
+export async function parseBody(req: Request, bytes: Uint8Array<ArrayBuffer>): Promise<Body> {
   if (bytes.length === 0) return { kind: "empty" };
   const ctype = (req.headers.get("content-type") ?? "").split(";")[0].trim().toLowerCase();
   if (ctype === "application/x-www-form-urlencoded") {

@@ -59,6 +59,10 @@ export interface RepOpts {
   vcard?: () => { text: string; filename: string };
   extraHtml?: Safe;
   headers?: Record<string, string>;
+  /** Folded into the ETag: what the body does not show but a change of must still show (20 §8.1). */
+  salt?: string;
+  /** Signs a 200 JSON body (20 §9.4). */
+  sign?: (body: Uint8Array) => Promise<Record<string, string>>;
 }
 
 export function formOf(req: Request, hasVcard: boolean): Form {
@@ -89,11 +93,16 @@ export async function represent(req: Request, r: Res, o: RepOpts): Promise<Respo
   for (const [k, v] of Object.entries(o.headers ?? {})) headers.set(k, v);
   const status = o.status ?? 200;
   if (o.location) headers.set("Location", o.location);
-  const tag = await etagOf(form, body);
+  const tag = await etagOf(form, body + (o.salt ?? ""));
   headers.set("ETag", tag);
   if (status === 200 && (req.method === "GET" || req.method === "HEAD") && etagMatches(req, tag)) {
     headers.delete("Content-Type");
     return new Response(null, { status: 304, headers });
+  }
+  if (o.sign && form === "json" && status === 200) {
+    const bytes = new TextEncoder().encode(body);
+    for (const [k, v] of Object.entries(await o.sign(bytes))) headers.set(k, v);
+    return new Response(req.method === "HEAD" ? null : bytes, { status, headers });
   }
   return new Response(req.method === "HEAD" ? null : body, { status, headers });
 }
