@@ -7,7 +7,7 @@ home: wally
 zmx: w.htidp
 waiting_on: []
 blocked: []
-next: [step 8b Workers host level 2 (running), step 8c Go host level 2, step 9 level 2 client]
+next: [step 8c Go host level 2 (running), step 9 level 2 client, step 10 level 3 messages spec]
 ---
 ## Upkeep
 - README / CLAUDE.md: when how to build, run or test changes.
@@ -33,7 +33,8 @@ next: [step 8b Workers host level 2 (running), step 8c Go host level 2, step 9 l
 - [x] 7a Spec: keys, key set, recovery, verifying, host keys, signed requests
 - [x] 7b Spec: delegation, document signatures, sealed payloads
 - [x] 8a Python host and level 2 suite
-- [ ] 8b Workers host  - [ ] 8c Go host
+- [x] 8b Workers host
+- [ ] 8c Go host
 - [ ] 9 Client
 
 ### Level 3 messages
@@ -77,6 +78,7 @@ next: [step 8b Workers host level 2 (running), step 8c Go host level 2, step 9 l
 ## Inbox
 
 ## Done
+- 2026-11-30 Step 8b: level 2 on the Workers host; suite 332 passed, 1 skipped (ts); python:ts level 2 pass
 - 2026-11-29 Step 8a: level 2 on the Python host; suite 332 passed, 1 skipped (python); level 2 tests skip on ts and go
 - 2026-11-29 Step 7b: vouching, signing, sealing spec (21-23); check.py 183 passed incl. 102 vector checks and RFC 9180 A.1
 - 2026-11-29 Step 7a: level 2 keys spec (spec/20-keys.md); check.py 111 passed incl. 45 vector checks; level 1 suite unchanged
