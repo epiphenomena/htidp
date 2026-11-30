@@ -7,7 +7,7 @@ home: wally
 zmx: w.htidp
 waiting_on: []
 blocked: []
-next: [step 12 level 3 client (running), 13 level 4 spec, 14 level 4 hosts]
+next: [step 13 level 4 calls spec (running), 14 level 4 hosts and suite, 15 level 4 client]
 ---
 ## Upkeep
 - README / CLAUDE.md: when how to build, run or test changes.
@@ -18,34 +18,12 @@ next: [step 12 level 3 client (running), 13 level 4 spec, 14 level 4 hosts]
   stop to ask. Stop only for pushes, deploys and credentials.
 
 ## Tracks
-### Level 1 (steps in [bearings/plan.md](bearings/plan.md))
-- [x] 1 Spec: principles, connect, card, owner interface, names, schemas, examples; new README
-- [x] 2 Python host
-- [x] 3 Conformance suite (JSON and HTML), two Python hosts connected
-- [x] 4 Client PWA
-- [x] 5 TypeScript host on Cloudflare Workers, run locally
-- [x] 6 Go host; all nine host pairs connect
-- [x] 1b Spec patch: list fields as checkboxes, peer link as a digest, owner HTML examples
-- [x] Python host: owner pages took 27-39 s once an account held a suite's worth of connections; find the slow path and fix it
-- [x] 4b Owner lists carry summaries, not whole items (the connections list grew as connections x entries: 4.4 MB at 200 x 100)
-
-### Level 2 keys
-- [x] 7a Spec: keys, key set, recovery, verifying, host keys, signed requests
-- [x] 7b Spec: delegation, document signatures, sealed payloads
-- [x] 8a Python host and level 2 suite
-- [x] 8b Workers host
-- [x] 8c Go host
-- [x] 9 Client
-
-### Level 3 messages
-- [x] 10 Spec: inbox, policy, contact form, sealed messages, push
-- [x] 11a Python host and level 3 suite
-- [x] 11b Workers host
-- [x] 11c Go host
-- [ ] 12 Client
+### Levels 1 to 3: done (steps 1 to 12, in [bearings/done.md](bearings/done.md); plan in [bearings/plan.md](bearings/plan.md))
 
 ### Level 4 calls and data
-- [ ] 13 Spec  - [ ] 14 Hosts and suite  - [ ] 15 Client
+- [ ] 13 Spec: signal kind, devices, relay credentials, data channel, card replies
+- [ ] 14 Hosts and suite (split by host)
+- [ ] 15 Client: calls, video, companion mode, the "send your address" form
 
 ### Yours, when you choose
 - [ ] Push to GitHub (nothing pushed since 2025-12-29)
@@ -82,13 +60,9 @@ next: [step 12 level 3 client (running), 13 level 4 spec, 14 level 4 hosts]
 ## Inbox
 
 ## Done
-- 2026-11-30 Step 11c: level 3 on the Go host; suite 364 passed, 3 skipped on all three hosts and on python:go, go:ts
-- 2026-11-30 Step 11b: level 3 on the Workers host; suite 364 passed, 3 skipped (ts); both ts pairs with python pass
 - 2026-11-30 Step 11a: level 3 on the Python host; suite 364 passed, 3 skipped (python); level 3 tests skip on ts and go
 - 2026-11-30 Step 10: level 3 messages spec (30-32); check.py 276 passed incl. 153 vector checks and RFC 8291 A
 - 2026-11-30 Step 9: level 2 client; vectors 88 passed; flow passes on three host pairs; suite 334 passed, 1 skipped
 - 2026-11-30 Step 8c: level 2 on the Go host; suite 332 passed, 1 skipped on all three hosts; level 2 tests pass for every pair with go
 - 2026-11-30 Step 8b: level 2 on the Workers host; suite 332 passed, 1 skipped (ts); python:ts level 2 pass
-- 2026-11-29 Step 1: level 1 spec written; spec/check.py passes (47 examples, 30 schemas)
-- 2026-11-29 Started; adopted the existing repository; plan agreed.
-- 9 earlier items in [bearings/done.md](bearings/done.md).
+- 14 earlier items in [bearings/done.md](bearings/done.md).
