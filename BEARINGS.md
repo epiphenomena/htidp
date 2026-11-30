@@ -7,7 +7,7 @@ home: wally
 zmx: w.htidp
 waiting_on: []
 blocked: []
-next: [step 7a level 2 keys spec, step 7b delegation, signatures and sealing spec, step 8 level 2 hosts and suite]
+next: [step 7b vouching, signatures and sealing spec (running), step 8 level 2 hosts and suite, step 9 level 2 client]
 ---
 ## Upkeep
 - README / CLAUDE.md: when how to build, run or test changes.
