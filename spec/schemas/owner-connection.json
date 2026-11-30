@@ -20,9 +20,12 @@
         "name": { "type": "string", "maxLength": 80 },
         "note": { "type": "string", "maxLength": 240 },
         "card": { "$ref": "card.json" },
-        "fetched": { "$ref": "#/$defs/time" }
+        "fetched": { "$ref": "#/$defs/time" },
+        "keys": { "$ref": "key-set.json#/$defs/theirs-keys" }
       }
     },
+    "verified": { "$ref": "key-set.json#/$defs/verified" },
+    "safety-number": { "$ref": "key-set.json#/$defs/safety-number" },
     "petname": { "type": "string", "minLength": 1, "maxLength": 80 },
     "view": { "$ref": "#/$defs/id" },
     "also": { "type": "array", "items": { "$ref": "#/$defs/id" } },
@@ -41,6 +44,10 @@
     {
       "if": { "properties": { "one-sided": { "const": true } } },
       "then": { "properties": { "links": { "not": { "required": ["peer"] } } } }
+    },
+    {
+      "if": { "properties": { "theirs": { "required": ["keys"] } } },
+      "then": { "required": ["verified"] }
     }
   ],
   "$defs": {

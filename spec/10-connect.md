@@ -102,7 +102,7 @@ Bob's host:
 | `side` | url  | yes      | 2,048  | The URL of Bob's side.                                    |
 | `name` | text | yes      | 80     | What Bob calls himself to Alice.                          |
 | `note` | text | no       | 240    | A line from Bob to Alice.                                 |
-| `keys` | json | no       | 16,384 | Reserved for a later level. A level 1 host ignores it.    |
+| `keys` | json | no       | 16,384 | Level 2: Bob's owner's key set, a JWS as a JSON string (20, section 8.2). A level 1 host ignores it. |
 
 ```http
 POST /i/Zk3vT9qLw2XbN8rYc5Hd1A/connect HTTP/1.1
@@ -125,7 +125,8 @@ Alice's host works through these in order:
    (step 6). Answer as the first time. If that connection has ended, `410`.
 4. The invite is spent, expired or revoked: `410`.
 5. `side` is missing, is not a URL that passes rule 1 of the fetch rules, or `name` is missing or
-   too long, or `note` is too long: `422`.
+   too long, or `note` is too long: `422`. A level 2 host checks `keys` first, as 20, section
+   8.2 says, and may answer `422` or `401` for it.
 6. Otherwise it spends one use and creates Alice's side for Bob:
    - a new secret URL;
    - state `active`, or `pending` when the invite has review on;
@@ -247,6 +248,7 @@ Links:
 |---------|-----------------------------------------------------------------------------|
 | `self`  | always                                                                      |
 | `vcard` | when the side is `active` and the host has a vCard form                     |
+| `keys`  | level 2: when this side's owner has published a key set (20, section 8.1)   |
 
 **The peer digest.** `peer` is `sha256:` followed by the SHA-256 hash of the peer URL, written
 in base64url with no padding (RFC 4648, section 5): 43 characters. The hash is taken over the
@@ -273,6 +275,10 @@ Actions:
 
 A side that shows no `changed` or `moved` offers no such URL, so a POST where one would be
 answers `404` (00, section 9).
+
+At level 2, once both sides of a connection have key sets, `changed`, `end` and `moved` must be
+signed by the peer's host key, and a side answers `401` to one that is not (20, section 9.3).
+Example of a level 2 side: [connection.keyed.json](examples/connection.keyed.json).
 
 A reader that meets a `state` it does not know treats it as `pending`: it shows no card.
 
@@ -392,7 +398,7 @@ The sender:
 
 - MUST have the new side serving, with its `peer` member in place, before it posts `moved`.
 - SHOULD repeat a `moved` that got `409`, `429`, `5xx` or no answer, with growing gaps, for up to
-  7 days.
+  7 days. At level 2, `401` too (20, section 9.3).
 - on `410`, treats the connection as ended.
 
 The old host, while it still cooperates:
@@ -470,6 +476,10 @@ The thief cannot:
 So one leaked side URL exposes one card, and lets the thief end the connection or stand in for
 the reader of that side. The remedy is to end the connection and make a new one from a new
 invite. Ending kills both URLs.
+
+At level 2, between two sides that both have key sets, `end` and `moved` must be signed by the
+peer's host key, so the thief can read the card but no longer end or move the connection (20,
+section 14).
 
 **What ending does not do.** A card that was fetched is held by the other host and perhaps by the
 other person's address book. Ending stops the next fetch. It cannot take back a phone number.

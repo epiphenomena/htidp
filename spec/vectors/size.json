@@ -1,0 +1,40 @@
+{
+  "max-jws": 16382,
+  "caps": {
+    "devices": 16,
+    "hosts": 4,
+    "revoked": 32,
+    "name": 40
+  },
+  "how": "Compact JSON, no \\u escapes, every key and kid at full length, seq at 2^53-1, every device name at 40 code points.",
+  "devices-that-fit": [
+    {
+      "hosts": 1,
+      "revoked": 0,
+      "name": "40 ASCII letters",
+      "devices": 47
+    },
+    {
+      "hosts": 1,
+      "revoked": 0,
+      "name": "40 four-byte characters",
+      "devices": 32
+    },
+    {
+      "hosts": 4,
+      "revoked": 32,
+      "name": "40 ASCII letters",
+      "devices": 38
+    },
+    {
+      "hosts": 4,
+      "revoked": 32,
+      "name": "40 four-byte characters",
+      "devices": 26
+    }
+  ],
+  "at-the-caps": {
+    "name": "40 four-byte characters",
+    "bytes": 11446
+  }
+}

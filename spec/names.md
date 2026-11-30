@@ -3,7 +3,7 @@
 Every name this specification defines, one line each. A name not listed here is either private to
 a host (and then it is an `https` URL, or `x-...` inside a card) or to be ignored (00, section 8).
 
-Numbers in brackets say where the name is defined: 00, 10, 11, 12 and the section.
+Numbers in brackets say where the name is defined: 00, 10, 11, 12, 20 and the section.
 
 ## `type` values
 
@@ -24,6 +24,9 @@ Numbers in brackets say where the name is defined: 00, 10, 11, 12 and the sectio
 | `owner-connection`  | One connection, as its owner sees it.                    | 12 §7   |
 | `owner-connection-summary` | A connection as the connections list holds it: a list row and a `self` link, without actions. | 12 §7 |
 | `export`            | A dump of an owner's card, views and connections.        | 12 §8   |
+| `keys`              | A side's owner's key set, on the peer surface.           | 20 §8.1 |
+| `owner-keys`        | The owner's key set and this account's host key.         | 12 §9   |
+| `key-set`           | The payload of a key set JWS. Not a resource.            | 20 §7.1 |
 
 Inside a card, `type` is a list, as microformats2 has it:
 
@@ -54,6 +57,8 @@ Inside a card, `type` is a list, as microformats2 has it:
 | `invites`     | `owner`                               | The `owner-invites`.                                | 12 §3  |
 | `connections` | `owner`                               | The `owner-connections`.                            | 12 §3  |
 | `side`        | `owner-connection`, `owner-connection-summary` | My side of the connection, as the peer sees it. | 12 §7  |
+| `keys`        | `connection`                          | The side owner's `keys` resource. Level 2.          | 20 §8.1 |
+| `keys`        | `owner`                               | The `owner-keys`. Level 2.                          | 12 §9  |
 
 ## Action names
 
@@ -83,6 +88,8 @@ Inside a card, `type` is a list, as microformats2 has it:
 | `end`        | `owner-connection`  | Ends the connection.                                         | 12 §7   |
 | `remove`     | `owner-connection`  | Deletes an ended connection.                                 | 12 §7   |
 | `forward`    | `owner-connection`  | Old host: redirect my old side to its new URL. Optional.     | 12 §8   |
+| `verify`     | `owner-connection`  | Records how their root was checked; adopts an offered root. Level 2. | 12 §7 |
+| `publish`    | `owner-keys`        | Sets the owner's key set. Level 2.                           | 12 §9   |
 
 ## Members of every resource
 
@@ -199,6 +206,15 @@ Card properties, each a list:
 | `except`      | `owner-connection`                 | list of entry ids withheld from the view               | 12 §7 |
 | `one-sided`   | `owner-connection`, `owner-connection-summary` | boolean: a visitor who left a card         | 12 §7 |
 | `was`         | `owner-connection`, `owner-connection-summary` | list of URLs my side had before a move     | 12 §8 |
+| `verified`    | `owner-connection`, `owner-connection-summary` | `no`, `safety-number` or `in-person`. Level 2. | 12 §7 |
+| `safety-number` | `owner-connection`               | string: 12 groups of 5 digits. Level 2.                | 20 §10.2 |
+| `jws`         | `owner-keys`                       | string: the owner's key set. Level 2.                  | 12 §9 |
+| `seq`         | `owner-keys`                       | integer: its `seq`. Level 2.                           | 12 §9 |
+| `root-kid`    | `owner-keys`                       | kid of its root. Level 2.                              | 12 §9 |
+| `host-key`    | `owner-keys`                       | key: this account's host key. Level 2.                 | 12 §9 |
+| `host-kid`    | `owner-keys`                       | kid of `host-key`. Level 2.                            | 12 §9 |
+
+Members of `keys` (peer surface): `jws`, string, the key set (20 §8.1).
 
 Members of `theirs`:
 
@@ -211,12 +227,27 @@ Members of `theirs`:
 | `fetched` | time: when their side last answered            | 12 §7 |
 | `summary` | string: one line about them, made by the host; in a summary only | 12 §7 |
 | `photo`   | URL: their card's first `https` photo; in a summary only | 12 §7 |
+| `keys`    | object: their key set as held. Level 2.        | 12 §7 |
+
+Members of `theirs.keys`: `jws`, `seq` (integer), `root-kid`, `conflict` and `offered` (each a
+key set JWS) (12 §7).
+
+Members of a key set payload (20 §7.1): `type`, `root`, `seq`, `issued`, `devices`, `hosts`,
+`revoked`. Of a device: `kid`, `name`, `sign`, `seal`, `added`. Of a host key: `kid`, `key`,
+`may`, `until`. Values of `may`: `peer-requests`, `card`. Values of `verified`: `no`,
+`safety-number`, `in-person`.
+
+Members of a key set JWS header (20 §7.2): `alg` (`EdDSA`), `kid`.
+
+HTTP names used at level 2 (20 §9): the signature label `htidp`; the headers `Signature-Input`,
+`Signature`, `Content-Digest`, `Accept-Signature`; the invite fragment `k` (20 §10.1).
 
 Members of `export` beyond those above:
 
 | name       | on                  | value                           | where |
 |------------|---------------------|---------------------------------|-------|
 | `exported` | `export`            | time                            | 12 §8 |
+| `keys`     | `export`            | string: the owner's key set. Level 2. | 12 §8 |
 | `side`     | an exported connection | URL of my side               | 12 §8 |
 | `peer`     | an exported connection | URL of their side            | 12 §8 |
 
@@ -249,6 +280,10 @@ Members of `export` beyond those above:
 | `except`         | `share`                                   | list, with options | 12 §7 |
 | `petname`        | `rename`                                  | text    | 12 §7   |
 | `data`           | `import`                                  | json    | 12 §8   |
+| `verified`       | `verify`                                  | text, with options | 12 §7 |
+| `root-kid`       | `verify`                                  | text, with options | 12 §7 |
+| `jws`            | `publish`                                 | text    | 12 §9   |
+| `new-root`       | `publish`                                 | boolean | 12 §9   |
 
 ## HTML attributes and classes
 
@@ -267,7 +302,7 @@ A page writes every scalar member as text (00 §4). A reader knows the rest from
 
 | kind                        | members                                                                      |
 |-----------------------------|------------------------------------------------------------------------------|
-| integer                     | `uses-left` (`owner-invite`); `status`, `peer-status` (error)               |
+| integer                     | `uses-left` (`owner-invite`); `status`, `peer-status` (error); `seq` (`owner-keys`, `theirs.keys`) |
 | boolean                     | `review` (`owner-invite`); `one-sided` (`owner-connection`, `owner-connection-summary`) |
 | list, always carried        | `entries` (`owner-card`, `owner-view`, `owner-view-summary`); `views` (`owner-views`); `invites` (`owner-invites`); `connections` (`owner-connections`); `also`, `except` (`owner-connection`); `entries`, `views`, `connections` (`export`) |
 | list, may be absent         | `was` (`owner-connection`, `owner-connection-summary`); `errors` (error)     |

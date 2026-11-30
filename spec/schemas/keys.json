@@ -1,0 +1,13 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "keys",
+  "description": "A side owner's key set, on the peer surface, at the keys link of a side (20 §8.1).",
+  "type": "object",
+  "required": ["type", "jws", "links", "actions"],
+  "properties": {
+    "type": { "const": "keys" },
+    "jws": { "$ref": "key-set.json#/$defs/jws" },
+    "links": { "allOf": [{ "$ref": "links.json" }, { "required": ["self"] }] },
+    "actions": { "$ref": "actions.json" }
+  }
+}

@@ -8,6 +8,6 @@
     "side": { "type": "string", "pattern": "^https?://", "maxLength": 2048 },
     "name": { "type": "string", "minLength": 1, "maxLength": 80 },
     "note": { "type": "string", "maxLength": 240 },
-    "keys": { "description": "Reserved. Any JSON value. Level 1 hosts ignore it." }
+    "keys": { "description": "Level 2: a key set JWS as a JSON string (20 §8.2). Any other JSON value is ignored, and level 1 hosts ignore it whatever it is. A string here must also pass 20 §7.3, which a schema cannot check." }
   }
 }

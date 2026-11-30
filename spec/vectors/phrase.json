@@ -1,0 +1,36 @@
+{
+  "wordlist-sha256": "2f5eed53a4727b4bf8880d8f3f199efc90e58503646d9ff8eff3a2ed3b24dbda",
+  "pkcs8-prefix": "302e020100300506032b657004220420",
+  "cases": [
+    {
+      "name": "zero",
+      "entropy": "0000000000000000000000000000000000000000000000000000000000000000",
+      "checksum": "66",
+      "phrase": "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon art",
+      "root-seed": "c8ad896f7d71144542ee057b49db0028e712893c5cc916b144d9bb8e1c69e99a",
+      "pkcs8": "302e020100300506032b657004220420c8ad896f7d71144542ee057b49db0028e712893c5cc916b144d9bb8e1c69e99a",
+      "root": "atnrb_5CzgVpoD7t1snOko7e6kAYp9AXU2Scjx-DqF8",
+      "kid": "sha256:x-hLkTVP4fD8dktoJ48KsOJPEeYJWE9wBTlClrrCN2c"
+    },
+    {
+      "name": "alice",
+      "entropy": "bbe2d83a468091d309e7667e02bdf43b85ae0516f6916a998f62a994a3e2c236",
+      "checksum": "13",
+      "phrase": "room bitter attend minimum animal trumpet chest under lawn bicycle laptop jacket foot action forward split hedgehog small suffer farm enforce vapor angle second",
+      "root-seed": "4789750aa47c8b3ad621452e1a1a5323a3a53c5db582beb0edbae74131a146df",
+      "pkcs8": "302e020100300506032b6570042204204789750aa47c8b3ad621452e1a1a5323a3a53c5db582beb0edbae74131a146df",
+      "root": "CoX5wjS9c2wf4ehytLsGYsAnCck2K82amqEhN5FN7yM",
+      "kid": "sha256:cx7t08OAwTJQQkZMCOr9pBMrh0KWoxuCZg_2hidYpuc"
+    },
+    {
+      "name": "bob",
+      "entropy": "0200d5cc21da277ebfe8b0f4eabc4a3b1dffa467167600169dc3dbe538bdfc21",
+      "checksum": "22",
+      "phrase": "acoustic allow indoor dry pen satisfy zero bid visual field barely involve that split ordinary solution abandon reject ill result fatal galaxy vacuum cattle",
+      "root-seed": "dc1c5978136b4412ed6a35c0f52abf1868a7f08fa5fbbfd1efee647523ee2da7",
+      "pkcs8": "302e020100300506032b657004220420dc1c5978136b4412ed6a35c0f52abf1868a7f08fa5fbbfd1efee647523ee2da7",
+      "root": "ypZF3FqfqmJEZ_6k_vQqZfmzo5MiJZZj55d3TDGH51M",
+      "kid": "sha256:4WKkeQMZpjJltEtGaMUQSQXeNJC4JCTq1CPfHTNfi3s"
+    }
+  ]
+}

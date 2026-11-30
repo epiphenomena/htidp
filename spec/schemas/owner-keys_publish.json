@@ -1,0 +1,11 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "owner-keys_publish",
+  "description": "Request body of the publish action of the owner's keys (12 §9).",
+  "type": "object",
+  "required": ["jws"],
+  "properties": {
+    "jws": { "$ref": "key-set.json#/$defs/jws" },
+    "new-root": { "type": "boolean" }
+  }
+}

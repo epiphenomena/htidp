@@ -1,0 +1,114 @@
+{
+  "type": "owner-connection",
+  "id": "k1",
+  "state": "active",
+  "name": "Alice",
+  "theirs": {
+    "state": "active",
+    "name": "Bob",
+    "note": "Bob from the bike swap.",
+    "card": {
+      "type": ["h-card"],
+      "properties": {
+        "name": ["Bob Sample"],
+        "tel": ["+15555550142"],
+        "email": ["bob@b.example"]
+      }
+    },
+    "fetched": "2026-11-30T09:15:00Z",
+    "keys": {
+      "jws": "eyJhbGciOiJFZERTQSIsImtpZCI6InNoYTI1Njo0V0trZVFNWnBqSmx0RXRHYU1VUVNRWGVOSkM0SkNUcTFDUGZIVE5maTNzIn0.eyJ0eXBlIjoia2V5LXNldCIsInJvb3QiOiJ5cFpGM0ZxZnFtSkVaXzZrX3ZRcVpmbXpvNU1pSlpaajU1ZDNUREdINTFNIiwic2VxIjoxLCJpc3N1ZWQiOiIyMDI2LTExLTI5VDE4OjAwOjAwWiIsImRldmljZXMiOlt7ImtpZCI6InNoYTI1NjowQ2Fub3owMVRKX3JPWmhZTmxwN0FmdG11RjE4ZXVWNzBISDlDcXFabGJVIiwibmFtZSI6IkJvYidzIHBob25lIiwic2lnbiI6IlAtampnc1F1Wjc5NGtTZ2dWaW1URThlSU1FMXFQNEdRQVRDVVBOVDFxeEUiLCJzZWFsIjoic2tFZ3pKd2pnSTdxa0pRMmx4SHlLYUhFTHBOOXRpMnp6LVBhVnd2ZmRGbyIsImFkZGVkIjoiMjAyNi0xMS0yOVQxODowMDowMFoifV0sImhvc3RzIjpbeyJraWQiOiJzaGEyNTY6U2hGcXdpTWZsemZhbnJmWnJETHk2VkowZ1ZGc1p1a1N5Q1hPR0ZTQnEtSSIsImtleSI6IlR3Yl9nVW1PLTdmanlIdl9YaEJaZ1F3QTZEcmpLM0I4WGpmcFk1VWhmdmsiLCJtYXkiOlsicGVlci1yZXF1ZXN0cyIsImNhcmQiXSwidW50aWwiOiIyMDI3LTExLTI5VDE4OjAwOjAwWiJ9XSwicmV2b2tlZCI6W119.MLK4O0p8GVtqhVssrEJ7ec6gFy8bp8EXZayfiU8yUjAV156mp5VvQaG__f5Ww_yDPuX9yZHdundPXFC21Y1ZDA",
+      "seq": 1,
+      "root-kid": "sha256:4WKkeQMZpjJltEtGaMUQSQXeNJC4JCTq1CPfHTNfi3s"
+    }
+  },
+  "verified": "safety-number",
+  "safety-number": "51608 45283 85701 94445 20783 06995 54686 83514 09609 29385 59491 72677",
+  "petname": "Bob (bikes)",
+  "view": "v2",
+  "also": [],
+  "except": [],
+  "one-sided": false,
+  "created": "2026-11-29T18:31:10Z",
+  "links": {
+    "self": { "href": "https://a.example/me/connections/k1" },
+    "side": { "href": "https://a.example/c/p7Qm2VxK9sJd4LwT8nRb6g" },
+    "peer": { "href": "https://b.example/c/Xh5cN1tGy8Wq3ZfB7mKa2Q" }
+  },
+  "actions": {
+    "share": {
+      "href": "https://a.example/me/connections/k1/share",
+      "fields": {
+        "view": {
+          "type": "text",
+          "options": [
+            { "value": "v1", "label": "Everyone" },
+            { "value": "v2", "label": "Friends" },
+            { "value": "v3", "label": "Work" }
+          ]
+        },
+        "also": {
+          "type": "list",
+          "options": [
+            { "value": "e1", "label": "name: Alice Example" },
+            { "value": "e2", "label": "tel (mobile): +15555550100" },
+            { "value": "e3", "label": "email: alice@a.example" },
+            { "value": "e4", "label": "email (work): alice@work.example" },
+            { "value": "e5", "label": "adr (home): 1 Main Street, Springfield, IL, 62701, USA" }
+          ]
+        },
+        "except": {
+          "type": "list",
+          "options": [
+            { "value": "e1", "label": "name: Alice Example" },
+            { "value": "e2", "label": "tel (mobile): +15555550100" },
+            { "value": "e3", "label": "email: alice@a.example" },
+            { "value": "e4", "label": "email (work): alice@work.example" },
+            { "value": "e5", "label": "adr (home): 1 Main Street, Springfield, IL, 62701, USA" }
+          ]
+        }
+      }
+    },
+    "rename": {
+      "href": "https://a.example/me/connections/k1/rename",
+      "fields": {
+        "petname": { "type": "text", "max": 80 }
+      }
+    },
+    "refresh": {
+      "href": "https://a.example/me/connections/k1/refresh",
+      "fields": {}
+    },
+    "verify": {
+      "href": "https://a.example/me/connections/k1/verify",
+      "fields": {
+        "verified": {
+          "type": "text",
+          "required": true,
+          "options": [
+            { "value": "no", "label": "Not verified" },
+            { "value": "safety-number", "label": "Safety numbers match" },
+            { "value": "in-person", "label": "Met in person" }
+          ]
+        },
+        "root-kid": {
+          "type": "text",
+          "required": true,
+          "options": [
+            { "value": "sha256:4WKkeQMZpjJltEtGaMUQSQXeNJC4JCTq1CPfHTNfi3s", "label": "sha256:4WKkeQMZpjJltEtGaMUQSQXeNJC4JCTq1CPfHTNfi3s" }
+          ]
+        }
+      }
+    },
+    "end": {
+      "href": "https://a.example/me/connections/k1/end",
+      "fields": {}
+    },
+    "forward": {
+      "href": "https://a.example/me/connections/k1/forward",
+      "fields": {
+        "side": { "type": "url", "required": true, "max": 2048 }
+      }
+    }
+  }
+}

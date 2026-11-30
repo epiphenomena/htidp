@@ -1,0 +1,33 @@
+{
+  "type": "connection",
+  "state": "active",
+  "name": "Alice",
+  "card": {
+    "type": ["h-card"],
+    "properties": {
+      "name": ["Alice Example"],
+      "tel": ["+15555550100"]
+    }
+  },
+  "peer": "sha256:ZYI8sYxqDcggYR1-O6cTO82vAL7acHSRD2rWaG8mpok",
+  "links": {
+    "self": { "href": "https://a.example/c/p7Qm2VxK9sJd4LwT8nRb6g" },
+    "keys": { "href": "https://a.example/c/p7Qm2VxK9sJd4LwT8nRb6g/keys" }
+  },
+  "actions": {
+    "changed": {
+      "href": "https://a.example/c/p7Qm2VxK9sJd4LwT8nRb6g/changed",
+      "fields": {}
+    },
+    "moved": {
+      "href": "https://a.example/c/p7Qm2VxK9sJd4LwT8nRb6g/moved",
+      "fields": {
+        "side": { "type": "url", "required": true, "max": 2048 }
+      }
+    },
+    "end": {
+      "href": "https://a.example/c/p7Qm2VxK9sJd4LwT8nRb6g/end",
+      "fields": {}
+    }
+  }
+}

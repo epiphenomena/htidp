@@ -23,6 +23,7 @@
       }
     },
     "was": { "type": "array", "items": { "type": "string", "pattern": "^https?://", "maxLength": 2048 } },
+    "verified": { "$ref": "key-set.json#/$defs/verified" },
     "links": { "allOf": [{ "$ref": "links.json" }, { "required": ["self"] }] },
     "actions": { "$ref": "actions.json", "description": "{} (12 §2): the actions are at self." }
   },

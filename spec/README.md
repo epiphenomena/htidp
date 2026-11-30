@@ -11,17 +11,20 @@ different hosts. This directory specifies it.
 | [10-connect.md](10-connect.md)         | Invites, the handshake, sides, `changed`, `end`, `moved`, and the visitor with no host. |
 | [11-card.md](11-card.md)               | The card: h-card as JSON, as HTML and as vCard.                 |
 | [12-owner.md](12-owner.md)             | The owner interface: what a client says to its own host.        |
+| [20-keys.md](20-keys.md)               | Level 2: the root and its recovery phrase, the key set, host keys, signed requests, verifying a contact. |
 | [names.md](names.md)                   | Every link, action, `type`, member and field, one line each.    |
 | [decisions.md](decisions.md)           | What was decided while writing this, and why.                   |
 | [schemas/](schemas/)                   | A JSON Schema (2020-12) for every resource and every request.   |
-| [examples/](examples/)                 | A JSON example of each; HTML examples of the invite, the side, the owner's card, a view, a connection and the connections list; vCard examples of the side. |
-| [check.py](check.py)                   | Checks every example against its schema, and each HTML and vCard example against its JSON twin. |
+| [examples/](examples/)                 | A JSON example of each; HTML examples of the invite, the side, the owner's card, a view, a connection, the connections list and the keys; vCard examples of the side. |
+| [vectors/](vectors/README.md)          | Test vectors for 20: phrases, key sets, signed requests, safety numbers, sizes. |
+| [check.py](check.py)                   | Checks every example against its schema, each HTML and vCard example against its JSON twin, and every vector. |
 
-Read 00 first. To build a host, read 10, 11 and 12. To build a client, read 12 and 11.
+Read 00 first. To build a host, read 10, 11 and 12, then 20 for level 2. To build a client, read
+12 and 11, then 20.
 
-This is the first level: connect, and show a card. Later levels are to come. Each will add
-resources, links and actions and change none of what is here, so a host or client built from
-these files will keep working beside newer ones.
+Level 1 is 00 to 12: connect, and show a card. Level 2 is 20: keys. Each level adds resources,
+links and actions and changes none of what came before, so a host or client built from the
+level 1 files keeps working beside newer ones (20, section 13).
 
 ## Conventions
 
@@ -64,5 +67,6 @@ uv run --script spec/check.py
 ```
 
 It fails if an example does not fit its schema, if an example has no schema, if a schema has no
-example, or if an HTML or vCard example and its JSON twin differ. It needs only `uv`; its dependencies are
-named in the script.
+example, if an HTML or vCard example and its JSON twin differ, or if a vector does not hold when
+read again from the text of 20. It needs only `uv`; its dependencies are named in the script.
+The vectors are made by `uv run --script spec/vectors/make.py` (vectors/README.md).

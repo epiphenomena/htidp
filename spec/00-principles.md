@@ -216,7 +216,8 @@ interface [examples/owner-card.html](examples/owner-card.html),
    number, `boolean` `true` or `false`, `list` an array of strings, and `json` the value itself,
    not a string holding it. A `json` field whose value is a string that is empty or only white
    space counts as left out, in a JSON body as in a form, since no `json` field here takes a
-   string. A `list` is never written as one string. A JSON body needs no
+   blank string. (`keys` takes a string at level 2, a JWS, which is never blank: 20, section
+   8.2.) A `list` is never written as one string. A JSON body needs no
    `_lists`; a `_lists` member in one is ignored. A `list` field left out of a JSON body is left
    as it was (rule 8).
 4. A form body carries each field as a string: `integer` in base 10; `boolean` as `true` or
@@ -290,7 +291,7 @@ The status codes, and the one meaning each has here:
 | `304` | Not changed since the `ETag` in `If-None-Match`.                                       |
 | `308` | This side has moved to `Location` ([10-connect.md](10-connect.md)).                    |
 | `400` | The body cannot be read: bad JSON, bad form encoding, or JSON that is not an object.   |
-| `401` | Owner interface only: not signed in.                                                   |
+| `401` | Owner interface: not signed in. At level 2, on the peer surface: a request that must be signed is not ([20-keys.md](20-keys.md), section 9.3). |
 | `404` | No such resource. Also what a wrong secret gets.                                       |
 | `405` | Wrong method. `Allow` lists the right ones.                                            |
 | `409` | The action does not fit the state of the resource. Each action says when.              |
@@ -301,7 +302,8 @@ The status codes, and the one meaning each has here:
 | `429` | Too many requests. `Retry-After` gives seconds to wait.                                |
 | `502` | The host had to reach another host to do this, and that failed.                        |
 
-A host checks in this order and reports the first that fails: `401` (owner interface only), `404`,
+A host checks in this order and reports the first that fails: `401` (owner interface; for the
+peer surface, 20 gives its own place), `404`,
 `410`, `405`, `429`, `413`, `415`, `400`, `422`, `409`. Where an action needs a different order,
 it says so.
 

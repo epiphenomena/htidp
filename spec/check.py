@@ -5,6 +5,7 @@
 #     "referencing",
 #     "beautifulsoup4",
 #     "mf2py>=2.0",
+#     "pynacl>=1.5",
 # ]
 # ///
 """Check the examples in spec/examples against the schemas in spec/schemas.
@@ -25,6 +26,11 @@ Rules (also stated in spec/README.md):
    compared, property by property, with the vCard that the mapping table of 11-card.md section 7
    makes of the JSON example's card. It must not hold the href of any link or action of the JSON
    example. Lines may end in LF or CRLF, not a mix.
+5. Every vector in spec/vectors is read again here from the text of 20-keys.md, by code that
+   shares nothing with vectors/make.py: its own HKDF, BIP39, base64url, JWS reader, seq rule,
+   RFC 9421 signature base, safety number and size count, and PyNaCl (libsodium) for Ed25519
+   and X25519 where make.py uses `cryptography`. Every key set in the examples must pass the
+   reader, and the examples that repeat a vector must agree with it.
 
 Exit status is 0 when everything passes and 1 otherwise.
 """
@@ -46,9 +52,10 @@ from referencing.jsonschema import DRAFT202012
 HERE = Path(__file__).resolve().parent
 SCHEMAS = HERE / "schemas"
 EXAMPLES = HERE / "examples"
+VECTORS = HERE / "vectors"
 
 # What a page does not show, from names.md, "Member types a page does not show".
-INTEGERS = {"uses-left", "status", "peer-status"}
+INTEGERS = {"uses-left", "status", "peer-status", "seq"}
 BOOLEANS = {"review", "one-sided"}
 LISTS_ALWAYS = {
     "owner-card": {"entries"},
@@ -591,6 +598,544 @@ def check_vcf(where: str, raw: bytes, data: dict) -> bool:
 # ---------------------------------------------------------------------------------------------
 
 
+# The vectors of 20-keys.md section 15. Everything below follows the text of 20-keys.md, not
+# vectors/make.py. nacl is imported inside the functions, so that suite/harness/spec.py, which
+# imports this module for the HTML reader, does not need it.
+
+MAX_JWS = 16382
+MAX_SEQ = 2**53 - 1
+PKCS8_PREFIX = bytes.fromhex("302e020100300506032b657004220420")
+TIME_RE = re.compile(r"^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$")
+B64U_RE = re.compile(r"^[A-Za-z0-9_-]*$")
+vector_checks = 0
+
+
+def vok(what: str) -> None:
+    global vector_checks
+    vector_checks += 1
+    ok(what)
+
+
+class Refused(Exception):
+    def __init__(self, reason: str, why: str = ""):
+        super().__init__(f"{reason}: {why}" if why else reason)
+        self.reason = reason
+
+
+def b64u_decode(text: str) -> bytes:
+    """Strict base64url (20 section 3, rule 3): no padding, and it must encode back to itself."""
+    import base64
+
+    if not isinstance(text, str) or not B64U_RE.match(text) or len(text) % 4 == 1:
+        raise ValueError(f"not base64url: {text[:20]!r}")
+    raw = base64.urlsafe_b64decode(text + "=" * (-len(text) % 4))
+    if base64.urlsafe_b64encode(raw).rstrip(b"=").decode() != text:
+        raise ValueError(f"not strict base64url: {text[:20]!r}")
+    return raw
+
+
+def b64u_encode(raw: bytes) -> str:
+    import base64
+
+    return base64.urlsafe_b64encode(raw).rstrip(b"=").decode()
+
+
+def kid_of(key: bytes) -> str:
+    import hashlib
+
+    return "sha256:" + b64u_encode(hashlib.sha256(key).digest())
+
+
+def hkdf_sha256(ikm: bytes, salt: bytes, info: bytes, length: int) -> bytes:
+    """RFC 5869, by hand."""
+    import hashlib
+    import hmac
+
+    prk = hmac.new(salt, ikm, hashlib.sha256).digest()
+    out, block, i = b"", b"", 1
+    while len(out) < length:
+        block = hmac.new(prk, block + info + bytes([i]), hashlib.sha256).digest()
+        out += block
+        i += 1
+    return out[:length]
+
+
+def wordlist() -> list[str]:
+    return (VECTORS / "bip39-english.txt").read_text(encoding="ascii").split("\n")[:-1]
+
+
+def phrase_of(entropy: bytes, words: list[str]) -> str:
+    import hashlib
+
+    bits = int.from_bytes(entropy + hashlib.sha256(entropy).digest()[:1], "big")
+    return " ".join(words[(bits >> (11 * (23 - i))) & 0x7FF] for i in range(24))
+
+
+def entropy_of(phrase: str, words: list[str]) -> bytes:
+    import hashlib
+
+    given = phrase.lower().split()
+    if len(given) != 24:
+        raise Refused("count", f"{len(given)} words")
+    index = {w: i for i, w in enumerate(words)}
+    bits = 0
+    for w in given:
+        if w not in index:
+            raise Refused("word", w)
+        bits = (bits << 11) | index[w]
+    raw = bits.to_bytes(33, "big")
+    entropy, checksum = raw[:32], raw[32]
+    if hashlib.sha256(entropy).digest()[0] != checksum:
+        raise Refused("checksum")
+    return entropy
+
+
+def root_seed_of(entropy: bytes) -> bytes:
+    return hkdf_sha256(entropy, b"htidp root key", b"ed25519", 32)
+
+
+def ed25519_public(seed: bytes) -> bytes:
+    from nacl.signing import SigningKey
+
+    return bytes(SigningKey(seed).verify_key)
+
+
+def x25519_public(private: bytes) -> bytes:
+    from nacl.public import PrivateKey
+
+    return bytes(PrivateKey(private).public_key)
+
+
+def ed25519_verifies(key: bytes, message: bytes, signature: bytes) -> bool:
+    from nacl.exceptions import BadSignatureError
+    from nacl.signing import VerifyKey
+
+    try:
+        VerifyKey(key).verify(message, signature)
+        return True
+    except (BadSignatureError, ValueError):
+        return False
+
+
+def strict_object(raw: bytes, part: str) -> dict:
+    def no_twice(pairs):
+        seen = {}
+        for k, v in pairs:
+            if k in seen:
+                raise Refused("form", f"{part} names {k} twice")
+            seen[k] = v
+        return seen
+
+    try:
+        value = json.loads(raw.decode("utf-8"), object_pairs_hook=no_twice)
+    except (UnicodeDecodeError, ValueError) as exc:
+        if isinstance(exc, Refused):
+            raise
+        raise Refused("form", f"{part} is not JSON in UTF-8")
+    if not isinstance(value, dict):
+        raise Refused("form", f"{part} is not an object")
+    return value
+
+
+def read_key_set(jws: str) -> dict:
+    """20 section 7.3, in its order. Returns the payload, or raises Refused."""
+    if len(jws.encode("utf-8")) > MAX_JWS:
+        raise Refused("too-long", f"{len(jws.encode('utf-8'))} bytes")
+    parts = jws.split(".")
+    if len(parts) != 3:
+        raise Refused("form", "not three parts")
+    try:
+        raw = [b64u_decode(p) for p in parts]
+    except ValueError as exc:
+        raise Refused("form", str(exc))
+    header = strict_object(raw[0], "header")
+    payload = strict_object(raw[1], "payload")
+
+    if header.get("alg") != "EdDSA" or "kid" not in header or "crit" in header:
+        raise Refused("header")
+
+    def bad(why: str):
+        raise Refused("payload", why)
+
+    def is_int(v):
+        return isinstance(v, int) and not isinstance(v, bool)
+
+    def key(v, what):
+        try:
+            if len(b64u_decode(v)) != 32:
+                bad(f"{what} is not 32 bytes")
+        except ValueError:
+            bad(f"{what} is not base64url")
+        return v
+
+    def kid(v, what):
+        if not (isinstance(v, str) and len(v) == 50 and v.startswith("sha256:")):
+            bad(f"{what} is not a kid")
+        key(v[7:], what)
+
+    def time(v, what):
+        if not (isinstance(v, str) and TIME_RE.match(v)):
+            bad(f"{what} is not a time")
+
+    def items(name, most):
+        v = payload.get(name)
+        if not isinstance(v, list):
+            bad(f"{name} is not a list")
+        if len(v) > most:
+            bad(f"{name} holds {len(v)}, at most {most}")
+        return v
+
+    for m in ("type", "root", "seq", "issued", "devices", "hosts", "revoked"):
+        if m not in payload:
+            bad(f"{m} missing")
+    if payload["type"] != "key-set":
+        bad("type")
+    key(payload["root"], "root")
+    if not is_int(payload["seq"]) or not 1 <= payload["seq"] <= MAX_SEQ:
+        bad("seq out of range")
+    time(payload["issued"], "issued")
+    for d in items("devices", 16):
+        if not isinstance(d, dict):
+            bad("device is not an object")
+        for m in ("kid", "name", "sign", "seal", "added"):
+            if m not in d:
+                bad(f"device {m} missing")
+        kid(d["kid"], "device kid")
+        if not isinstance(d["name"], str) or not 1 <= len(d["name"]) <= 40:
+            bad("device name")
+        key(d["sign"], "sign")
+        key(d["seal"], "seal")
+        time(d["added"], "added")
+    for h in items("hosts", 4):
+        if not isinstance(h, dict):
+            bad("host key is not an object")
+        for m in ("kid", "key", "may", "until"):
+            if m not in h:
+                bad(f"host {m} missing")
+        kid(h["kid"], "host kid")
+        key(h["key"], "host key")
+        may = h["may"]
+        if not isinstance(may, list) or not 1 <= len(may) <= 8 or not all(isinstance(x, str) for x in may):
+            bad("may")
+        time(h["until"], "until")
+    for r in items("revoked", 32):
+        kid(r, "revoked kid")
+
+    root = b64u_decode(payload["root"])
+    if header["kid"] != kid_of(root):
+        raise Refused("kid")
+    if not ed25519_verifies(root, (parts[0] + "." + parts[1]).encode("ascii"), raw[2]):
+        raise Refused("signature")
+
+    listed = [(d["kid"], d["sign"]) for d in payload["devices"]] + [(h["kid"], h["key"]) for h in payload["hosts"]]
+    for k, v in listed:
+        if k != kid_of(b64u_decode(v)):
+            raise Refused("keys", f"{k} is not the kid of its key")
+    kids = [k for k, _ in listed]
+    if len(set(kids)) != len(kids):
+        raise Refused("keys", "a kid twice")
+    if set(payload["revoked"]) & set(kids):
+        raise Refused("keys", "a revoked kid is listed")
+    return payload
+
+
+def seq_outcome(held: str | None, new: str) -> str:
+    """20 section 8.3."""
+    n = read_key_set(new)
+    if held is None:
+        return "accept"
+    if held == new:
+        return "same"
+    h = read_key_set(held)
+    if n["root"] != h["root"]:
+        return "new-root"
+    if n["seq"] > h["seq"]:
+        return "accept"
+    if n["seq"] == h["seq"]:
+        return "conflict"
+    return "lower"
+
+
+def content_digest(body: bytes) -> str:
+    import base64
+    import hashlib
+
+    return "sha-256=:" + base64.b64encode(hashlib.sha256(body).digest()).decode() + ":"
+
+
+def signature_base(lines: list[tuple[str, str]], params: str) -> str:
+    return "\n".join(f"{name}: {value}" for name, value in lines + [('"@signature-params"', params)])
+
+
+def safety_number(a: bytes, b: bytes) -> tuple[bytes, str, str]:
+    import hashlib
+
+    joined = b"".join(sorted([a, b]))
+    n = int.from_bytes(hashlib.sha256(joined).digest(), "big") % 10**60
+    digits = f"{n:060d}"
+    return joined, digits, " ".join(digits[i : i + 5] for i in range(0, 60, 5))
+
+
+def jws_size(n_devices: int, n_hosts: int, n_revoked: int, name_bytes: int) -> int:
+    """Counted from the lengths of the parts, not by building JSON (20 section 7.4)."""
+
+    def b64u_len(n: int) -> int:
+        return (4 * n + 2) // 3
+
+    key, kid, time = 2 + 43, 2 + 50, 2 + 20  # with their quotation marks
+    header = len('{"alg":"EdDSA","kid":}') + kid
+    device = len('{"kid":,"name":,"sign":,"seal":,"added":}') + kid + (2 + name_bytes) + 2 * key + time
+    host = len('{"kid":,"key":,"may":["peer-requests","card"],"until":}') + kid + key + time
+
+    def joined(count: int, each: int) -> int:
+        return 2 + count * each + max(count - 1, 0)
+
+    payload = (len('{"type":"key-set","root":,"seq":,"issued":,"devices":,"hosts":,"revoked":}')
+               + key + len(str(MAX_SEQ)) + time
+               + joined(n_devices, device) + joined(n_hosts, host) + joined(n_revoked, kid))
+    return b64u_len(header) + 1 + b64u_len(payload) + 1 + b64u_len(64)
+
+
+def check_vectors() -> None:
+    import base64
+    import hashlib
+
+    def load(name: str):
+        return json.loads((VECTORS / name).read_text(encoding="utf-8"))
+
+    def expect(where: str, got, want) -> bool:
+        if got != want:
+            fail(where, f"got {str(got)[:90]!r}, the vector has {str(want)[:90]!r}")
+            return False
+        return True
+
+    # The word list.
+    raw = (VECTORS / "bip39-english.txt").read_bytes()
+    words = wordlist()
+    phrase_v = load("phrase.json")
+    digest = hashlib.sha256(raw).hexdigest()
+    stated = re.search(r"Its SHA-256 is\s+`([0-9a-f]{64})`", (HERE / "20-keys.md").read_text(encoding="utf-8"))
+    if (expect("vectors/bip39-english.txt sha256", digest, phrase_v["wordlist-sha256"])
+            and expect("20-keys.md, the word list's SHA-256", stated and stated.group(1), digest)
+            and expect("vectors/bip39-english.txt", (len(words), len(set(words)), words == sorted(words),
+                       len({w[:4] for w in words}), words[0], words[-1]), (2048, 2048, True, 2048, "abandon", "zoo"))):
+        vok(f"vectors/bip39-english.txt: 2048 sorted words, unique in 4 letters, sha256 {digest[:16]}...")
+    expect("vectors/phrase.json pkcs8-prefix", bytes.fromhex(phrase_v["pkcs8-prefix"]), PKCS8_PREFIX)
+
+    # Phrases.
+    roots: dict[str, bytes] = {}
+    for c in phrase_v["cases"]:
+        where = f"vectors/phrase.json {c['name']}"
+        entropy = bytes.fromhex(c["entropy"])
+        seed = root_seed_of(entropy)
+        root = ed25519_public(seed)
+        roots[c["name"]] = root
+        try:
+            back = entropy_of(c["phrase"], words)
+        except Refused as exc:
+            fail(where, f"refused: {exc}")
+            continue
+        if all([
+            expect(where + " checksum", hashlib.sha256(entropy).digest()[:1].hex(), c["checksum"]),
+            expect(where + " phrase", phrase_of(entropy, words), c["phrase"]),
+            expect(where + " phrase back to entropy", back, entropy),
+            expect(where + " root seed", seed.hex(), c["root-seed"]),
+            expect(where + " pkcs8", (PKCS8_PREFIX + seed).hex(), c["pkcs8"]),
+            expect(where + " root", b64u_encode(root), c["root"]),
+            expect(where + " kid", kid_of(root), c["kid"]),
+        ]):
+            vok(f"{where}: entropy, phrase, root seed, pkcs8, root and kid")
+    zero = next(c for c in phrase_v["cases"] if c["name"] == "zero")
+    if expect("vectors/phrase.json zero", zero["phrase"], " ".join(["abandon"] * 23 + ["art"])):
+        vok("vectors/phrase.json zero: abandon 23 times, then art")
+
+    for c in load("phrase-refused.json")["cases"]:
+        where = f"vectors/phrase-refused.json {c['name']}"
+        try:
+            entropy_of(c["phrase"], words)
+            fail(where, "the phrase was read; the vector refuses it")
+        except Refused as exc:
+            if expect(where, exc.reason, c["reason"]):
+                vok(f"{where}: refused ({exc.reason})")
+
+    # Key sets.
+    ks = load("key-set.json")
+    inputs = ks["inputs"]
+    sets: dict[str, dict] = {}
+    if expect("vectors/key-set.json alice-root-seed", inputs["alice-root-seed"], next(
+            c["root-seed"] for c in phrase_v["cases"] if c["name"] == "alice")) and expect(
+            "vectors/key-set.json bob-root-seed", inputs["bob-root-seed"], next(
+            c["root-seed"] for c in phrase_v["cases"] if c["name"] == "bob")):
+        vok("vectors/key-set.json: the root seeds are those of vectors/phrase.json")
+    made_keys = set()
+    for group in ("devices", "bob-devices"):
+        for d in inputs[group].values():
+            made_keys.add(b64u_encode(ed25519_public(bytes.fromhex(d["sign-seed"]))))
+            made_keys.add(b64u_encode(x25519_public(bytes.fromhex(d["seal-private"]))))
+    for h in ("host-key-seed", "bob-host-key-seed"):
+        made_keys.add(b64u_encode(ed25519_public(bytes.fromhex(inputs[h]))))
+    for c in ks["cases"]:
+        where = f"vectors/key-set.json {c['name']}"
+        try:
+            payload = read_key_set(c["jws"])
+        except Refused as exc:
+            fail(where, f"refused: {exc}")
+            continue
+        sets[c["name"]] = payload
+        parts = c["jws"].split(".")
+        listed = {d["sign"] for d in payload["devices"]} | {d["seal"] for d in payload["devices"]} | {
+            h["key"] for h in payload["hosts"]}
+        if all([
+            expect(where + " header", b64u_decode(parts[0]).decode(), c["header"]),
+            expect(where + " header form", c["header"], '{"alg":"EdDSA","kid":"%s"}' % kid_of(b64u_decode(payload["root"]))),
+            expect(where + " payload", b64u_decode(parts[1]).decode(), c["payload"]),
+            expect(where + " signing input", parts[0] + "." + parts[1], c["signing-input"]),
+            expect(where + " signature", parts[2], c["signature"]),
+            expect(where + " keys made from the inputs", listed - made_keys, set()),
+        ]):
+            vok(f"{where}: read and verified, seq {payload['seq']}, {len(c['jws'])} bytes")
+
+    for c in load("key-set-refused.json")["cases"]:
+        where = f"vectors/key-set-refused.json {c['name']}"
+        try:
+            read_key_set(c["jws"])
+            fail(where, "the key set was read; the vector refuses it")
+        except Refused as exc:
+            if expect(where, exc.reason, c["reason"]):
+                vok(f"{where}: refused ({exc.reason})")
+
+    for c in load("seq.json")["cases"]:
+        where = f"vectors/seq.json {c['name']}"
+        try:
+            got = seq_outcome(c["held"], c["offered"])
+        except Refused as exc:
+            fail(where, f"a key set was refused: {exc}")
+            continue
+        if expect(where, got, c["outcome"]):
+            vok(f"{where}: {got}")
+
+    # Signed requests and responses.
+    def host_key_for(keyid: str, may: str) -> bytes | None:
+        for payload in sets.values():
+            for h in payload["hosts"]:
+                if h["kid"] == keyid and may in h["may"]:
+                    return b64u_decode(h["key"])
+        return None
+
+    for name, components in (("signed-request.json", None), ("signed-response.json", "response")):
+        for c in load(name)["cases"]:
+            where = f"vectors/{name} {c['name']}"
+            body = c["body"].encode("utf-8")
+            if components is None:
+                lines = [('"@method"', c["method"]), ('"@target-uri"', c["target-uri"])]
+                if body:
+                    lines.append(('"content-digest"', content_digest(body)))
+                may = "peer-requests"
+            else:
+                lines = [('"@status"', str(c["status"])), ('"content-digest"', content_digest(body)),
+                         ('"@target-uri";req', c["request-target-uri"])]
+                may = "card"
+            params = "(" + " ".join(n for n, _ in lines) + f');created={c["created"]};keyid="{c["keyid"]}"'
+            base = signature_base(lines, params)
+            key = host_key_for(c["keyid"], may)
+            sig = b64u_decode(c["signature-b64url"])
+            want_headers = {"Signature-Input": "htidp=" + params,
+                            "Signature": "htidp=:" + base64.b64encode(sig).decode() + ":"}
+            if body:
+                want_headers["Content-Digest"] = content_digest(body)
+            got_headers = {k: v for k, v in c["headers"].items() if k != "Content-Type"}
+            if all([
+                expect(where + " signature base", base, c["signature-base"]),
+                expect(where + " headers", got_headers, want_headers),
+                expect(where + f" a host key with {may} in a key set", key is not None and b64u_encode(key), c["key"]),
+                expect(where + " kid of the key", kid_of(b64u_decode(c["key"])), c["keyid"]),
+                expect(where + " signature verifies", key is not None and ed25519_verifies(key, base.encode("ascii"), sig), True),
+            ]):
+                vok(f"{where}: base rebuilt, digest and signature verify")
+
+    side = next(c for c in load("signed-response.json")["cases"] if c["name"] == "side")
+    if expect("vectors/signed-response.json side body", json.loads(side["body"]),
+              json.loads((EXAMPLES / "connection.keyed.json").read_text(encoding="utf-8"))):
+        vok("vectors/signed-response.json side: its body is examples/connection.keyed.json")
+
+    # Safety numbers.
+    for c in load("safety-number.json")["cases"]:
+        where = f"vectors/safety-number.json {c['name']}"
+        joined, digits, shown = safety_number(b64u_decode(c["a"]), b64u_decode(c["b"]))
+        again = safety_number(b64u_decode(c["b"]), b64u_decode(c["a"]))[2]
+        if all([
+            expect(where + " input", joined.hex(), c["input"]),
+            expect(where + " sha256", hashlib.sha256(joined).hexdigest(), c["sha256"]),
+            expect(where + " digits", digits, c["digits"]),
+            expect(where + " shown", shown, c["shown"]),
+            expect(where + " either order", again, shown),
+        ]):
+            vok(f"{where}: {shown}")
+
+    # Size.
+    size = load("size.json")
+    wide = len("\U0001F600".encode("utf-8")) * 40
+    count_ok = True
+    for row in size["devices-that-fit"]:
+        nb = 40 if row["name"].startswith("40 ASCII") else wide
+        n = 0
+        while jws_size(n + 1, row["hosts"], row["revoked"], nb) <= MAX_JWS:
+            n += 1
+        count_ok &= expect(f"vectors/size.json {row['hosts']} hosts, {row['revoked']} revoked, {row['name']}", n, row["devices"])
+    count_ok &= expect("vectors/size.json at-the-caps", jws_size(16, 4, 32, wide), size["at-the-caps"]["bytes"])
+    count_ok &= expect("vectors/size.json max-jws", size["max-jws"], MAX_JWS)
+    if count_ok:
+        vok("vectors/size.json: devices that fit and the size at the caps, counted again")
+
+    # Examples that hold key sets or repeat a vector.
+    def ex(name: str):
+        return json.loads((EXAMPLES / name).read_text(encoding="utf-8"))
+
+    jwses = []
+    for path in sorted(EXAMPLES.glob("*.json")):
+        def walk(v, at):
+            if isinstance(v, dict):
+                for k, x in v.items():
+                    if k in ("jws", "conflict", "offered", "keys") and isinstance(x, str):
+                        jwses.append((f"examples/{path.name} {at}{k}", x))
+                    walk(x, f"{at}{k}.")
+        walk(json.loads(path.read_text(encoding="utf-8")), "")
+    for where, jws in jwses:
+        try:
+            read_key_set(jws)
+            vok(f"{where}: a key set that passes 20 section 7.3")
+        except Refused as exc:
+            fail(where, f"refused: {exc}")
+
+    alice1 = next(c for c in ks["cases"] if c["name"] == "alice-1")
+    bob1 = next(c for c in ks["cases"] if c["name"] == "bob-1")
+    if expect("examples/key-set.json", ex("key-set.json"), json.loads(alice1["payload"])):
+        vok("examples/key-set.json: the payload of vectors/key-set.json alice-1")
+
+    ok_ = ex("owner-keys.json")
+    p = read_key_set(ok_["jws"])
+    hosts = {h["kid"]: h["key"] for h in p["hosts"]}
+    if all([
+        expect("examples/owner-keys.json seq", ok_["seq"], p["seq"]),
+        expect("examples/owner-keys.json root-kid", ok_["root-kid"], kid_of(b64u_decode(p["root"]))),
+        expect("examples/owner-keys.json host-kid", ok_["host-kid"], kid_of(b64u_decode(ok_["host-key"]))),
+        expect("examples/owner-keys.json host key listed", hosts.get(ok_["host-kid"]), ok_["host-key"]),
+    ]):
+        vok("examples/owner-keys.json: seq, root-kid and host key agree with its key set")
+
+    conn = ex("owner-connection.keyed.json")
+    tk = conn["theirs"]["keys"]
+    tp = read_key_set(tk["jws"])
+    shown = safety_number(b64u_decode(read_key_set(alice1["jws"])["root"]), b64u_decode(tp["root"]))[2]
+    if all([
+        expect("examples/owner-connection.keyed.json theirs.keys", tk["jws"], bob1["jws"]),
+        expect("examples/owner-connection.keyed.json theirs.keys.seq", tk["seq"], tp["seq"]),
+        expect("examples/owner-connection.keyed.json theirs.keys.root-kid", tk["root-kid"], kid_of(b64u_decode(tp["root"]))),
+        expect("examples/owner-connection.keyed.json safety-number", conn["safety-number"], shown),
+    ]):
+        vok("examples/owner-connection.keyed.json: theirs.keys and the safety number agree with the vectors")
+
+
 def main() -> int:
     schemas, registry = load_schemas()
     used: set[str] = set()
@@ -646,11 +1191,16 @@ def main() -> int:
     for name in sorted(set(schemas) - used):
         fail(f"schemas/{name}.json", "no example")
 
+    try:
+        check_vectors()
+    except Exception as exc:  # a vector file that cannot be read at all
+        fail("vectors", f"{type(exc).__name__}: {exc}")
+
     print()
     if failures:
         print(f"{len(failures)} failed, {passed} passed")
         return 1
-    print(f"{passed} passed: {len(examples)} examples, {len(schemas)} schemas")
+    print(f"{passed} passed: {len(examples)} examples, {len(schemas)} schemas, {vector_checks} vector checks")
     return 0
 
 

@@ -1,0 +1,31 @@
+{
+  "type": "key-set",
+  "root": "CoX5wjS9c2wf4ehytLsGYsAnCck2K82amqEhN5FN7yM",
+  "seq": 1,
+  "issued": "2026-11-29T18:00:00Z",
+  "devices": [
+    {
+      "kid": "sha256:YlBGB5PLdafvfEKJJeGNsJD_LNLFiQnYUnI2Hz2YHzw",
+      "name": "Alice's phone",
+      "sign": "UnmHKPpNh3HRuTwX2vpVeagn5ver56ZkBVA1B-rd3es",
+      "seal": "AN8JHDI_H7fYuPKP78KufJ0zLGqzbq49eqftncBjOXU",
+      "added": "2026-11-29T18:00:00Z"
+    },
+    {
+      "kid": "sha256:duI0lT3DM_CIWQt7-Y4bTXFpSQdTk_gdD1e8NfmQQZg",
+      "name": "Alice's laptop",
+      "sign": "TN1GKP0CVdDfjQfPNKSVB5kBePlorNM9avEzb9Uvlic",
+      "seal": "FX_cYhZwGHqiRfdvAT5FZdDO9DLc4DZIL-6ZQJTpKC8",
+      "added": "2026-11-29T18:00:00Z"
+    }
+  ],
+  "hosts": [
+    {
+      "kid": "sha256:VwjJahKma2nciHn-Rb9uha_l8-lXZnOwrnWYmpnLWBs",
+      "key": "AwYDPOb57qQDhm70fghy_c_4xieYvSvlLSs6o7D4mKg",
+      "may": ["peer-requests", "card"],
+      "until": "2027-11-29T18:00:00Z"
+    }
+  ],
+  "revoked": []
+}

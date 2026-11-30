@@ -1,0 +1,28 @@
+{
+  "cases": [
+    {
+      "name": "checksum",
+      "reason": "checksum",
+      "phrase": "room bitter attend minimum animal trumpet chest under lawn bicycle laptop jacket foot action forward split hedgehog small suffer farm enforce vapor angle abandon",
+      "note": "Alice's phrase with its last word changed from second to abandon."
+    },
+    {
+      "name": "unknown-word",
+      "reason": "word",
+      "phrase": "htidp bitter attend minimum animal trumpet chest under lawn bicycle laptop jacket foot action forward split hedgehog small suffer farm enforce vapor angle second",
+      "note": "The first word is not in the list."
+    },
+    {
+      "name": "short",
+      "reason": "count",
+      "phrase": "room bitter attend minimum animal trumpet chest under lawn bicycle laptop jacket foot action forward split hedgehog small suffer farm enforce vapor angle",
+      "note": "23 words."
+    },
+    {
+      "name": "twelve",
+      "reason": "count",
+      "phrase": "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about",
+      "note": "A good 12-word BIP39 phrase. A phrase here is 24 words."
+    }
+  ]
+}

@@ -362,6 +362,145 @@ to differ, and so changes what one of them does.
     that sends `data=` already means "missing"; the two bodies should not answer differently
     (00 §4). The Workers host must change to answer `422` there. (00 §5)
 
+### 2026-11-29 Step 7a: keys
+
+The brief is `bearings/steps/07a-spec-keys.md`. Its eleven decided items are 59 to 69. What the
+brief left open is 70 on, each settled from 00 and the plan without stopping to ask. Nothing
+here changes what a level 1 host or peer does (20 §13).
+
+59. **Primitives.** Ed25519 signs, X25519 seals (part two), SHA-256 hashes; HPKE for part two is
+    DHKEM(X25519, HKDF-SHA256), HKDF-SHA256, AES-128-GCM. Everything signed is a JWS in compact
+    form with `alg: EdDSA`, or an HTTP message signed by RFC 9421, and is checked as the bytes
+    sent. *Why:* all four runtimes have these (WebCrypto has no ChaCha20), and no canonical JSON
+    means no two readers can disagree on what was signed. (20 §3)
+60. **One root key per person,** across every connection. *Why:* "I am who I was" needs one
+    identity. The cost, stated in 20 §1 and §14: contacts who compare notes can link the
+    connections. Per-connection roots can come later as their own capability. (20 §1)
+61. **The recovery phrase is the root.** 24 BIP39 English words, 256 bits and BIP39's 8-bit
+    checksum; no PBKDF2 and no passphrase; the seed is HKDF-SHA256 of the entropy with salt
+    `htidp root key` and info `ed25519`; PKCS #8 is the fixed prefix and the seed. The word list
+    is vendored with its SHA-256 (`2f5eed53...b24dbda`, checked against the list itself). *Why:*
+    one thing to write down, readable aloud, with a checksum that catches a slip; PKCS #8 is the
+    only way WebCrypto takes the seed as a key that cannot be read back. (20 §4)
+62. **Devices make their own keys** and keep them; keys never live on the host. *Why:* a host
+    that held them could act as the owner. (20 §5)
+63. **The key set** is one JWS signed by the root, with `type`, `root`, `seq`, `issued`,
+    `devices`, `hosts`, `revoked`. Keys are raw bytes in base64url; a kid is `sha256:` and the
+    base64url SHA-256 of the raw key, as the peer digest is. A peer holds the highest `seq` per
+    connection. *Why:* the host can serve a key set but not forge one, and a replay of an old one
+    is caught from the second fetch on. (20 §7, §8)
+64. **Host keys sign between hosts.** Each account has an Ed25519 host key, listed by the root
+    under `hosts` with `may` and `until`. The host signs requests to peers by RFC 9421 and signs
+    its side and `keys` responses. Once both sides are keyed, a side refuses unsigned `changed`,
+    `end` and `moved` with `401` (72 drops `forward`). *Why:* those requests run with nobody
+    there to sign, and this closes the hole where a leaked side URL can end or move a
+    connection, with no owner key on the host. (20 §6, §9)
+65. **The handshake** carries the key set as a JSON string in the reserved `keys` field of
+    `connect`. A JWS is at most 16,382 bytes, since the field is 16,384 and the string adds two
+    quotation marks. At full length and the caps, 26 to 47 devices fit (20 §7.4); the cap is 16.
+    *Why:* level 1 reserved the field for this and a level 1 host ignores it. (20 §8.2)
+66. **Verifying a contact,** in person by `#k=<root kid>` in the invite's fragment, or by a
+    safety number: SHA-256 of the two raw roots sorted and joined, modulo 10^60, as 12 groups
+    of 5 digits. *Why:* the key set proves continuity, and only the two people can say whose
+    root it is. Sorting makes both see one number. (20 §10)
+67. **Recovery and revocation.** The phrase makes the root again on a new device; the client
+    publishes a key set with a higher `seq`, the new device added and the lost one revoked;
+    contacts see continuity hold. A new root is a new identity. (20 §11)
+68. **Owner interface.** An `owner-keys` resource with the key set and this account's host key,
+    and `publish`; each connection gains `theirs.keys` and `verified`, set by `verify`. (12 §7,
+    §9)
+69. **Two limits in the text.** Level 2 proves that keys continue (and, in part two, that a
+    domain vouches), not who someone is in law. A web client is no defence against the host
+    that serves its script; it SHOULD be served from another origin than the host that stores
+    sealed content. *Why:* people will assume more than this proves unless they are told. (20 §1)
+70. **The `#k=` fragment lives only in the QR code drawn face to face.** `owner-invite.url` never
+    holds it. Bob's client keeps the kid and strips the fragment before it posts `accept`; a
+    level 2 host strips one too. *Why:* 00 §10 gives a URL here no fragment, so a level 1 host
+    answers `422` to one; keeping it out of every stored URL keeps that to the one case in 20
+    §13. (20 §10.1)
+71. **The inviter's key set reaches the accepter by the side's `keys` link.** The `201` of
+    `connect` holds Alice's side; when Alice has published, it shows `keys`, and Bob's host
+    fetches it. *Why:* `connect` has no answer body of its own to carry a JWS, and the side
+    already is the answer. See "Where the brief was changed", 9. (20 §8.2)
+72. **`forward` is not refused with `401`.** It is an owner action behind sign-in, not a
+    request between hosts. See "Where the brief was changed", 10. (20 §9.3)
+73. **An unknown `keyid` causes one fetch of `keys` a minute,** per connection, before a refusal.
+    For `moved` the key set is the one at the new side's `keys`, and it must come out `accept` or
+    `same`. A `401` to `moved` is repeated for 7 days with the other answers 10 §7 repeats.
+    *Why:* a host key may have been rotated since the last fetch, and a move changes the host
+    key by definition. The minute keeps a stranger from making a host fetch on every request.
+    (20 §9.2, §9.3)
+74. **No downgrade.** A host never drops a peer key set it holds. A peer that stops serving
+    `keys` changes nothing. *Why:* else a thief with a side URL and a host that withheld `keys`
+    would be back to level 1 rules. (20 §8.3)
+75. **When `401` is given, and where it sits.** Only when the side's owner has published and
+    the side's host holds the peer's key set for this connection. The order on `changed`, `end`
+    and `moved` is `404`, `410`, `405`, `429`, `413`, `401`, `415`, `400`, `422`, `409`; `401`
+    comes after `413` because the body must be read to check its digest. The `401` carries
+    `WWW-Authenticate: Signature` and SHOULD carry `Accept-Signature`. *Why:* a side keyed on one
+    end only must keep working with a level 1 peer. (20 §9.3; 00 §7)
+76. **The keys check in `connect`.** After the `410` for a dead invite and before the other
+    `422` checks: a `keys` string that fails 20 §7.3 is `422` on `keys`; then a request not
+    signed by a host key that key set lists with `peer-requests` is `401`. A `keys` that is not a
+    string is ignored, as at level 1. *Why:* a dead invite should say so whatever is sent; the
+    signature can only be checked against the key set in the same body. (20 §8.2; 10 §3)
+77. **Every request to a peer is signed, GETs too, but GETs are not refused.** *Why:* after a
+    move a host goes unsigned until the owner publishes a key set listing the new host key (20
+    §12). (A rotation does not, since the old key signs until then; 20 §6.) Refusing GETs
+    would cut off card reads in those gaps, and the brief limits `401` to the requests that change
+    state. Signing GETs now lets a later level refuse unsigned ones. This leaves a
+    leaked side URL able to read the card (Known to be thin). (20 §9.1, §9.3)
+78. **Signed responses are not checked against the clock.** *Why:* the reader chose the URL and
+    reads it over TLS; only the key and the bytes matter, and a clock window would fail a
+    cached `200`. (20 §9.4)
+79. **The peer `keys` resource sits under the side's secret,** with the side's headers, and the
+    side's `ETag` changes whenever the owner publishes. *Why:* a public key set would link every
+    connection to one root for anyone; the `ETag` lets a peer learn of a new key set with the
+    fetch it already makes. (20 §8.1)
+80. **The JWS header is exactly `{"alg":"EdDSA","kid":"<root kid>"}`.** A reader refuses a header
+    with `crit` or another `alg`. *Why:* one fixed header leaves nothing to negotiate. (20 §7.2)
+81. **The reader's order and reason names:** `too-long`, `form` (which takes duplicate member
+    names), `header`, `payload`, `kid`, `signature`, `keys`. The caps are 16 devices, 4 host keys,
+    32 revoked, device names of 1 to 40 code points, `may` of 1 to 8 values, and `seq` from 1 to
+    2^53 − 1. *Why:* named reasons make the vectors exact; duplicates are refused because JSON
+    readers differ on which one they keep; 2^53 − 1 is the largest integer JavaScript holds
+    exactly. (20 §7.3)
+82. **Only the key set with the highest `seq` counts.** A key not listed there counts for
+    nothing; `revoked` is for people to read. *Why:* one rule, and dropping a key is enough to
+    end it. (20 §7.1)
+83. **The outcomes of holding a key set:** `accept`, `same`, `conflict`, `lower`, `new-root`. A
+    conflict is kept as `theirs.keys.conflict` and an offered new root as `theirs.keys.offered`;
+    the held set stays in force for both. *Why:* both mean the owner must decide, and neither
+    may happen by itself. (20 §8.3; 12 §7)
+84. **`owner-keys` and `publish`.** `publish` takes `jws` and `new-root`; the host refuses with
+    `422` a key set that fails 7.3, a new root without `new-root`, a `seq` that does not grow,
+    or one that does not list this host's key with `peer-requests`. On success it posts
+    `changed` to every peer. A host rotates its key by showing the new one and signing with the
+    old until a key set lists the new. *Why:* a host must never be left serving a key set that
+    disowns its own key. (12 §9; 20 §6)
+85. **`verify` names the root it is about,** in `root-kid`. A `root-kid` that is the offered
+    one adopts the offered key set. *Why:* a new key set can arrive while the owner reads the
+    page; naming the root stops a tick from vouching for a key the owner never saw. (12 §7)
+86. **The host shows `safety-number`; a client SHOULD compute it.** *Why:* a client with no
+    script still needs it, but the host is the party the comparison guards against. (20 §10.2)
+87. **Export and import carry keys.** The dump holds the owner's key set and each connection's
+    `theirs.keys` and `verified`. Import checks each key set but not that the owner's lists the
+    new host's key; a key set already published at the new host stays when it has the dump's
+    root and a higher `seq`. *Why:* the owner can only sign for the new host key after reading
+    it there, so the order of publish and import must not matter. (12 §8; 20 §12)
+88. **Reading a phrase.** Lowercase, split on white space, and a reader MAY take a word by its
+    first 4 letters. *Why:* BIP39 words are unique in 4 letters, and people write phrases by
+    hand. (20 §4)
+89. **Device keys are only listed in part one.** *Why:* part two (7b) defines what they sign
+    and seal; listing them now means a key set made today serves then. (20 §5)
+90. **`root-kid` and `host-kid`.** The owner and connection members are named so, not `root`.
+    *Why:* `root` in the payload is the key, not its kid. (12 §7, §9)
+91. **A writer SHOULD NOT write `\u` escapes** in a payload. *Why:* at the caps, escaped
+    four-byte names grow from 4 bytes a character to 12 and the key set no longer fits. (20 §7.2,
+    §7.4)
+92. **A stolen root's only remedy is a new root.** *Why:* the root signs every key set; nothing
+    above it can disown it. (20 §11)
+
 ## Where the brief was changed, and why
 
 The brief is `bearings/steps/01-spec-level-1.md`. In six places the specification does not do
@@ -390,12 +529,33 @@ Step 4b (`bearings/steps/04b-list-summaries.md`) is changed in two places:
    client that finds a connection by its side, as the move does, would GET every item. (42;
    12 §7, §8)
 
+Step 7a (`bearings/steps/07a-spec-keys.md`) is changed in two places, and one hazard is named:
+
+9. **`accept` does not carry a key set.** The brief has `connect` and `accept` carry keys.
+   `accept` is the owner telling its own host to connect; what carries Alice's key set to Bob is
+   her side in the answer to `connect`, by its `keys` link. (71; 20 §8.2)
+10. **`forward` is not refused with `401`.** The brief lists it with `changed`, `end` and
+    `moved`. It is an owner action behind sign-in, and no peer posts it. (72; 20 §9.3)
+11. **The fragment.** The brief puts `#k=` in "the invite link". A level 1 host answers `422`
+    to a URL with a fragment, so the fragment goes only in the QR code drawn face to face. (70;
+    20 §10.1, §13)
+
 ## Known to be thin
 
 - A leaked side URL lets its holder read the card, end the connection, and take it over with
   `moved`. It no longer gives the URL of the other side (29). After such a takeover the other
-  person's fetches fail and their copy grows old without warning. Nothing at this level stops
-  that. (10 §9)
+  person's fetches fail and their copy grows old without warning. At level 1 nothing stops
+  that. (10 §9) At level 2, once both sides are keyed, `end` and `moved` need the peer's host
+  key; the thief can still read the card, since GETs are not refused (77; 20 §9.3, §14).
+- A level 1 client that scans an in-person QR code posts its fragment and gets `422` from a level
+  1 host. Nothing is made; the plain link works. (70; 20 §13)
+- Device keys are listed but sign and seal nothing until part two (7b). (89)
+- A stolen root lets the thief race the owner on `seq` wherever the thief can publish. Peers see a
+  conflict; the only remedy is a new root, which every contact must verify again. (92; 20 §11)
+- A host can serve an old key set to a peer that never saw a newer one, and can withhold a new
+  one. `seq` catches a replay only once a newer key set has been seen. (20 §8.1, §14)
+- `check.py` checks the vectors and the examples' key sets, not a host. The suite has no level 2
+  tests yet; step 8 adds them.
 - Entries cannot be reordered.
 - There are no HTML examples for `owner`, `owner-views`, `owner-invites` or the problem page. The checker's vCard reader handles the properties of 11 §7 only, and does
   not check parameter order or case beyond what it reads.

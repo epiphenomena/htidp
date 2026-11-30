@@ -1,0 +1,13 @@
+{
+  "cases": [
+    {
+      "name": "alice-bob",
+      "a": "CoX5wjS9c2wf4ehytLsGYsAnCck2K82amqEhN5FN7yM",
+      "b": "ypZF3FqfqmJEZ_6k_vQqZfmzo5MiJZZj55d3TDGH51M",
+      "input": "0a85f9c234bd736c1fe1e872b4bb0662c02709c9362bcd9a9aa12137914def23ca9645dc5a9faa624467fea4fef42a65f9b3a39322259663e797774c3187e753",
+      "sha256": "e0b2d8e066d6de92e2c642035f80b099f870f9e001dce8c08cf6bcc2c7d1afc5",
+      "digits": "516084528385701944452078306995546868351409609293855949172677",
+      "shown": "51608 45283 85701 94445 20783 06995 54686 83514 09609 29385 59491 72677"
+    }
+  ]
+}

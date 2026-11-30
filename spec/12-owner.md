@@ -47,7 +47,8 @@ with them:
 | invite       | `owner-invite`      | item of invites; link `self`  | `revoke`                                  |
 | connections  | `owner-connections` | link `connections`            | `accept`                                  |
 | connection summary | `owner-connection-summary` | item of connections | none                                |
-| connection   | `owner-connection`  | link `self` of its summary    | `approve`, `share`, `rename`, `refresh`, `end`, `remove`, `forward` |
+| connection   | `owner-connection`  | link `self` of its summary    | `approve`, `share`, `rename`, `refresh`, `end`, `remove`, `forward`, `verify` |
+| keys         | `owner-keys`        | link `keys` (level 2)         | `publish`                                 |
 
 Rules for all of them:
 
@@ -103,7 +104,8 @@ The entry resource. Schema [schemas/owner.json](schemas/owner.json), example
 repository start it from the account's name in `HTIDP_ACCOUNTS` (hosts/README.md); a client
 SHOULD NOT rely on its exact form.
 
-Links: `self`, `card`, `views`, `invites`, `connections`. All required.
+Links: `self`, `card`, `views`, `invites`, `connections`. All required. A level 2 host also
+shows `keys` (section 9).
 
 ### `update`
 
@@ -311,6 +313,7 @@ A **connection summary** is what a contacts list shows:
 | `petname`   | string      | no       | As on the connection.                                         |
 | `theirs`    | object      | yes      | Cut down (below).                                             |
 | `was`       | list of URLs | no      | As on the connection.                                         |
+| `verified`  | string      | no       | As on the connection (level 2).                               |
 
 Its `theirs` holds `name`, `state`, `note` and `fetched` as the connection's `theirs` does, and
 two members made from their card in place of the card itself:
@@ -343,6 +346,8 @@ A **connection**, at the `self` of its summary:
 | `one-sided` | boolean     | yes      | `true` for a visitor who left a card (10, section 8).         |
 | `created`   | time        | yes      |                                                               |
 | `was`       | list of URLs | no      | URLs my side had before a move (section 8).                   |
+| `verified`  | string      | with `theirs.keys` | Level 2: `no`, `safety-number` or `in-person` (20, section 10). Set by `verify`; `no` until then. |
+| `safety-number` | string  | no       | Level 2: the safety number of my root and theirs (20, section 10.2), when I have published a key set and `theirs.keys` is held. |
 
 `theirs`:
 
@@ -353,6 +358,22 @@ A **connection**, at the `self` of its summary:
 | `note`    | string | no       | The note that came with `connect`, `leave-card` or the invite.   |
 | `card`    | card   | no       | Their card as last fetched; for a visitor, the card they left.   |
 | `fetched` | time   | no       | When their side last answered `200` or `304`; for a visitor, when they left the card. |
+| `keys`    | object | no       | Level 2: their key set as held (20, section 8.3), below. Absent until one is held. |
+
+`theirs.keys`:
+
+| member     | type    | required | meaning                                                          |
+|------------|---------|----------|------------------------------------------------------------------|
+| `jws`      | string  | yes      | The key set held for them: the one in force.                     |
+| `seq`      | integer | yes      | Its `seq`.                                                       |
+| `root-kid` | kid     | yes      | The kid of its root.                                             |
+| `conflict` | string  | no       | Another key set with the same root and `seq` (outcome `conflict`). Cleared by a higher `seq`. |
+| `offered`  | string  | no       | The newest key set seen under another root (outcome `new-root`). Not in force until adopted by `verify`. |
+
+A client parses `jws` to show their devices. The host has checked every key set it shows here by
+20, section 7.3. Example of a keyed connection:
+[owner-connection.keyed.json](examples/owner-connection.keyed.json) and its HTML twin
+[owner-connection.keyed.html](examples/owner-connection.keyed.html).
 
 What they see is the card built from `view`, `also` and `except` (11, section 6): the entries of
 the view, plus `also`, minus `except`. `except` wins over `also`.
@@ -376,6 +397,7 @@ Actions, and when each is shown. Posting an action that is not shown gets `409`.
 | `end`     | `state` is `pending` or `active`                         |
 | `remove`  | `state` is `ended`                                       |
 | `forward` | optional (section 8); `state` is `pending` or `active`   |
+| `verify`  | level 2; `theirs.keys` is held and `state` is not `ended` |
 
 Once a connection has been forwarded (section 8), only `rename` and `remove` are shown.
 
@@ -393,7 +415,9 @@ Runs the handshake of 10, section 3, as the invited side.
 | `name`   | text | no       | 80    | the owner's `name` | What I call myself to them.            |
 | `note`   | text | no       | 240   | none               | A line to them.                        |
 
-The host does steps 2 to 4 of the handshake before it answers.
+The host does steps 2 to 4 of the handshake before it answers. A level 2 host first removes a
+fragment from `invite` (20, section 10.1), and sends the owner's key set in `connect` when there
+is one (20, section 8.2).
 
 | outcome                                                                  | answer                         |
 |--------------------------------------------------------------------------|--------------------------------|
@@ -453,6 +477,27 @@ as 10, section 5 says, before it answers.
 | `410`                        | `200`, the connection, now with `state: "ended"`              |
 | failed                       | `502`; the connection is unchanged                            |
 
+At level 2, `refresh` also fetches their `keys` (20, section 8.1).
+
+### `verify` (level 2)
+
+Records how the owner checked their root (20, section 10), and adopts an offered new root.
+
+| field      | type | required | meaning                                                         |
+|------------|------|----------|-----------------------------------------------------------------|
+| `verified` | text | yes      | Options `no` ("Not verified"), `safety-number` ("Safety numbers match"), `in-person` ("Met in person"). The current value is the connection's `verified`. |
+| `root-kid` | text | yes      | The root this is about. Options: `theirs.keys.root-kid`, then `theirs.keys.offered`'s root kid when there is one; each labelled with its kid. |
+
+- `root-kid` the current root: sets `verified`.
+- `root-kid` the offered root: the offered key set takes the place of the held one, `offered` and
+  `conflict` are cleared, and `verified` is set as posted. This is the only way a connection
+  takes a new root.
+- `root-kid` anything else: `422`. It names the root the owner was looking at, so a root that
+  changed in the meantime is not verified by mistake.
+
+Result: the connection, `200`. Example:
+[owner-connection_verify.json](examples/owner-connection_verify.json).
+
 ### `end`
 
 No fields. Ends the connection as 10, section 6 says: my side answers `410` at once, and the host
@@ -487,8 +532,16 @@ The dump (schema [schemas/export.json](schemas/export.json), example
 | `connections` | list, one per connection that is `pending` or `active` (below)              |
 
 Each connection: `id`, `state`, `name`, `petname?`, `view`, `also`, `except`, `one-sided`,
-`created`, `side` (the URL of my side), `peer?` (the URL of theirs), `was?`, and `theirs?`
-(`name`, `note?`, `card?`, `fetched?`). Invites and ended connections are not exported.
+`created`, `side` (the URL of my side), `peer?` (the URL of theirs), `was?`, `verified?`, and
+`theirs?` (`name`, `note?`, `card?`, `fetched?`, `keys?`). Invites and ended connections are not
+exported.
+
+At level 2 the dump also holds `keys`, the owner's key set as a JWS, when there is one. Import
+serves it at once and holds each connection's `theirs.keys` and `verified` as given, after
+checking every key set by 20, section 7.3 (`422` when one fails). It does not check that the
+owner's key set lists the new host's key: the owner publishes one that does (20, section 12). A
+key set the owner has already published at this host stays when it has the dump's root and a
+higher `seq`; a published key set does not make the owner "not empty".
 
 The dump holds every side URL. It is as secret as all of them together.
 
@@ -549,3 +602,48 @@ then answers `404`, not `410`, because the connection did not end.
 
 A visitor's bookmark to a one-sided side keeps working only through the `308`, for as long as the
 old host forwards.
+
+At level 2 the client also publishes, at the new host, a key set that lists the new host key
+(20, section 12).
+
+## 9. Keys (level 2)
+
+The owner's key set, and this account's host key. Reached by the owner's link `keys`. Schema
+[schemas/owner-keys.json](schemas/owner-keys.json), examples
+[owner-keys.json](examples/owner-keys.json) and its HTML twin
+[owner-keys.html](examples/owner-keys.html).
+
+| member     | type    | required          | meaning                                                   |
+|------------|---------|-------------------|-----------------------------------------------------------|
+| `type`     | string  | yes               | `owner-keys`                                              |
+| `jws`      | string  | once published    | The owner's current key set (20, section 7).              |
+| `seq`      | integer | once published    | Its `seq`.                                                |
+| `root-kid` | kid     | once published    | The kid of its root.                                      |
+| `host-key` | key     | yes               | The public half of the key this host would sign with for this account. A key set the owner publishes must list it. |
+| `host-kid` | kid     | yes               | The kid of `host-key`.                                    |
+
+Links: `self`, `owner`. The host never holds the root or any device key, and this resource
+never shows a private key.
+
+`host-key` changes when the host rotates its key (20, section 6). Until a published key set lists
+the new one, the host goes on signing with the old.
+
+### `publish`
+
+| field      | type    | required | max    | meaning                                                  |
+|------------|---------|----------|--------|----------------------------------------------------------|
+| `jws`      | text    | yes      | 16,382 | The new key set.                                         |
+| `new-root` | boolean | no       |        | `true` to replace the root: a new identity (20, section 11). |
+
+The host answers `422`, with `errors` naming `jws`, when:
+
+- the key set fails 20, section 7.3 (the `detail` MAY give the reason name);
+- a key set is already published, its root differs, and `new-root` is not `true`;
+- the root is the same and `seq` is not higher than the published one;
+- `hosts` does not list `host-key` with `peer-requests`, with an `until` still to come.
+
+Otherwise the host stores it, serves it at the `keys` link of every side (20, section 8.1),
+changes the `ETag` of every side, and posts `changed` to every peer. Result: the keys resource,
+`200`; to an HTML request, `303` to it.
+
+Example: [owner-keys_publish.json](examples/owner-keys_publish.json).
