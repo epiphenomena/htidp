@@ -4,6 +4,8 @@ import { readInvite, HostError } from "../api.js";
 import { photoUrl, values } from "../card.js";
 import { top, viewPicker, cardLines, EXPIRY } from "../parts.js";
 import { qrSvg, scan } from "../qr.js";
+import { myKeys } from "../mykeys.js";
+import { keepInPerson } from "../contactkeys.js";
 
 // What this screen holds between draws: the invite just made, and the one being previewed.
 const state = { made: null, madeFor: null, view: null, preview: null, previewUrl: "", acceptView: null, stop: null };
@@ -41,7 +43,7 @@ async function showView(ctx) {
   if (state.madeFor !== ctx.host.acct.id) { state.made = null; state.madeFor = ctx.host.acct.id; }
   // The invite made here, as the host shows it now (it may have been used or revoked).
   const live = state.made && (invites.invites || []).find((i) => i.id === state.made.id);
-  if (live) return inviteCard(ctx, live, viewOptions);
+  if (live) return inviteCard(ctx, live, viewOptions, (await myKeys(ctx).catch(() => null))?.res?.["root-kid"]);
   state.made = null;
   state.view = viewOptions.some((o) => o.value === state.view) ? state.view : viewOptions[0]?.value;
 
@@ -78,7 +80,8 @@ async function showView(ctx) {
   return form;
 }
 
-function inviteCard(ctx, inv, viewOptions) {
+// rootKid: the owner's published root, which only the drawn code carries (20 section 10.1).
+function inviteCard(ctx, inv, viewOptions, rootKid) {
   const viewName = viewOptions.find((o) => o.value === inv.view)?.label || inv.view;
   const copy = h("button", { type: "button", class: "btn" }, icon("copy"), "Copy link");
   copy.addEventListener("click", async () => {
@@ -89,7 +92,7 @@ function inviteCard(ctx, inv, viewOptions) {
   const again = h("button", { type: "button", class: "btn quiet" }, icon("plus"), "New invite");
   again.addEventListener("click", () => { state.made = null; ctx.redraw(); });
   return h("div", { class: "panel qr-wrap" },
-    h("div", { class: "qr" }, qrSvg(inv.url, "Invite QR code")),
+    h("div", { class: "qr", "data-keyed": rootKid ? "" : null }, qrSvg(rootKid ? `${inv.url}#k=${rootKid}` : inv.url, "Invite QR code")),
     h("p", { class: "qr-facts" },
       h("span", null, viewName),
       h("span", null, `${inv["uses-left"]} ${inv["uses-left"] === 1 ? "use" : "uses"} left`),
@@ -108,7 +111,7 @@ async function scanView(ctx) {
   if (!accept) return h("p", { class: "empty" }, "Accepting is closed");
 
   if (state.preview && state.preview.url === state.previewUrl) {
-    wrap.append(previewCard(ctx, accept, state.preview.invite, state.previewUrl));
+    wrap.append(previewCard(ctx, accept, state.preview.invite, state.previewUrl, state.preview.k));
     return wrap;
   }
 
@@ -123,10 +126,14 @@ async function scanView(ctx) {
       const parsed = new URL(u);
       // A link to this app carrying an invite: take the invite out of it.
       const inner = new URLSearchParams(parsed.hash.split("?")[1] || "").get("invite");
-      const target = inner || u;
-      const invite = await readInvite(target);
-      state.previewUrl = target;
-      state.preview = { url: target, invite };
+      // An in-person code: keep its root kid, and send the link without the fragment.
+      const target = new URL(inner || u);
+      const k = new URLSearchParams(target.hash.slice(1)).get("k");
+      target.hash = "";
+      const plain = target.href;
+      const invite = await readInvite(plain);
+      state.previewUrl = plain;
+      state.preview = { url: plain, invite, k: k && /^sha256:[A-Za-z0-9_-]{43}$/.test(k) ? k : null };
       ctx.redraw();
     } catch (x) {
       err.textContent = x instanceof TypeError ? "Not a link." : x.status === 410 ? "This invite is used up or expired." : x.status === 404 ? "No invite at that link." : x.message;
@@ -158,7 +165,7 @@ async function scanView(ctx) {
   return wrap;
 }
 
-function previewCard(ctx, accept, inv, url) {
+function previewCard(ctx, accept, inv, url, k) {
   const f = accept.fields || {};
   const viewOptions = f.view?.options || [];
   state.acceptView = viewOptions.some((o) => o.value === state.acceptView) ? state.acceptView : viewOptions[0]?.value;
@@ -174,7 +181,8 @@ function previewCard(ctx, accept, inv, url) {
       h("div", { class: "preview-head" }, avatar(theirName, photoUrl(inv.card), "lg"),
         h("div", { class: "text" }, h("div", { class: "name" }, inv.name || theirName),
           theirName && theirName !== inv.name ? h("div", { class: "sub" }, theirName) : null,
-          inv.expires ? h("div", { class: "sub" }, timeEl(inv.expires, "Expires")) : null)),
+          inv.expires ? h("div", { class: "sub" }, timeEl(inv.expires, "Expires")) : null,
+          k ? h("div", { class: "sub mono", "data-k": k }, icon("key"), " ", k.slice(7, 19)) : null)),
       inv.note ? h("p", { class: "note-quote", style: { margin: "0 18px 16px" } }, inv.note) : null,
       cardLines(inv.card)),
     h("section", { class: "section" },
@@ -193,6 +201,7 @@ function previewCard(ctx, accept, inv, url) {
         state.preview = null;
         state.previewUrl = "";
         const id = r.data?.id || (r.location || "").split("/").pop();
+        if (id && k) keepInPerson(ctx, id, k);
         ctx.go(id ? `#/c/${encodeURIComponent(id)}` : "#/");
       } catch (x) {
         const fe = x instanceof HostError ? x.fieldErrors() : {};

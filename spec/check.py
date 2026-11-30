@@ -74,6 +74,10 @@ LISTS_ALWAYS = {
     "owner-vouches": {"vouches"},
     "owner-vouch": {"chain", "views"},
 }
+# Lists inside an object member, by (resource type, member): a single item is still a list.
+LISTS_NESTED = {
+    ("owner-connection", "theirs"): {"vouches"},
+}
 LISTS_MAYBE = {
     "owner-connection": {"was"},
     "owner-connection-summary": {"was"},
@@ -175,10 +179,10 @@ def typed(name: str, text: str, rtype: str | None):
     return text
 
 
-def read_members(scope: Tag, rtype: str | None, base: str, top: bool) -> dict:
+def read_members(scope: Tag, rtype: str | None, base: str, top: bool, member: str | None = None) -> dict:
     """Read the members in one scope: a resource (top=True) or an object member."""
     always = LISTS_ALWAYS.get(rtype, set()) if top else set()
-    lists = always | (LISTS_MAYBE.get(rtype, set()) if top else set())
+    lists = always | (LISTS_MAYBE.get(rtype, set()) if top else LISTS_NESTED.get((rtype, member), set()))
     out: dict = {}
     for el in scoped_members(scope):
         name = el["data-member"]
@@ -203,7 +207,7 @@ def read_value(el: Tag, rtype: str | None, base: str, name: str):
             raise ValueError(f"member {name}: no h-card parsed")
         return items[0]  # rule 7
     if any(True for _ in scoped_members(el)):
-        return read_members(el, rtype, base, top=False)  # rule 4: an object
+        return read_members(el, rtype, base, top=False, member=name)  # rule 4: an object
     return typed(name, scalar_text(el), rtype)  # rule 3
 
 

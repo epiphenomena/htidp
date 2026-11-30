@@ -111,6 +111,35 @@ def test_add_view_update_remove(alice, bob, visitor, request):
     clear(alice)
 
 
+def theirs_vouches(c, conn):
+    return c.refetch(conn)["theirs"].get("vouches")
+
+
+def test_theirs_vouches(alice, bob, request):
+    """Decision 123 (21 §5.2, 12 §7): Bob's host reads Alice's side's vouches and shows the flat
+    list, as served, on Bob's connection as theirs.vouches; it goes when the link goes."""
+    o = keyed.keyed(alice)
+    keyed.keyed(bob)
+    clear(alice)
+    p = flows.connect_pair(alice, bob, request.node.name)
+    keyed.wait_theirs_keys(bob, p.b, lambda k: k["root-kid"] == o.person.kid, what="Alice's key set at Bob's host")
+    assert theirs_vouches(bob, p.b) is None, "no vouches link, no theirs.vouches"
+
+    three = chain_of_3(o)
+    add(alice, three, views=[p.view["id"]])
+    got = flows.poll(lambda: theirs_vouches(bob, p.b) == three or None, 60,
+                     what="theirs.vouches at Bob's host after changed")
+    assert got
+    _, one = chain_of_1(o, role="Support")
+    add(alice, one, views=[p.view["id"]])
+    flows.poll(lambda: (lambda v: v is not None and sorted(v) == sorted(one + three) and len(v) == 4 or None)(
+        theirs_vouches(bob, p.b)), 60, what="both chains in theirs.vouches")
+
+    clear(alice)
+    flows.poll(lambda: theirs_vouches(bob, p.b) is None or None, 60,
+               what="theirs.vouches gone once Alice's side has no vouches link")
+
+
 def test_refused_chains(alice):
     o = keyed.keyed(alice)
     clear(alice)

@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"regexp"
 	"strconv"
 )
 
@@ -510,11 +511,89 @@ func (a *App) answerSigned(acct, id string, ans *Answer) bool {
 	return false
 }
 
-// afterSide200 reads keys after any 200 of their side (20 section 8.1). Unlocked.
+// afterSide200 reads keys after any 200 of their side (20 section 8.1), then vouches (decision
+// 123). Unlocked.
 func (a *App) afterSide200(acct, id string, body []byte) {
 	if href := keysLink(body); href != "" {
 		a.fetchKeys(acct, id, href)
 	}
+	a.fetchVouches(acct, id, linkOf(body, "vouches"))
+}
+
+var vouchForm = regexp.MustCompile(`^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]{86}$`)
+
+// fetchVouches is decision 123: it holds their side's flat list of vouches for the owner's
+// client, which checks every chain itself (21 section 5.2). Only once a key set is held; cleared
+// when the side has no vouches link. The host checks the shape of the list, not the chains.
+// Unlocked.
+func (a *App) fetchVouches(acct, id, href string) {
+	a.mu.Lock()
+	c := a.st.connAny(acct, id)
+	if c == nil || c.heldKeys() == nil {
+		a.mu.Unlock()
+		return
+	}
+	pk := c.pk()
+	if href == "" {
+		if len(pk.Vouches) > 0 || pk.VouchesHref != "" || pk.VouchesETag != "" {
+			pk.Vouches, pk.VouchesHref, pk.VouchesETag = nil, "", ""
+			a.st.putConn(c)
+		}
+		a.mu.Unlock()
+		return
+	}
+	etag := ""
+	if pk.VouchesHref == href {
+		etag = pk.VouchesETag
+	}
+	sign := a.signer(acct)
+	a.mu.Unlock()
+	ans, err := a.f.Signed(a.ctx, sign, http.MethodGet, href, nil, etag)
+	if err != nil || ans.Status != 200 {
+		return
+	}
+	var m struct {
+		Type    string `json:"type"`
+		Vouches []any  `json:"vouches"`
+	}
+	if json.Unmarshal(ans.Body, &m) != nil || m.Type != "vouches" || m.Vouches == nil || len(m.Vouches) > 24 {
+		return
+	}
+	flat := make([]string, 0, len(m.Vouches))
+	for _, v := range m.Vouches {
+		s, ok := v.(string)
+		if !ok || len(s) > 2048 || !vouchForm.MatchString(s) {
+			return
+		}
+		flat = append(flat, s)
+	}
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if c = a.st.connAny(acct, id); c == nil {
+		return
+	}
+	held := c.heldKeys()
+	if held == nil || (held.Lists(mayCard, now()) && !checkResponse(ans.Header, 200, ans.Body, ans.FinalURL, held, now())) {
+		return
+	}
+	pk = c.pk()
+	pk.Vouches, pk.VouchesHref, pk.VouchesETag = flat, href, ans.Header.Get("ETag")
+	if len(flat) == 0 {
+		pk.Vouches = nil
+	}
+	a.st.putConn(c)
+}
+
+// linkOf is the href of a link in a JSON body, or "".
+func linkOf(body []byte, name string) string {
+	var m map[string]any
+	if json.Unmarshal(body, &m) != nil {
+		return ""
+	}
+	links, _ := m["links"].(map[string]any)
+	l, _ := links[name].(map[string]any)
+	h, _ := l["href"].(string)
+	return h
 }
 
 // ---------------------------------------------------------------------------------------------

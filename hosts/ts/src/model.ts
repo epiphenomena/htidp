@@ -349,6 +349,7 @@ export function connActions(c: ConnRow): Set<string> {
 /** What the owner's connection shows of level 2, worked out ahead (keyed.ts, connLevel2). */
 export interface ConnKeys {
   keys: Record<string, unknown>;
+  vouches: string[] | null;
   verified: string;
   safety: string | null;
   verify: Fields;
@@ -360,6 +361,7 @@ export function connRes(base: string, c: ConnRow, entries: EntryRow[], views: Vi
   const shown = connActions(c);
   const t = theirs(c, false);
   if (l2) t.keys = l2.keys;
+  if (l2?.vouches) t.vouches = l2.vouches;
   const all: Res["actions"] = {
     approve: { href: `${self}/approve`, fields: {} },
     share: {

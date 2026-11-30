@@ -19,18 +19,195 @@ SIZES = {"phone": (390, 844), "desktop": (1280, 800)}
 problems = []
 
 
+# Level 2: the organisation's file is answered inside the browser (context.route); nothing leaves.
+ORG_URL = "https://acme.example/.well-known/htidp-org"
+DOC = {"name": "lease.txt", "mimeType": "text/plain", "buffer": b"Lease, 14 Elm St, version 2.\n"}
+# Accounts on Bob's host that set up keys, one for each pass, for the set-up screens.
+FRESH = ["c", "d", "e", "g"]
+
+
 def watch(page):
     page.on("console", lambda m: m.type == "error" and problems.append(f"console: {m.text}"))
     page.on("pageerror", lambda e: problems.append(f"pageerror: {e}"))
-    page.on("request", lambda r: r.url.startswith(("http://127.0.0.1", "data:", "blob:")) or problems.append(f"third party: {r.url}"))
+    page.on("request", lambda r: r.url.startswith(("http://127.0.0.1", "data:", "blob:")) or r.url == ORG_URL
+            or problems.append(f"third party: {r.url}"))
 
 
-def sign_in(page, base, token):
+def sign_in(page, base, token, wait=".contact-row"):
     page.goto(APP + "#/signin")
     page.fill("input[name=base]", base)
     page.fill("input[name=token]", token)
     page.click("button[type=submit]")
-    page.wait_for_selector(".contact-row")
+    page.wait_for_url("**/#/")
+    if wait:
+        page.wait_for_selector(wait)
+
+
+def serve_org(ctx, body):
+    ctx.route(ORG_URL, lambda route: route.fulfill(status=200, body=body,
+              headers={"Content-Type": "application/json", "Access-Control-Allow-Origin": "*"}))
+
+
+def set_up_keys(page, device, tag=None):
+    """Sets up keys from the keys page; shoots each step when tag is given. Returns the phrase."""
+    page.goto(APP + "#/keys")
+    page.wait_for_selector("text=Set up keys")
+    if tag:
+        shoot(page, "13-keys-none", tag)
+    page.click("a:has-text('Set up keys')")
+    page.wait_for_selector(".words li span >> nth=23")
+    words = page.locator(".words li span").all_text_contents()
+    if tag:
+        shoot(page, "14-keys-words", tag)
+    page.click("button:has-text('Next')")
+    page.wait_for_selector(".fields-3 input >> nth=2")
+    for inp in page.locator(".fields-3 input").all():
+        inp.fill(words[int(inp.get_attribute("name").split("-")[1]) - 1])
+    page.fill("input[name=device]", device)
+    if tag:
+        shoot(page, "15-keys-check", tag)
+    page.click("button:has-text('Publish')")
+    page.wait_for_selector(f".key-row:has-text('{device}')")
+    if tag:
+        shoot(page, "16-keys", tag)
+    return " ".join(words)
+
+
+def add_vouch(page, token):
+    page.goto(APP + "#/vouches")
+    page.wait_for_selector("textarea[name=chain]")
+    page.fill("textarea[name=chain]", token)
+    for box in page.locator("form .check-row").all():
+        box.click()
+    page.click("button:has-text('Add')")
+    page.wait_for_selector(".vouch-row")
+
+
+def issue(page, subject, role):
+    page.select_option("select[name=subject]", label=subject)
+    page.fill("input[name=role]", role)
+    page.click("button:has-text('Issue vouch')")
+    page.wait_for_selector("[data-vouch]")
+    token = page.text_content("[data-vouch]").strip()
+    page.evaluate("document.querySelector('[data-vouch]').closest('.issued').remove()")
+    return token
+
+
+def level2_seed(browser):
+    """Keys for Alice and Bob, an organisation that vouches for both, and a bundle Bob signed."""
+    ctx = browser.new_context(viewport={"width": 390, "height": 844})
+    page = ctx.new_page()
+    watch(page)
+    sign_in(page, BOB, "b")
+    bob_phrase = set_up_keys(page, "iPhone 15")
+    sign_in(page, ALICE, "a")
+    set_up_keys(page, "ThinkPad")
+    page.goto(APP + "#/org")
+    page.fill("input[name=domain]", "acme.example")
+    page.click("button:has-text('Make root')")
+    page.click("button:has-text('Done')")
+    with page.expect_download() as dl:
+        page.click("button:has-text('Download htidp-org')")
+    org_file = Path(dl.value.path()).read_bytes()
+    serve_org(ctx, org_file)
+    mine = issue(page, "Me", "Support")
+    # Bob's key set reaches Alice's host by the connection.
+    for _ in range(60):
+        page.goto(APP + "#/org")
+        page.wait_for_selector("select[name=subject]")
+        if page.locator("select[name=subject] option", has_text="Bob Okafor").count():
+            break
+        page.wait_for_timeout(1000)
+    bobs = issue(page, "Bob Okafor", "Architect")
+    add_vouch(page, mine)
+    sign_in(page, BOB, "b")
+    add_vouch(page, bobs)
+    page.goto(APP + "#/sign")
+    page.set_input_files("input[name=file]", DOC)
+    page.fill("textarea[name=statement]", "Signed for the lease file.")
+    with page.expect_download() as dl:
+        page.click("button:has-text('Sign and download')")
+    bundle = Path(dl.value.path()).read_bytes()
+    ctx.close()
+    return bob_phrase, org_file, bundle
+
+
+def level2_shots(page, tag, n, bob_phrase, bundle):
+    # Set up keys, on an account that has none.
+    sign_in(page, BOB, FRESH[n], wait=None)
+    set_up_keys(page, "Pixel 8", tag)
+    # Bob adds this device from his phrase.
+    sign_in(page, BOB, "b")
+    page.goto(APP + "#/keys")
+    page.wait_for_selector("text=Add this device")
+    page.click("a:has-text('Add this device')")
+    page.wait_for_selector("input[name=w24]")
+    words = bob_phrase.split(" ")
+    page.fill("input[name=w1]", " ".join(words[:9]))
+    page.locator("input[name=w10]").press_sequentially(words[9][:2])
+    page.wait_for_timeout(200)
+    shoot(page, "17-keys-phrase", tag)
+    page.fill("input[name=w1]", bob_phrase)
+    page.click("button:has-text('Next')")
+    page.wait_for_selector("input[name=device]")
+    device = {"phone-light": "iPad", "desktop-light": "MacBook", "phone-dark": "Pixel 7", "desktop-dark": "Office PC"}[tag]
+    page.fill("input[name=device]", device)
+    shoot(page, "18-keys-device", tag)
+    page.click("button:has-text('Publish')")
+    page.wait_for_selector(f".key-row:has-text('{device}')")
+    shoot(page, "19-keys-devices", tag)
+    # Alice sees Bob's keys: the badge, the changed devices, and (made up here) a QR mismatch.
+    sign_in(page, ALICE, "a")
+    page.click(".contact-row:has-text('Bob Okafor')")
+    page.wait_for_selector(".keys-section")
+    page.evaluate("""() => {
+      const raw = localStorage.getItem('htidp.current');
+      let acct; try { acct = JSON.parse(raw); } catch { acct = raw; }
+      const id = location.hash.split('/')[2];
+      localStorage.setItem(`htidp.inperson.${acct}.${id}`, JSON.stringify({ kid: 'sha256:' + 'Q'.repeat(43), mismatch: true }));
+    }""")
+    for _ in range(40):
+        page.reload()
+        page.wait_for_selector(".keys-section")
+        if page.locator("[data-changes]").count():
+            break
+        page.wait_for_timeout(1000)
+    shoot(page, "20-contact-keys", tag)
+    page.click(".keys-section button:has-text('Verify')")
+    page.wait_for_selector("dialog[open]")
+    shoot(page, "21-contact-verify", tag)
+    page.keyboard.press("Escape")
+    page.goto(APP + "#/sign")
+    page.wait_for_selector("input[name=bundle]")
+    page.set_input_files("input[name=bundle]", {"name": "lease.txt.htidp.json", "mimeType": "application/json", "buffer": bundle})
+    page.set_input_files("input[name=document]", DOC)
+    page.click("button:has-text('Check')")
+    page.wait_for_selector("[data-result]")
+    shoot(page, "22-sign-checked", tag)
+    page.set_input_files("input[name=document]", {**DOC, "buffer": b"Lease, 14 Elm St, version 3.\n"})
+    page.click("button:has-text('Check')")
+    page.wait_for_selector("[data-result=refused]")
+    shoot(page, "23-sign-refused", tag)
+    page.goto(APP + "#/vouches")
+    page.wait_for_selector(".vouch-row")
+    shoot(page, "24-vouches", tag)
+    page.goto(APP + "#/org")
+    page.wait_for_selector("input[name=domain]")
+    shoot(page, "25-org-new", tag)
+    page.fill("input[name=domain]", "lin.example")
+    page.click("button:has-text('Make root')")
+    page.wait_for_selector(".words li >> nth=23")
+    shoot(page, "26-org-words", tag)
+    page.click("button:has-text('Done')")
+    page.wait_for_selector("select[name=subject]")
+    page.select_option("select[name=subject]", label="Bob Okafor")
+    page.fill("input[name=role]", "Partner")
+    page.click("button:has-text('Issue vouch')")
+    page.wait_for_selector("[data-vouch]")
+    shoot(page, "27-org-issued", tag)
+    page.goto(APP + "#/keys")
+    page.wait_for_selector("text=Add this device")
+    shoot(page, "28-keys-not-added", tag)
 
 
 def settle(page):
@@ -55,11 +232,14 @@ def main():
     with sync_playwright() as p:
         browser = p.chromium.launch()
         alice_invite = None
+        bob_phrase, org_file, bundle = level2_seed(browser)
+        n = 0
         for scheme in ("light", "dark"):
             for size, (w, h) in SIZES.items():
                 tag = f"{size}-{scheme}"
                 ctx = browser.new_context(viewport={"width": w, "height": h}, color_scheme=scheme,
                                           device_scale_factor=2 if size == "phone" else 1)
+                serve_org(ctx, org_file)
                 page = ctx.new_page()
                 watch(page)
                 page.goto(APP)
@@ -108,6 +288,8 @@ def main():
                     print("\n".join(problems))
                     raise
                 shoot(page, "12-connect-preview", tag)
+                level2_shots(page, tag, n, bob_phrase, bundle)
+                n += 1
                 ctx.close()
         browser.close()
     for line in problems:

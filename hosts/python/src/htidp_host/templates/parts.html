@@ -84,6 +84,16 @@
       </details>
     </div>
 {% endif %}
+{% if t.vouches %}
+    <details>
+      <summary>Vouches on their side ({{ t.vouches | length }} links)</summary>
+      <ol>
+{% for v in t.vouches %}
+        <li>{{ member("vouches", v, "code") }}</li>
+{% endfor %}
+      </ol>
+    </details>
+{% endif %}
   </div>
 {% if c.verified %}
   <p>Verified: {{ member("verified", c.verified) }}.

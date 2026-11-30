@@ -230,6 +230,9 @@ interface PeerKeys {
   offered?: string;
   href?: string;
   etag?: string | null;
+  vouches?: string[];
+  "vouches-href"?: string;
+  "vouches-etag"?: string | null;
 }
 
 export const pkOf = (c: ConnRow): PeerKeys => (c.peer_keys ? (JSON.parse(c.peer_keys) as PeerKeys) : {});
@@ -323,10 +326,51 @@ export async function answerSigned(h: H, c: ConnRow, f: Fetched, o: Record<strin
   return false;
 }
 
-/** 20 §8.1: read `keys` after any 200 of the side. */
+/** 20 §8.1: read `keys` after any 200 of the side; then `vouches` (decision 123). */
 export async function afterSide200(h: H, c: ConnRow, o: Record<string, unknown> | null): Promise<void> {
   const href = linkHref(o, "keys");
   if (href) await fetchKeys(h, c, href);
+  await fetchVouches(h, c, linkHref(o, "vouches"));
+}
+
+const VOUCH_SHAPE = /^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]{86}$/;
+
+/**
+ * Decision 123: hold their side's flat list of vouches for the owner's client, which checks every
+ * chain itself (21 §5.2). Only once a key set is held; cleared when the side has no `vouches`
+ * link. The host checks the shape of the list, not the chains.
+ */
+export async function fetchVouches(h: H, c: ConnRow, href: string | null | undefined): Promise<void> {
+  let pk = pkOf(c);
+  const held = await keyset(pk.jws);
+  if (!held) return;
+  if (!href) {
+    if (pk.vouches || pk["vouches-href"] || pk["vouches-etag"]) {
+      delete pk.vouches;
+      delete pk["vouches-href"];
+      delete pk["vouches-etag"];
+      await savePk(h, c, pk);
+    }
+    return;
+  }
+  const etag = pk["vouches-href"] === href ? (pk["vouches-etag"] ?? null) : null;
+  const f = await safeFetch(h.net, href, { etag, signer: await signer(h, c.account) });
+  if (!f || f.status === 304) return;
+  const o = f.status === 200 ? jsonOf(f) : null;
+  if (!o || o.type !== "vouches" || !Array.isArray(o.vouches)) return;
+  const flat = o.vouches as unknown[];
+  if (flat.length > 24 || !flat.every((v) => typeof v === "string" && v.length <= 2048 && VOUCH_SHAPE.test(v))) return;
+  if (held.lists(K.CARD, nowSec()) && !(await K.checkResponse(f.headers, 200, f.raw, f.finalUrl, held, nowSec()))) return;
+  pk = { ...pkOf(c), "vouches-href": href, "vouches-etag": f.headers.get("etag") };
+  if (flat.length) pk.vouches = flat as string[];
+  else delete pk.vouches;
+  await savePk(h, c, pk);
+}
+
+export async function theirsVouches(c: ConnRow): Promise<string[] | null> {
+  const pk = pkOf(c);
+  if (!(await keyset(pk.jws))) return null;
+  return pk.vouches?.length ? pk.vouches : null;
 }
 
 // ---- checking signed requests (20 §8.2, §9.2 and §9.3) ----
@@ -446,6 +490,7 @@ export async function safetyNumberOf(h: H, c: ConnRow): Promise<string | null> {
 /** What the owner's connection resource shows of level 2 (12 §7), worked out ahead. */
 export interface ConnLevel2 {
   keys: Record<string, unknown>;
+  vouches: string[] | null;
   verified: string;
   safety: string | null;
   verify: Fields;
@@ -454,7 +499,10 @@ export interface ConnLevel2 {
 export async function connLevel2(h: H, c: ConnRow): Promise<ConnLevel2 | null> {
   const keys = await theirsKeys(c);
   if (!keys) return null;
-  return { keys, verified: c.verified || "no", safety: await safetyNumberOf(h, c), verify: await verifyFields(c) };
+  return {
+    keys, vouches: await theirsVouches(c), verified: c.verified || "no", safety: await safetyNumberOf(h, c),
+    verify: await verifyFields(c),
+  };
 }
 
 // ---- vouches (12 §10) ----

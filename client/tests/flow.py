@@ -34,6 +34,25 @@ APP_PORT, ALICE_PORT, BOB_PORT = 8110, 8111, 8112
 APP = f"http://127.0.0.1:{APP_PORT}/"
 ALICE, BOB = f"http://127.0.0.1:{ALICE_PORT}", f"http://127.0.0.1:{BOB_PORT}"
 SHOTS = Path(os.environ["FLOW_SHOTS"]) if os.environ.get("FLOW_SHOTS") else None
+# The organisation's file. The test answers it from inside the browser (context.route), so no
+# request leaves the machine; the off-box check lets this one URL through.
+ORG_URL = "https://acme.example/.well-known/htidp-org"
+
+# Draws the invite QR on a canvas and reads it back with the vendored jsQR.
+READ_QR = """async () => {
+  const svg = document.querySelector('.qr[data-keyed] svg');
+  const img = new Image();
+  img.src = URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(svg)], { type: 'image/svg+xml' }));
+  await img.decode();
+  const c = document.createElement('canvas');
+  c.width = c.height = 600;
+  const g = c.getContext('2d');
+  g.fillStyle = '#fff'; g.fillRect(0, 0, 600, 600); g.drawImage(img, 50, 50, 500, 500);
+  if (!self.jsQR) await new Promise((ok, no) => {
+    const s = document.createElement('script'); s.src = 'vendor/jsQR.js'; s.onload = ok; s.onerror = no; document.head.append(s);
+  });
+  return self.jsQR(g.getImageData(0, 0, 600, 600).data, 600, 600)?.data;
+}"""
 
 
 def start():
@@ -91,7 +110,8 @@ def main():
                 page = ctx.new_page()
                 page.on("console", lambda m: m.type == "error" and problems.append(f"console: {m.text}"))
                 page.on("pageerror", lambda e: problems.append(f"pageerror: {e}"))
-                page.on("request", lambda r: r.url.startswith(("http://127.0.0.1", "data:", "blob:")) or problems.append(f"third party: {r.url}"))
+                page.on("request", lambda r: r.url.startswith(("http://127.0.0.1", "data:", "blob:")) or r.url == ORG_URL
+                        or problems.append(f"third party: {r.url}"))
                 page.goto(APP + "#/signin")
                 page.fill("input[name=base]", base)
                 page.fill("input[name=token]", token)
@@ -171,6 +191,141 @@ def main():
             expect(alice.locator(".contact-row", has_text="Bob Flow")).to_contain_text("Ended", timeout=40000)
             if SHOTS:
                 alice.screenshot(path=str(SHOTS / "flow-alice-end.png"))
+
+            # -- level 2
+            def set_up_keys(page, device):
+                page.goto(APP + "#/keys")
+                page.click("a:has-text('Set up keys')")
+                expect(page.locator(".words li span")).to_have_count(24)
+                words = page.locator(".words li span").all_text_contents()
+                assert len(words) == 24, words
+                page.click("button:has-text('Next')")
+                expect(page.locator(".fields-3 input")).to_have_count(3)
+                for inp in page.locator(".fields-3 input").all():
+                    inp.fill(words[int(inp.get_attribute("name").split("-")[1]) - 1])
+                page.fill("input[name=device]", device)
+                page.click("button:has-text('Publish')")
+                published(page, device)
+                return " ".join(words)
+
+            def published(page, device):
+                """Waits for the device on the keys page, or fails with the form's error."""
+                row, err = page.locator(".key-row", has_text=device), page.locator(".error-text:visible")
+                expect(row.or_(err)).to_be_visible()
+                assert not err.count(), err.text_content()
+                assert page.url.endswith("#/keys"), page.url
+
+            step = "L2: Alice and Bob set up keys"
+            phrase = set_up_keys(alice, "Phone")
+            set_up_keys(bob, "Desk")
+
+            step = "L2: Alice's QR carries her root kid; the link does not"
+            alice.goto(APP + "#/connect/show")
+            alice.click(".segmented label:has-text('Basic')")
+            alice.click("button:has-text('Make invite')")
+            expect(alice.locator(".qr[data-keyed]")).to_be_visible()
+            plain = alice.text_content("[data-invite-url]").strip()
+            assert "#" not in plain, plain
+            scanned = alice.evaluate(READ_QR)
+            assert scanned and scanned.startswith(plain + "#k=sha256:"), (scanned, plain)
+
+            step = "L2: Bob scans it and accepts"
+            bob.goto(APP + "#/connect/scan")
+            bob.fill("input[aria-label='Invite link']", scanned)
+            bob.click("button:has-text('Preview')")
+            expect(bob.locator("[data-k]")).to_be_visible()
+            bob.click("button:has-text('Connect with Alice Flow')")
+            bob.wait_for_url("**/#/c/*")
+            bob_conn = bob.url
+
+            step = "L2: Bob's side verifies in person when Alice's key set arrives"
+            expect(bob.locator("[data-verified]")).to_contain_text("Met in person", timeout=40000)
+            expect(bob.locator(".alarm")).to_have_count(0)
+
+            step = "L2: safety numbers match"
+            alice.goto(APP + "#/")
+            alice.click(".contact-row:not(.is-ended):has-text('Bob Flow')")
+            alice.wait_for_url("**/#/c/*")
+            alice_conn = alice.url
+            expect(alice.locator("[data-safety-number]")).to_be_visible(timeout=40000)
+            expect(alice.locator("[data-verified]")).to_contain_text("Not verified")
+            a_sn = alice.get_attribute("[data-safety-number]", "data-safety-number")
+            b_sn = bob.get_attribute("[data-safety-number]", "data-safety-number")
+            assert a_sn == b_sn and len(a_sn.split(" ")) == 12, (a_sn, b_sn)
+
+            step = "L2: Alice signs a file"
+            doc = {"name": "terms.txt", "mimeType": "text/plain", "buffer": b"Terms, version 3.\n"}
+            alice.goto(APP + "#/sign")
+            alice.set_input_files("input[name=file]", doc)
+            alice.fill("textarea[name=statement]", "I agree to these terms.")
+            with alice.expect_download() as dl:
+                alice.click("button:has-text('Sign and download')")
+            assert dl.value.suggested_filename == "terms.txt.htidp.json", dl.value.suggested_filename
+            bundle = Path(dl.value.path()).read_bytes()
+
+            step = "L2: Bob checks it"
+            bob.goto(APP + "#/sign")
+            bob.set_input_files("input[name=bundle]", {"name": "terms.txt.htidp.json", "mimeType": "application/json", "buffer": bundle})
+            bob.set_input_files("input[name=document]", doc)
+            bob.click("button:has-text('Check')")
+            result = bob.locator("[data-result]")
+            expect(result).to_have_attribute("data-result", "verified")
+            expect(result).to_contain_text("Signed by Alice Flow")
+            expect(result).to_contain_text("I agree to these terms.")
+            bob.set_input_files("input[name=document]", {**doc, "buffer": b"Terms, version 4.\n"})
+            bob.click("button:has-text('Check')")
+            expect(result).to_have_attribute("data-result", "refused")
+            expect(result).to_contain_text("Not this document")
+
+            step = "L2: Alice makes an organisation and writes its file"
+            alice.goto(APP + "#/org")
+            alice.fill("input[name=domain]", "acme.example")
+            alice.click("button:has-text('Make root')")
+            expect(alice.locator(".words li")).to_have_count(24)
+            alice.click("button:has-text('Done')")
+            with alice.expect_download() as dl:
+                alice.click("button:has-text('Download htidp-org')")
+            org_file = Path(dl.value.path()).read_bytes()
+            for page in (alice, bob):
+                page.context.route(ORG_URL, lambda route: route.fulfill(status=200, body=org_file,
+                                   headers={"Content-Type": "application/json", "Access-Control-Allow-Origin": "*"}))
+
+            step = "L2: the organisation vouches for Alice, and she shows it in Basic"
+            alice.select_option("select[name=subject]", label="Me")
+            alice.fill("input[name=role]", "Support")
+            alice.click("button:has-text('Issue vouch')")
+            token = alice.text_content("[data-vouch]").strip()
+            alice.goto(APP + "#/vouches")
+            alice.fill("textarea[name=chain]", token)
+            alice.click("form label.check-row:has-text('Basic')")
+            alice.click("button:has-text('Add')")
+            expect(alice.locator(".vouch-row", has_text="acme.example")).to_contain_text("Basic")
+
+            step = "L2: Bob sees the badge"
+            bob.goto(bob_conn)
+            expect(bob.locator(".hero .badge.vouch")).to_contain_text("acme.example vouches: Support, until", timeout=40000)
+
+            step = "L2: Alice recovers on a second device and revokes the first"
+            alice2 = person(ALICE, "a")
+            alice2.goto(APP + "#/keys")
+            expect(alice2.locator(".kv:has(.k:text-is('This device'))")).to_contain_text("Not added")
+            alice2.click("a:has-text('Add this device')")
+            alice2.fill("input[name=w1]", phrase)
+            alice2.click("button:has-text('Next')")
+            alice2.fill("input[name=device]", "Laptop")
+            alice2.locator(".share-rows li", has_text="Phone").locator(".switch").click()
+            alice2.click("button:has-text('Publish')")
+            published(alice2, "Laptop")
+            expect(alice2.locator(".key-row", has_text="Phone")).to_have_count(0)
+            alice.goto(APP + "#/keys")
+            expect(alice.locator(".kv:has(.k:text-is('This device'))")).to_contain_text("Revoked")
+
+            step = "L2: Bob sees the device revoked"
+            bob.goto(bob_conn)
+            expect(bob.locator("[data-changes]")).to_contain_text("Revoked Phone", timeout=40000)
+            expect(bob.locator("[data-verified]")).to_contain_text("Met in person")
+            if SHOTS:
+                bob.screenshot(path=str(SHOTS / "flow-bob-keys.png"), full_page=True)
             browser.close()
     except Exception as e:
         print(f"FAIL at {step}: {e}")
@@ -185,7 +340,9 @@ def main():
     if problems:
         print("FAIL: " + "; ".join(problems))
         return 1
-    print("PASS: invite, preview, accept, both listed, installable, offline list, share toggle, refresh, end, seen ended; no console errors, no third-party requests")
+    print("PASS: invite, preview, accept, both listed, installable, offline list, share toggle, refresh, end, seen ended; "
+          "level 2: keys set up, QR with root kid, verified in person, safety numbers equal, sign and check, "
+          "org vouch badge, recover and revoke seen; no console errors, no third-party requests")
     return 0
 
 

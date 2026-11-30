@@ -9,6 +9,10 @@ import connect from "./screens/connect.js";
 import mycard from "./screens/mycard.js";
 import invites from "./screens/invites.js";
 import account from "./screens/account.js";
+import keys from "./screens/keys.js";
+import sign from "./screens/sign.js";
+import vouches from "./screens/vouches.js";
+import org from "./screens/org.js";
 
 const POLL_MS = 15000;
 
@@ -19,6 +23,10 @@ const routes = [
   [/^#\/card$/, mycard, "card"],
   [/^#\/invites$/, invites, "invites"],
   [/^#\/account$/, account, "account"],
+  [/^#\/keys(?:\/(setup|recover))?$/, keys, "account"],
+  [/^#\/sign$/, sign, "account"],
+  [/^#\/vouches$/, vouches, "account"],
+  [/^#\/org$/, org, "account"],
   [/^#\/signin$/, signin, null],
 ];
 

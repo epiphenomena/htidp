@@ -673,6 +673,9 @@ class Host(Keyed):
         held = self.theirs_keys_json(conn)
         if held:
             theirs["keys"] = held
+            vouches = self.theirs_vouches_json(conn)
+            if vouches:
+                theirs["vouches"] = vouches
         out = {"type": "owner-connection", "id": conn["id"], "state": conn["state"], "name": conn["name"],
                "theirs": theirs}
         if held:

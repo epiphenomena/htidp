@@ -1,12 +1,14 @@
 // The service worker keeps the app shell, so the app opens offline. It never caches what a host
 // says: the app keeps that itself (js/api.js), and every request to a host goes to the network.
-const SHELL = "htidp-shell-v1";
+const SHELL = "htidp-shell-v2";
 const FILES = [
   "./", "index.html", "app.css", "manifest.webmanifest",
   "js/main.js", "js/api.js", "js/ui.js", "js/card.js", "js/parts.js", "js/qr.js",
+  "js/jose.js", "js/keys.js", "js/seal.js", "js/keystore.js", "js/mykeys.js", "js/contactkeys.js",
   "js/screens/signin.js", "js/screens/contacts.js", "js/screens/contact.js", "js/screens/connect.js",
   "js/screens/mycard.js", "js/screens/invites.js", "js/screens/account.js",
-  "vendor/qrcode.mjs", "vendor/jsQR.js",
+  "js/screens/keys.js", "js/screens/sign.js", "js/screens/vouches.js", "js/screens/org.js",
+  "vendor/qrcode.mjs", "vendor/jsQR.js", "vendor/bip39-english.txt",
   "icons/icon.svg", "icons/icon-192.png", "icons/icon-512.png", "icons/maskable-192.png", "icons/maskable-512.png",
   "icons/apple-touch-icon.png",
 ];

@@ -249,6 +249,7 @@ Members of `theirs`:
 | `summary` | string: one line about them, made by the host; in a summary only | 12 §7 |
 | `photo`   | URL: their card's first `https` photo; in a summary only | 12 §7 |
 | `keys`    | object: their key set as held. Level 2.        | 12 §7 |
+| `vouches` | list of vouch JWSs: their side's `vouches`, as last fetched; not checked. Level 2. | 12 §7 |
 
 Members of `theirs.keys`: `jws`, `seq` (integer), `root-kid`, `conflict` and `offered` (each a
 key set JWS) (12 §7).
@@ -350,7 +351,7 @@ A page writes every scalar member as text (00 §4). A reader knows the rest from
 | integer                     | `uses-left` (`owner-invite`); `status`, `peer-status` (error); `seq` (`owner-keys`, `theirs.keys`) |
 | boolean                     | `review` (`owner-invite`); `one-sided` (`owner-connection`, `owner-connection-summary`) |
 | list, always carried        | `entries` (`owner-card`, `owner-view`, `owner-view-summary`); `views` (`owner-views`); `invites` (`owner-invites`); `connections` (`owner-connections`); `also`, `except` (`owner-connection`); `entries`, `views`, `connections`, `vouches` (`export`); `vouches` (`vouches`, `owner-vouches`); `chain`, `views` (`owner-vouch`) |
-| list, may be absent         | `was` (`owner-connection`, `owner-connection-summary`); `errors` (error)     |
+| list, may be absent         | `was` (`owner-connection`, `owner-connection-summary`); `errors` (error); `theirs.vouches` (`owner-connection`) |
 
 An always-carried list with no elements in a page is the empty list; a list that may be absent
 is absent (00 §4, rule 5). Inside a card, the microformats2 parsing rules apply instead.

@@ -253,6 +253,15 @@ and that the last subject is the owner's root kid. It need not fetch the domain.
 make a vouch good, and it cannot forge one, since every link is signed by a root it does not
 hold.
 
+A side's URL is secret to the owner's host, and a side sends no CORS header, so the client cannot
+read the peer's `vouches` itself. The owner's host reads it for the client: once it holds a key
+set for the connection, after any `200` of their side it reads the side's `vouches` link as it
+reads `keys` (20, section 8.1), with `If-None-Match`, and with the response signature checked
+when the held key set lists a `card` host key (20, section 9.4). It keeps the list only when it is
+a list of at most 24 compact JWSs (three base64url parts, the last 86 characters) of at most
+2,048 bytes each, and keeps nothing for an empty list, and shows it as `theirs.vouches` on the
+owner's connection (12, section 7). It drops the list when their side no longer shows the link.
+
 The client that shows a vouch checks all of section 4.3 itself, the organisation file
 included, against the root of the key set it holds for the connection (20, section 8.3). Only
 then does it show "acme.example vouches: Support, until 2027-03-01". The host's word is never

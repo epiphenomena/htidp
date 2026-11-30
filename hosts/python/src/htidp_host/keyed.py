@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 
 from . import keys as K
 from .fetch import Answer, FetchFailed, url_allowed
@@ -35,6 +36,9 @@ def keyset(jws) -> KeySet | None:
             _sets.clear()
         _sets[jws] = ks
     return ks
+
+
+VOUCH_SHAPE = re.compile(r"[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]{86}")
 
 
 def link_href(data, name: str) -> str | None:
@@ -251,10 +255,53 @@ class Keyed:
         return False
 
     async def after_side_200(self, conn: dict, data) -> None:
-        """20, section 8.1: read `keys` after any 200 of the side."""
+        """20, section 8.1: read `keys` after any 200 of the side; then `vouches` (decision 123)."""
         href = link_href(data, "keys")
         if href:
             await self.fetch_keys(conn, href)
+        await self.fetch_vouches(conn, link_href(data, "vouches"))
+
+    async def fetch_vouches(self, conn: dict, href: str | None) -> None:
+        """Decision 123: hold their side's flat list of vouches for the owner's client, which checks
+        every chain itself (21, section 5.2). Only once a key set is held; cleared when the side
+        has no `vouches` link. The host checks the shape of the list, not the chains."""
+        pk = dict(conn.get("peer_keys") or {})
+        held = keyset(pk.get("jws"))
+        if held is None:
+            return
+        if not href or not url_allowed(href, self.config.dev):
+            if any(name in pk for name in ("vouches", "vouches-href", "vouches-etag")):
+                for name in ("vouches", "vouches-href", "vouches-etag"):
+                    pk.pop(name, None)
+                self.save(conn, peer_keys=pk)
+            return
+        etag = pk.get("vouches-etag") if pk.get("vouches-href") == href else None
+        try:
+            answer = await self.get_from(conn["account"], href, etag)
+        except FetchFailed:
+            return
+        if answer.status == 304:
+            return
+        data = answer.json() if answer.status == 200 else None
+        if not (isinstance(data, dict) and data.get("type") == "vouches" and isinstance(data.get("vouches"), list)):
+            return
+        flat = data["vouches"]
+        if len(flat) > 24 or not all(isinstance(v, str) and len(v) <= 2048 and VOUCH_SHAPE.fullmatch(v) for v in flat):
+            return
+        if held.lists(K.CARD, self.now()) and not K.check_response(
+                answer.headers, 200, answer.body, answer.url, held, self.now()):
+            return
+        pk = dict(conn.get("peer_keys") or {})
+        pk.update({"vouches": flat, "vouches-href": href, "vouches-etag": answer.headers.get("etag")})
+        if not flat:
+            pk.pop("vouches")
+        self.save(conn, peer_keys=pk)
+
+    def theirs_vouches_json(self, conn: dict) -> list | None:
+        pk = conn.get("peer_keys") or {}
+        if keyset(pk.get("jws")) is None:
+            return None
+        return pk.get("vouches") or None
 
     # ------------------------------------------------------------------------------------------
     # Checking signed requests (20, sections 8.2, 9.2 and 9.3)

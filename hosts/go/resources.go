@@ -226,6 +226,9 @@ func (a *App) connRes(c *Conn, entries []*Entry, views []*View) *Res {
 	keyed := c.heldKeys() != nil
 	if keyed {
 		t.Put("keys", theirsKeys(c))
+		if len(c.PeerKeys.Vouches) > 0 {
+			t.Put("vouches", c.PeerKeys.Vouches)
+		}
 	}
 	r.Members.Put("theirs", t)
 	if keyed {

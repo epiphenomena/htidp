@@ -2,6 +2,8 @@
 import { h, icon, avatar, toast, sheet, confirmSheet, field, busy, timeEl } from "../ui.js";
 import { values, photoUrl, vcard, linkFor, showEntry, PROP_LABEL } from "../card.js";
 import { top, viewPicker, cardLines, badgeFor, displayName, isEnded } from "../parts.js";
+import { myKeys } from "../mykeys.js";
+import { contactKeys } from "../contactkeys.js";
 
 export default async function contact(ctx, idParam) {
   const id = decodeURIComponent(idParam);
@@ -44,6 +46,11 @@ export default async function contact(ctx, idParam) {
     subs.length ? h("p", { class: "sub" }, subs.join(" · ")) : null,
     h("div", { class: "badges" }, badgeFor(conn)),
     quick.length && !isEnded(conn) ? h("div", { class: "quick" }, quick) : null);
+
+  // -- keys (level 2)
+  const myKeySet = conn.theirs?.keys ? await myKeys(ctx).catch(() => null) : null;
+  const keyed = await contactKeys(ctx, conn, myKeySet, after);
+  hero.querySelector(".badges").append(...keyed.badges);
 
   // -- their card
   const refresh = acts.refresh ? h("button", { type: "button", class: "btn quiet" }, icon("refresh"), "Refresh") : null;
@@ -117,7 +124,9 @@ export default async function contact(ctx, idParam) {
   const page = h("div", null,
     top("", { back: "#/" }),
     hero,
+    keyed.alarms.length ? h("div", { class: "alarms" }, keyed.alarms) : null,
     h("div", { class: "split-contact" }, theirPanel, sharePanel),
+    keyed.section,
     manage.length ? h("section", { class: "section" }, h("div", { class: "section-head" }, h("h3", null, "Connection")),
       h("div", { class: "row-actions" }, manage),
       h("p", { class: "meta-plain" }, timeEl(conn.created, conn.state === "pending" ? "Asked" : "Connected"))) : null);

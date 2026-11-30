@@ -363,6 +363,7 @@ A **connection**, at the `self` of its summary:
 | `card`    | card   | no       | Their card as last fetched; for a visitor, the card they left.   |
 | `fetched` | time   | no       | When their side last answered `200` or `304`; for a visitor, when they left the card. |
 | `keys`    | object | no       | Level 2: their key set as held (20, section 8.3), below. Absent until one is held. |
+| `vouches` | list of JWSs | no | Level 2: the flat list of their side's `vouches` resource (21, section 5.1) as last fetched. Present only with `keys`; absent when their side shows no `vouches` link. The host has checked its shape, not the chains: the client checks every chain (21, section 5.2). |
 
 `theirs.keys`:
 

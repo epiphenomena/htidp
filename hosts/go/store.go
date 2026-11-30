@@ -344,6 +344,10 @@ type PeerKeys struct {
 	Offered  string `json:"offered,omitempty"`
 	Href     string `json:"href,omitempty"`
 	ETag     string `json:"etag,omitempty"`
+	// Decision 123: their side's vouches, as last fetched.
+	Vouches     []string `json:"vouches,omitempty"`
+	VouchesHref string   `json:"vouches-href,omitempty"`
+	VouchesETag string   `json:"vouches-etag,omitempty"`
 }
 
 type Theirs struct {

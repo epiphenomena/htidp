@@ -67,6 +67,12 @@ export default async function account(ctx) {
     h("div", { class: "panel" },
       h("div", { class: "kv" }, h("span", { class: "k" }, "Name"), h("span", { class: "v" }, owner.name || "", " ", rename)),
       h("div", { class: "kv" }, h("span", { class: "k" }, "Host"), h("span", { class: "v mono" }, me.base))),
+    owner.links?.keys ? h("section", { class: "section" }, h("div", { class: "section-head" }, h("h3", null, "Keys")),
+      h("div", { class: "panel" },
+        navRow("#/keys", "key", "Keys"),
+        navRow("#/sign", "sign", "Sign"),
+        owner.links?.vouches ? navRow("#/vouches", "shield", "Vouches") : null,
+        navRow("#/org", "org", "Organisation"))) : null,
     exp || imp ? h("section", { class: "section" }, h("div", { class: "section-head" }, h("h3", null, "Data")),
       h("div", { class: "row-actions" }, exp, imp)) : null,
     h("section", { class: "section" }, h("div", { class: "section-head" }, h("h3", null, "Accounts"),
@@ -75,4 +81,8 @@ export default async function account(ctx) {
     h("section", { class: "section" }, signOut));
   page.dataset.title = "Account";
   return page;
+}
+
+function navRow(href, ico, label) {
+  return h("a", { class: "acct-row", href }, icon(ico, "lead"), h("span", { class: "text" }, h("span", null, label)), icon("chevron", "tick"));
 }

@@ -613,6 +613,37 @@ Decided while writing:
      said nothing of vouches across a new root. *Why:* every peer would refuse it at `subject`,
      so showing it only costs bytes; dropping it silently would hide from the owner which
      organisations to ask again. Found writing the Python host (step 8a). (12 §10)
+123. **The owner's host reads the peer's `vouches` and shows it as `theirs.vouches`.** A side's
+     URL is secret to the host and sends no CORS header, so the client could not read the list
+     itself; the spec had no way to get it to the screen. The host reads it as it reads `keys`,
+     checks the response signature when the held key set lists a `card` host key, and keeps
+     at most 24 compact JWSs of at most 2,048 bytes; it does not check the chains. `check.py`
+     learned that a nested member may be a list (`LISTS_NESTED`). Found writing the client
+     (step 9); fixed in all three hosts with a suite test, `test_theirs_vouches`. (21 §5.2; 12 §7)
+124. **The client keeps private keys in IndexedDB, one record per account and one per
+     organisation root, every key a non-extractable CryptoKey.** The phrase is never stored.
+     *Why:* the browser can use the keys and nothing, the page included, can read them back.
+125. **"Keep the root on this device" starts checked.** *Why:* without it, adding a device or
+     revoking one asks for the phrase again; a person who wants the root only on paper unticks
+     it. (20 §4, §5)
+126. **The client lists its host's key for 365 days, and lists it afresh at a publish when it is
+     missing or ends within 30 days.** *Why:* the spec caps it at 366; a year leaves a day
+     spare, and any publish in the last month renews it. (20 §6)
+127. **The last key set seen for a contact is kept in the browser (`localStorage`, per account
+     and connection), and the change from it is shown until the reader accepts it.** *Why:* "new device", "revoked
+     device" and "conflict" are about what this reader last saw, which the host does not know.
+     (20 §8.3)
+128. **A vouch's check, organisation file included, is cached for an hour.** *Why:* it matches the
+     file's own cache (101) and keeps a contact list from fetching every domain on each draw.
+129. **The `k` from an in-person QR code is kept per connection until the key set arrives, then
+     compared once.** Equal: the client posts `verify` with `in-person`. Not equal: the alarm,
+     and nothing is posted. (20 §10.1)
+130. **Recovery refuses a phrase whose root is not the published one ("Wrong phrase").** *Why:* a
+     mistyped phrase that happens to checksum would otherwise publish a new root and ask every
+     contact to verify again.
+131. **The client never sends `new-root`.** *Why:* a new root costs every contact a new
+     verification; this client has no screen that asks for that on purpose, so it cannot happen
+     by accident. The publish function takes the flag for a later screen.
 
 ## Where the brief was changed, and why
 
@@ -663,6 +694,15 @@ Step 7b (`bearings/steps/07b-spec-vouch-sign-seal.md`) is changed in two places:
     so the vector shows it opening too: Alice's laptop, her new phone, and Bob's phone. (98;
     23 §8)
 
+Step 9 (`bearings/steps/09-client-level2.md`) is changed in two places:
+
+14. **One request off 127.0.0.1.** The brief asks for no request off the box, and also for an
+    organisation served at `/.well-known/htidp-org`. The org file must sit on its domain over
+    HTTPS, so the browser tests answer `https://acme.example/.well-known/htidp-org` from a
+    Playwright route, and the off-box check allows that one URL. Nothing leaves the machine.
+15. **The bundle is `<file>.htidp.json`.** The brief names it `.htidp-signed.json`; the spec
+    says `.htidp.json` (22 §7), and the spec wins.
+
 ## Known to be thin
 
 - A leaked side URL lets its holder read the card, end the connection, and take it over with
@@ -684,9 +724,18 @@ Step 7b (`bearings/steps/07b-spec-vouch-sign-seal.md`) is changed in two places:
 - Sealing has no forward secrecy and is not deniable; `ct` gives away the statement's length.
   (98; 23 §1, §10)
 - A sealed payload has no size cap until level 3. (117)
-- The Python host takes and shows vouches, checking their shape only, as 21 §5.2 says. Nothing
-  yet checks a whole chain against an organisation file on a live peer; the client does that in
-  step 9, and the suite does not serve `/.well-known/htidp-org`.
+- Hosts take and show vouches, checking their shape only, as 21 §5.2 says. The client checks
+  whole chains (step 9), but only the browser tests serve `/.well-known/htidp-org`, from a
+  route; the suite does not.
+- The client's sorting of a new key set (lower, same, conflict, higher, new root) is tested
+  against spec/vectors/seq.json in `vectors.html`, but the conflict and offered-root alarms
+  are not drawn in any browser test or by hand. The QR mismatch alarm in the screenshots is
+  made by editing the stored `k`.
+- Sealing is a client module with vector tests and no screen.
+- The demo organisation's private root sits in the browser's IndexedDB like a person's. A real
+  organisation would keep it off line.
+- An account's keys live in one browser. Clearing site data loses the device key, and the
+  phrase is the only way back.
 - A stolen root lets the thief race the owner on `seq` wherever the thief can publish. Peers see a
   conflict; the only remedy is a new root, which every contact must verify again. (92; 20 §11)
 - A host can serve an old key set to a peer that never saw a newer one, and can withhold a new

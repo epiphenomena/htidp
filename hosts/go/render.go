@@ -177,6 +177,12 @@ func writeMember(b *strings.Builder, name string, v any) {
 			b.WriteString(`<data ` + dm + ` value="` + esc(s) + `">` + esc(s) + `</data>`)
 		}
 		b.WriteString("</p>\n")
+	case []string:
+		b.WriteString(`<p>` + esc(labelOf(name)) + ":</p>\n<ol>\n")
+		for _, s := range x {
+			b.WriteString(`<li><code ` + dm + `>` + esc(s) + "</code></li>\n")
+		}
+		b.WriteString("</ol>\n")
 	case Obj:
 		b.WriteString(`<div class="obj" ` + dm + `>` + "\n")
 		writeMembers(b, x)
