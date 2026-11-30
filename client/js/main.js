@@ -13,12 +13,19 @@ import keys from "./screens/keys.js";
 import sign from "./screens/sign.js";
 import vouches from "./screens/vouches.js";
 import org from "./screens/org.js";
+import messages from "./screens/messages.js";
+import conversation from "./screens/conversation.js";
+import requests from "./screens/requests.js";
+import { watchEvents } from "./events.js";
 
 const POLL_MS = 15000;
 
 const routes = [
   [/^#\/?$/, contacts, "contacts"],
   [/^#\/c\/([^/]+)$/, contact, "contacts"],
+  [/^#\/m$/, messages, "messages"],
+  [/^#\/m\/([^/]+)$/, conversation, "messages"],
+  [/^#\/requests$/, requests, "messages"],
   [/^#\/connect(?:\/(show|scan))?(?:\?(.*))?$/, connect, "connect"],
   [/^#\/card$/, mycard, "card"],
   [/^#\/invites$/, invites, "invites"],
@@ -76,6 +83,7 @@ function frame(current, content, wide) {
     h("div", { class: "brand" }, h("img", { src: "icons/icon.svg", alt: "" }), "HTIDP"),
     h("nav", { "aria-label": "Main" },
       navLink("#/", "contacts", "Contacts", current),
+      owner?.links?.events ? navLink("#/m", "messages", "Messages", current) : null,
       navLink("#/connect", "connect", "Connect", current),
       navLink("#/card", "card", "My card", current),
       navLink("#/invites", "invites", "Invites", current),
@@ -119,8 +127,11 @@ async function draw({ keepScroll = false } = {}) {
     app.replaceChildren(content);
   } else {
     const wide = content?.dataset?.wide === "true";
-    app.replaceChildren(frame(tab, content, wide));
+    const f = frame(tab, content, wide);
+    if (content?.dataset?.fill === "true") f.querySelector("main").classList.add("fill");
+    app.replaceChildren(f);
   }
+  watchEvents(host);
   document.title = (content?.dataset?.title ? content.dataset.title + " · " : "") + "HTIDP";
   if (keepScroll) window.scrollTo(0, y);
   else if (changedPage) {
@@ -176,6 +187,9 @@ setInterval(poll, POLL_MS);
 window.addEventListener("focus", poll);
 document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") poll(); });
 window.addEventListener("online", poll);
+// A notice from the event stream: check now what the screen was drawn from.
+window.addEventListener("htidp:notice", () => poll());
+window.addEventListener("htidp:open", () => poll());
 window.addEventListener("hashchange", () => draw());
 window.addEventListener("unhandledrejection", (e) => {
   if (e.reason instanceof HostError) { e.preventDefault(); toast(e.reason.message, "error"); }

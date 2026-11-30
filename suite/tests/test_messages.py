@@ -64,6 +64,35 @@ def test_conversation_both_ways(pair):
     p.alice.get(M.by_id(M.conversation(p.alice, p.a), reply["id"])["links"]["self"]["href"])
 
 
+def test_summary_last_message(pair):
+    """12 §7 (decision 182): a connection summary carries the `messages` link and, once the
+    conversation has one, its newest message; the list's ETag follows it."""
+    p = pair
+    _both(p)
+
+    def summary(c, conn):
+        return flows.connections(c).item("connections", id=conn["id"])
+
+    a0 = summary(p.alice, p.a)
+    assert a0.link("messages") == p.alice.refetch(p.a).link("messages"), \
+        "the summary's messages link is the connection's"
+    assert "last-message" not in a0, "no last-message while the conversation is empty"
+    before = p.alice.request("GET", flows.connections(p.alice).url, accept=JSON).headers.get("etag")
+
+    page = M.wait_send(p.alice, p.a, what="Alice's send")
+    post = M.plain("A list row.")
+    M.send(p.alice, page, post)
+    mine = M.by_id(M.conversation(p.alice, p.a), post["id"])
+    lm = summary(p.alice, p.a)["last-message"]
+    assert lm == {"seq": mine["seq"], "at": mine["at"], "direction": "out"}
+    after = p.alice.request("GET", flows.connections(p.alice).url, accept=JSON).headers.get("etag")
+    assert after != before, "the list's ETag changes with a message sent"
+
+    theirs = M.wait_message(p.bob, p.b, post["id"], what="Alice's message in Bob's conversation")
+    lm = summary(p.bob, p.b)["last-message"]
+    assert lm == {"seq": theirs["seq"], "at": theirs["at"], "direction": "in"}
+
+
 def test_policy(pair, visitor):
     """30 §2.1 and §3: may-send false hides the inbox and the peer loses send; urgency narrows."""
     p = pair

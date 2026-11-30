@@ -2,6 +2,7 @@
 import { h, icon, toast, sheet, confirmSheet, field } from "../ui.js";
 import { PROPS, PROP_LABEL, ADR_PARTS, ADR_LABEL, entryText, showEntry } from "../card.js";
 import { top } from "../parts.js";
+import { policyPanel } from "../policy.js";
 
 const INPUT = { tel: "tel", email: "email", url: "url", photo: "url", impp: "url" };
 const HINT = { tel: "+15555550100", email: "name@example.org", url: "https://", photo: "https://", impp: "xmpp:name@example.org", bday: "YYYY-MM-DD or --MM-DD" };
@@ -29,7 +30,10 @@ export default async function mycard(ctx) {
     vs.map((v) => h("th", { scope: "col" }, h("button", { type: "button", title: "Rename or remove", onclick: () => viewSheet(v).then((r) => {
       if (!r) return;
       if (r.remove) confirmSheet(`Remove the view ${v.name}?`, "Remove").then((yes) => yes && run(ctx.host.act(v.actions.remove), "Removed"));
-      else if (r.name && r.name !== v.name) run(ctx.host.act(v.actions.update, { name: r.name }));
+      else run((async () => {
+        if (r.name && r.name !== v.name) await ctx.host.act(v.actions.update, { name: r.name });
+        if (r.policy && v.actions?.policy) await ctx.host.act(v.actions.policy, r.policy);
+      })(), r.policy ? "Saved" : null);
     }) }, v.name))));
   const order = [...PROPS, ...[...new Set(entries.map((e) => e.property))].filter((p) => !PROPS.includes(p))];
   const body = [];
@@ -143,8 +147,12 @@ function viewSheet(view) {
   return sheet(view ? view.name : "New view", (form, close) => {
     const name = h("input", { type: "text", name: "name", value: view?.name || "", maxlength: 40, required: true });
     const save = h("button", { type: "submit", class: "btn primary" }, view ? "Save" : "Make view");
-    save.addEventListener("click", (e) => { e.preventDefault(); if (name.value.trim()) close({ name: name.value.trim() }); });
-    form.append(field("Name", name), h("div", { class: "sheet-foot" },
+    let policy = null;
+    save.addEventListener("click", (e) => { e.preventDefault(); if (name.value.trim()) close({ name: name.value.trim(), policy }); });
+    const pol = view?.actions?.policy
+      ? h("div", { class: "sheet-policy" }, h("h4", null, "Messages"), policyPanel(view.actions.policy, view, (b) => { policy = b; }, { live: false }))
+      : null;
+    form.append(field("Name", name), pol, h("div", { class: "sheet-foot" },
       view?.actions?.remove ? h("button", { type: "button", class: "btn danger", onclick: async () => {
         close({ remove: true });
       } }, "Remove view") : null,

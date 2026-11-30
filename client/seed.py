@@ -6,9 +6,13 @@
     uv run --script client/seed.py [alice-base] [others-base]
 
 Alice (http://127.0.0.1:8101, token a) ends up with contacts in every state: connected,
-renamed, to approve, pending on their side, one-sided, and ended. Run it once on fresh hosts.
+renamed, to approve, pending on their side, one-sided, and ended. At level 3 she also has a plain
+conversation with Carol, two contact form notes, a push subscription and digest times. Run it
+once on fresh hosts.
 """
+import secrets
 import sys
+import time
 
 import httpx
 
@@ -121,6 +125,50 @@ def conn_with(o, name):
     return o.get(c["links"]["self"]["href"])
 
 
+def say(o, other, text, urgency="digest"):
+    """A plain message: no one has keys yet. shots.py sends the sealed ones from the browser."""
+    for _ in range(30):
+        conn = conn_with(o, other)
+        msgs = o.get(conn["links"]["messages"]["href"])
+        if "send" in msgs["actions"]:
+            break
+        # The peer's inbox and policy come with a fetch of their side.
+        if "refresh" in conn["actions"]:
+            o.act(conn["actions"]["refresh"])
+        time.sleep(1)
+    o.act(msgs["actions"]["send"], {"id": secrets.token_urlsafe(16), "kind": "text", "urgency": urgency, "text": text})
+
+
+def level3(people):
+    """Messages, policies, the contact form, a push subscription and digest times. Skipped below level 3."""
+    alice, bob, carol = people["alice"], people["bob"], people["carol"]
+    if "events" not in alice.owner["links"]:
+        return
+    # Friends may send files and interrupt, both ways.
+    for o in (alice, bob):
+        view = o.get(next(v for v in o.list("views")["views"] if v["name"] == "Friends")["links"]["self"]["href"])
+        o.act(view["actions"]["policy"], {"may-send": True, "kinds": ["text", "file"], "urgency": "interrupt"})
+    say(carol, "Alice Moreno", "Could you look at my brakes on Saturday? They squeal on hills.")
+    say(alice, "Carol Nguyen", "Bring it by at ten. It is probably the pads.")
+    say(carol, "Alice Moreno", "Ten works. Thank you!")
+    say(carol, "Alice Moreno", "Should I bring the old pads if I still have them?")
+    # The contact form, with two notes from strangers.
+    form = alice.list("contact-form")
+    form = alice.act(form["actions"]["update"], {"on": True}) or alice.list("contact-form")
+    public = httpx.get(form["url"], headers={"Accept": "application/json"}).json()
+    for body in ({"name": "Priya Shah", "email": "priya@shah.example",
+                  "message": "We met at the bike swap. You said you had a spare 700c wheel."},
+                 {"name": "Tom Becker", "tel": "+15125550171",
+                  "message": "Do you fix cargo bikes? Mine needs a new chain and a look at the hub."}):
+        httpx.post(public["actions"]["send"]["href"], headers={"Accept": "application/json"}, json=body).raise_for_status()
+    # A push subscription from another device, to list (its endpoint goes nowhere), and digest times.
+    pushes = alice.list("pushes")
+    alice.act(pushes["actions"]["add"], {"endpoint": "http://127.0.0.1:9/push/laptop", "name": "Laptop",
+                                         "p256dh": "BGLHTXNpNOgrc8R6Fjh6Rmy-Qfc4qF6qc8jJdNTNB-SzhgsjxeYfbkghAuDBTnFzu2vndm0s5kUmrwt54szuY0A",
+                                         "auth": "8u8TpCRrZDsvo5ZbABVnmQ"})
+    alice.act(alice.owner["actions"]["digest"], {"digest-times": ["08:00", "18:00"], "zone": "America/Chicago"})
+
+
 def main():
     people = {k: seed_person(k) for k in PEOPLE}
     alice = people["alice"]
@@ -145,6 +193,7 @@ def main():
     alice.act(conn_with(alice, "Carol Nguyen")["actions"]["rename"], {"petname": "Carol (clinic)"})
     invite(alice, "Work", uses=25, expires=604800, note="Trade fair")
     invite(alice, "Friends", uses=1, expires=86400)
+    level3(people)
     for c in alice.list("connections")["connections"]:
         theirs = c.get("theirs") or {}
         print(f"{c.get('petname') or theirs.get('name') or c['id']:<18} {c['state']:<8} theirs={theirs.get('state')} one-sided={c['one-sided']}")

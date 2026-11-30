@@ -751,7 +751,9 @@ export class App implements H {
 
   async showConns(req: Request, acct: AccountRow): Promise<Response> {
     const conns = await all<ConnRow>(this.db, "select * from connections where account = ? and listed = 1 order by created desc, rowid desc", acct.name);
-    return this.show(req, connsRes(this.ob, conns, await viewsOf(this.db, acct.name)), acct);
+    const last = await all<{ conn: string; seq: number; at: number; direction: string }>(this.db,
+      "select conn, seq, at, direction from messages m where account = ? and seq = (select max(seq) from messages where conn = m.conn)", acct.name);
+    return this.show(req, connsRes(this.ob, conns, await viewsOf(this.db, acct.name), new Map(last.map((m) => [m.conn, m]))), acct);
   }
 
   async connResOf(acct: AccountRow, id: string): Promise<{ r: Res; entries: EntryRow[] }> {

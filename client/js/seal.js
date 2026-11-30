@@ -1,9 +1,9 @@
 // Sealed payloads (23): HPKE base mode, single shot, DHKEM(X25519, HKDF-SHA256), HKDF-SHA256,
 // AES-128-GCM (RFC 9180 sections 4, 5.1 and 7.1), built from WebCrypto, which has no HPKE.
-// No screen uses it until level 3.
+// Messages (30) are sealed here too: a signed message, the file box, and the receiver's checks.
 
-import { Refused, S, b64u, unb64u, utf8, concat, isObj, isStr, isKid, randomBytes } from "./jose.js";
-import { readSigned, signStatement } from "./keys.js";
+import { Refused, S, b64u, unb64u, utf8, concat, isObj, isStr, isKid, randomBytes, sha256 } from "./jose.js";
+import { readSigned, signStatement, signMessage } from "./keys.js";
 
 export const HEAD = "X25519-HKDF-SHA256-AES-128-GCM";
 export const SEAL_INFO = utf8("htidp sealed");
@@ -91,7 +91,11 @@ export async function hpkeOpen(skR, pkR, enc, ct, info, aad) {
 // 23 section 5: a statement by this device, sealed to every device of every key set given
 // (recipients' and the sender's own). keySets are payloads read by readKeySet.
 export async function seal(device, signerKid, text, toRoots, keySets) {
-  const token = await signStatement(device, signerKid, text, { to: toRoots });
+  return sealToken(await signStatement(device, signerKid, text, { to: toRoots }), keySets);
+}
+
+// 23 section 5 for any signed JWS: one wrap per device of the key sets, each device once.
+export async function sealToken(token, keySets) {
   const contentKey = randomBytes(16);
   const iv = randomBytes(12);
   const ct = await aesSeal(contentKey, iv, utf8(token), utf8(HEAD));
@@ -111,6 +115,12 @@ export async function seal(device, signerKid, text, toRoots, keySets) {
 
 // 23 section 6, in its order. sealPrivate is a CryptoKey and sealPublic its raw public half.
 export async function openSealed(s, kid, sealPrivate, sealPublic, openerRoot, held, checkHead = true) {
+  const got = await openSealedAs(s, kid, sealPrivate, sealPublic, openerRoot, held, "statement", checkHead);
+  return { signer: got.signer, device: got.device, type: got.payload.type, text: got.payload.text };
+}
+
+// 23 section 6, reading the plaintext as the given kind of signed payload (22 section 6).
+export async function openSealedAs(s, kid, sealPrivate, sealPublic, openerRoot, held, kind, checkHead = true) {
   const raw = (v, n = null, least = 0) => {
     let out;
     try { out = unb64u(v); } catch { throw new Refused("form", "not base64url"); }
@@ -136,6 +146,65 @@ export async function openSealed(s, kid, sealPrivate, sealPublic, openerRoot, he
   const plaintext = await aesOpen(contentKey, iv, ct, utf8(s.head));
   if (!plaintext) throw new Refused("content");
   if (plaintext.some((b) => b > 0x7f)) throw new Refused("form", "the plaintext is not a compact JWS");
-  const got = await readSigned(new TextDecoder().decode(plaintext), "statement", held, null, openerRoot);
-  return { signer: got.signer, device: got.device, type: got.payload.type, text: got.payload.text };
+  return readSigned(new TextDecoder().decode(plaintext), kind, held, null, openerRoot);
+}
+
+// -- messages (30)
+
+export const FILE_AAD = utf8("htidp file");
+export const MAX_WRAPS = 32;
+export const MAX_FILE = 1048576;
+
+// A fresh message id: 16 random bytes, base64url (30 section 4.1).
+export const newId = () => b64u(randomBytes(16));
+
+// 30 section 4.3: the file box and the file member of the message, under a fresh file key.
+export async function sealFile(bytes, name, mediaType) {
+  if (bytes.length > MAX_FILE) throw new Error("1 MiB at most");
+  const key = randomBytes(16);
+  const iv = randomBytes(12);
+  const ct = await aesSeal(key, iv, bytes, FILE_AAD);
+  const file = { name, "media-type": mediaType || "application/octet-stream", size: bytes.length, sha256: b64u(await sha256(bytes)), key: b64u(key) };
+  return { file, box: { iv: b64u(iv), ct: b64u(ct) } };
+}
+
+// 30 section 6: the bytes of a box, or Refused("file") unless they open, are size long and hash right.
+export async function openFile(file, box) {
+  let bytes = null;
+  try {
+    const iv = unb64u(box.iv);
+    if (iv.length === 12) bytes = await aesOpen(unb64u(file.key), iv, unb64u(box.ct), FILE_AAD);
+  } catch { bytes = null; }
+  if (!bytes || bytes.length !== file.size || b64u(await sha256(bytes)) !== file.sha256) throw new Refused("file");
+  return bytes;
+}
+
+// 30 section 4.2: sign a message and seal it to every device of the key sets (the peer's and my
+// own), 32 wraps at most. body is {id, kind, text?, file?, fields?, retracts?}.
+export async function sealMessage(device, signerKid, toRoot, body, keySets) {
+  const n = new Set(keySets.flatMap((ks) => ks.devices.map((d) => d.kid))).size;
+  if (n > MAX_WRAPS) throw new Error(`${n} devices: 32 at most`);
+  const token = await signMessage(device, signerKid, [toRoot], body);
+  return sealToken(token, keySets);
+}
+
+// 30 section 6, in its order: open the seal, read a message signed by held's root, then the id,
+// the kind and, for a file, the box (given as {iv, ct}, or a function that fetches it). With box
+// LATER the file member comes back as signed, for openFile when the box is fetched.
+export const LATER = "later";
+export async function openMessage(post, kid, sealPrivate, sealPublic, openerRoot, held, box = null) {
+  const got = await openSealedAs(post.sealed, kid, sealPrivate, sealPublic, openerRoot, held, "message");
+  const p = got.payload;
+  if (p.id !== post.id) throw new Refused("id");
+  if (p.kind !== post.kind) throw new Refused("kind");
+  const out = { signer: got.signer, device: got.device, id: p.id, kind: p.kind, signed: p.signed };
+  for (const k of ["text", "fields", "retracts"]) if (k in p) out[k] = p[k];
+  if (p.file && box === LATER) {
+    out.file = { ...p.file };
+  } else if (p.file) {
+    const b = typeof box === "function" ? await box() : box;
+    if (!b) throw new Refused("file");
+    out.file = { name: p.file.name, "media-type": p.file["media-type"], size: p.file.size, bytes: await openFile(p.file, b) };
+  }
+  return out;
 }

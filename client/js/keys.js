@@ -358,6 +358,8 @@ export async function readSigned(token, kind, held, document = null, openerRoot 
     if (!(isText(p.name, 255) && isStr(mt) && mt.length >= 1 && mt.length <= 255 && /^[\x00-\x7f]*$/.test(mt)
           && isInt(p.size) && p.size >= 0 && p.size <= MAX_SEQ && isKey(p.sha256)
           && (!("statement" in p) || isText(p.statement, 1000)))) bad("a document member has the wrong form");
+  } else if (kind === "message") {
+    if (!checkMessage(p)) bad("a message member has the wrong form");
   } else {
     const about = p.about;
     if (!isText(p.text, 2000) || ("about" in p && !isText(about, 2048))) bad("a statement member has the wrong form");
@@ -393,6 +395,45 @@ export async function signStatement(device, signerKid, text, { about, to } = {})
   if (to) payload.to = to;
   payload.text = text;
   if (about) payload.about = about;
+  return makeJws(device.sign, device.kid, payload);
+}
+
+// -- messages (30 section 4)
+
+export const MESSAGE_ID_RE = /^[A-Za-z0-9_-]{22,64}$/;
+export const KIND_RE = /^[a-z][a-z0-9-]{0,31}$/;
+export const CARD_PROPS = ["name", "nickname", "org", "job-title", "tel", "email", "impp", "url", "adr", "bday", "note", "photo"];
+export const isId = (v) => isStr(v) && MESSAGE_ID_RE.test(v);
+
+// 30 section 4.2: the members of a message payload, beside 22's.
+function checkMessage(p) {
+  if (!Array.isArray(p.to) || !isId(p.id) || !isStr(p.kind) || !KIND_RE.test(p.kind)) return false;
+  if ("text" in p && !isText(p.text, 2000)) return false;
+  if ("file" in p) {
+    const f = p.file;
+    const mt = isObj(f) ? f["media-type"] : null;
+    if (!(isObj(f) && isText(f.name, 255) && isStr(mt) && mt.length >= 1 && mt.length <= 255 && /^[\x00-\x7f]*$/.test(mt)
+          && isInt(f.size) && f.size >= 0 && f.size <= 1048576 && isKey(f.sha256) && isStr(f.key))) return false;
+    try { if (unb64u(f.key).length !== 16) return false; } catch { return false; }
+  }
+  if ("fields" in p) {
+    const fs = p.fields;
+    if (!(Array.isArray(fs) && fs.length >= 1 && fs.length <= 12 && fs.every((x) => CARD_PROPS.includes(x))
+          && new Set(fs).size === fs.length)) return false;
+  }
+  if ("retracts" in p && !isId(p.retracts)) return false;
+  if (p.kind === "text" && !("text" in p)) return false;
+  if (p.kind === "file" && !("file" in p)) return false;
+  if (p.kind === "request" && !("fields" in p)) return false;
+  if (p.kind === "retract" && !("retracts" in p)) return false;
+  return true;
+}
+
+// 30 section 4.2: a message JWS by this device. body holds id, kind and text, file, fields or retracts.
+export async function signMessage(device, signerKid, to, body) {
+  const payload = { type: "message", signer: signerKid, to, id: body.id, kind: body.kind, signed: stamp() };
+  for (const k of ["text", "file", "fields", "retracts"]) if (body[k] != null) payload[k] = body[k];
+  if (!checkMessage(payload)) throw new Error("A message member has the wrong form.");
   return makeJws(device.sign, device.kid, payload);
 }
 

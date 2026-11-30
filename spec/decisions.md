@@ -812,6 +812,38 @@ Decided while writing:
      the host choose; 15 seconds is well inside the 30 a proxy needs, and ending at 25 makes the
      Python host behave as the Workers host must, so one client path is tested. (32 §4)
 
+### 2026-11-30 Step 12: what the level 3 client found
+
+182. **A connection summary carries `last-message` (`seq`, `at`, `direction`) and the
+     connection's `messages` link.** *Why:* the Messages tab lists conversations newest first
+     with the time of the last message; without these it needs a GET of every conversation on
+     every poll. A change of `delivery` alone leaves the summary as it was, so the list's `ETag`
+     does not churn while messages go out. All three hosts carry it, and the suite checks it.
+     (12 §7)
+183. **A retracted message shows "Retracted", not "withdrawn".** *Why:* the button that sends a
+     retract says "Retract"; the word on the other side should be the same one. (30 §4.4)
+184. **Unread is kept by the client: the highest `seq` read, per account and connection, in
+     the browser's local storage.** A conversation is unread when its `last-message` is `in` and
+     newer than that. *Why:* 30 leaves read state out of the protocol, and a host that tracked it
+     would need a write on every open. A second device shows the conversation unread again.
+     (30 §6)
+185. **A send is kept, body and all, until the host answers; a retry after a network error posts
+     the same bytes.** It is kept in memory, so a reload loses it. *Why:* 30 §5 makes the same id
+     with another body a `409`, and a sealed body made twice is never the same bytes. (30 §5;
+     12 §11)
+186. **The service worker names the sender from a copy of the account's contact names kept in
+     IndexedDB, for one account per browser: the one that last turned push on.** A notice for
+     another account, or for a connection not in the copy, says "New message". *Why:* the push
+     carries only a connection id, and a worker cannot read the page's cache or token.
+     (32 §2.1)
+187. **The client refetches what it shows each time the event stream opens, and on each
+     notice; the 15 second poll carries on beside it.** *Why:* 32 §4 sends no history, so a
+     notice that fell between two openings is found only by a fetch. (32 §4)
+188. **A view's message policy is set in the same sheet as its name, and posted after it.** A
+     contact's policy starts as "Use the view's"; turning that off copies the view's values so
+     nothing changes until the owner changes something. Blocking is "May send" off, with no
+     word to the peer. (30 §2.1; 12 §7)
+
 ## Where the brief was changed, and why
 
 The brief is `bearings/steps/01-spec-level-1.md`. In six places the specification does not do
@@ -920,7 +952,16 @@ the brief allowed either as long as all three hosts can serve it. (171; 32 §4)
   against spec/vectors/seq.json in `vectors.html`, but the conflict and offered-root alarms
   are not drawn in any browser test or by hand. The QR mismatch alarm in the screenshots is
   made by editing the stored `k`.
-- Sealing is a client module with vector tests and no screen.
+- The client seals and opens messages and files, and the browser flow runs a text, a file and a
+  retract between two keyed people on three host pairs. It does not draw a "Cannot open"
+  message in a browser test; the refusals are tested as vectors in `vectors.html` only.
+- The browser flow delivers a push through DevTools to a stubbed subscription, after opening
+  the host's real RFC 8291 body itself. No real push service is used, and tapping the
+  notification is not tested. (186)
+- The service worker names senders for one account per browser. (186)
+- A send that fails on the network waits in memory for Retry; a reload loses it, and the
+  message is not sent. (185)
+- Read state lives in one browser; a second device shows old messages as unread. (184)
 - The demo organisation's private root sits in the browser's IndexedDB like a person's. A real
   organisation would keep it off line.
 - An account's keys live in one browser. Clearing site data loses the device key, and the

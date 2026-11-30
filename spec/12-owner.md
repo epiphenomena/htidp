@@ -365,6 +365,7 @@ A **connection summary** is what a contacts list shows:
 | `theirs`    | object      | yes      | Cut down (below).                                             |
 | `was`       | list of URLs | no      | As on the connection.                                         |
 | `verified`  | string      | no       | As on the connection (level 2).                               |
+| `last-message` | object   | no       | Level 3: the newest message of the conversation (section 12), absent while it is empty: its `seq`, `at` and `direction`. |
 
 Its `theirs` holds `name`, `state`, `note` and `fetched` as the connection's `theirs` does, and
 two members made from their card in place of the card itself:
@@ -374,12 +375,14 @@ two members made from their card in place of the card itself:
 | `summary` | string | no       | One line about them, 1 to 120 code points, for a list row: for example their organisation and first phone number. The host makes it from their card; when the card gives nothing, it MAY use `theirs.note`. How the line is made is the host's choice, and a client shows it as it is. |
 | `photo`   | URL    | no       | The URL of the first `photo` of their card, when it is an `https` URL. |
 
-Its links are the connection's `self`, `side` and `peer`, shown when the connection shows them.
-They and `was` are carried so that a client can find a connection by its side (section 8)
-without a GET for each item. Its `actions` is `{}`.
+Its links are the connection's `self`, `side`, `peer` and `messages`, shown when the connection
+shows them. They and `was` are carried so that a client can find a connection by its side
+(section 8) without a GET for each item, and so that a list of conversations, with
+`last-message`, needs no GET for each item either. Its `actions` is `{}`.
 
 A summary changes whenever what it carries changes: a petname, a state, a fetch that changes
-their card, a move. The list's `ETag` changes with it.
+their card, a move, a message sent or taken. The list's `ETag` changes with it. A change of
+`delivery` on a message alone does not change the summary.
 
 A **connection**, at the `self` of its summary:
 

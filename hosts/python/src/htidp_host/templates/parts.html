@@ -241,13 +241,21 @@
 {% endfor %}
   </ul>
 {% endif %}
-{% if c.links.side or c.links.peer %}
+{% set lm = c["last-message"] %}
+{% if lm %}
+  <p data-member="last-message">Last message {{ member("seq", lm.seq) }}, {{ member("direction", lm.direction) }},
+    {{ when("at", lm.at) }}.</p>
+{% endif %}
+{% if c.links.side or c.links.peer or c.links.messages %}
   <ul>
 {% if c.links.side %}
     <li>Your side: <a rel="side" href="{{ c.links.side.href }}">{{ c.links.side.href }}</a></li>
 {% endif %}
 {% if c.links.peer %}
     <li>Their side: <a rel="peer" href="{{ c.links.peer.href }}">{{ c.links.peer.href }}</a></li>
+{% endif %}
+{% if c.links.messages %}
+    <li><a rel="messages" href="{{ c.links.messages.href }}">Messages</a></li>
 {% endif %}
   </ul>
 {% endif %}

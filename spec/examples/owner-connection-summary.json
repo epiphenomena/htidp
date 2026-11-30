@@ -12,10 +12,12 @@
     "fetched": "2026-12-02T10:40:00Z"
   },
   "was": ["https://a.example/c/p7Qm2VxK9sJd4LwT8nRb6g"],
+  "last-message": { "seq": 41, "at": "2026-12-08T08:55:02Z", "direction": "in" },
   "links": {
     "self": { "href": "https://n.example/me/connections/k1" },
     "side": { "href": "https://n.example/c/Jr5tW8mQz2Kc7XnB4vLy9D" },
-    "peer": { "href": "https://b.example/c/Xh5cN1tGy8Wq3ZfB7mKa2Q" }
+    "peer": { "href": "https://b.example/c/Xh5cN1tGy8Wq3ZfB7mKa2Q" },
+    "messages": { "href": "https://n.example/me/connections/k1/messages" }
   },
   "actions": {}
 }

@@ -1,5 +1,5 @@
 # /// script
-# dependencies = ["playwright", "httpx"]
+# dependencies = ["playwright", "httpx", "cryptography"]
 # ///
 """The connect flow, end to end, through the client in a headless browser.
 
@@ -10,13 +10,21 @@ Starts its own two hosts (alice on 8111, bob on 8112, data in memory) and serves
 `--alice ts` puts Alice on the Workers host. The ports do not touch client/dev.sh's. Fails on any console error, any page error, or
 any request that leaves 127.0.0.1.
 """
+import base64
+import json
 import os
+import re
 import subprocess
 import sys
+import threading
 import time
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 import httpx
+from cryptography.hazmat.primitives import hashes, hmac, serialization
+from cryptography.hazmat.primitives.asymmetric import ec
+from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from playwright.sync_api import expect, sync_playwright
 
 CLIENT = Path(__file__).resolve().parent.parent
@@ -54,10 +62,82 @@ READ_QR = """async () => {
   return self.jsQR(g.getImageData(0, 0, 600, 600).data, 600, 600)?.data;
 }"""
 
+# -- push, without a push service. The browser's subscribe is stubbed to answer an endpoint served
+# here, with a key pair made here; the host's RFC 8291 push lands on that endpoint, is opened
+# below, and handed to the service worker by DevTools (ServiceWorker.deliverPushMessage).
+PUSH_PORT = 8113
+PUSH_URL = f"http://127.0.0.1:{PUSH_PORT}/push/bob"
+PUSHED: list[bytes] = []
+
+
+class PushSink(BaseHTTPRequestHandler):
+    def do_POST(self):
+        PUSHED.append(self.rfile.read(int(self.headers.get("Content-Length") or 0)))
+        self.send_response(201)
+        self.send_header("Content-Length", "0")
+        self.end_headers()
+
+    def log_message(self, *args):
+        pass
+
+
+def b64u(b: bytes) -> str:
+    return base64.urlsafe_b64encode(b).rstrip(b"=").decode()
+
+
+def _hmac(key: bytes, data: bytes) -> bytes:
+    h = hmac.HMAC(key, hashes.SHA256())
+    h.update(data)
+    return h.finalize()
+
+
+class PushDevice:
+    """The browser's half of Web Push: a P-256 key pair and a 16-byte secret."""
+
+    def __init__(self):
+        self.key = ec.generate_private_key(ec.SECP256R1())
+        self.public = self.key.public_key().public_bytes(serialization.Encoding.X962, serialization.PublicFormat.UncompressedPoint)
+        self.auth = os.urandom(16)
+
+    def open(self, body: bytes) -> bytes:
+        """RFC 8291 with RFC 8188 aes128gcm, one record."""
+        salt, idlen = body[:16], body[20]
+        as_public, ct = body[21:21 + idlen], body[21 + idlen:]
+        shared = self.key.exchange(ec.ECDH(), ec.EllipticCurvePublicKey.from_encoded_point(ec.SECP256R1(), as_public))
+        ikm = _hmac(_hmac(self.auth, shared), b"WebPush: info\x00" + self.public + as_public + b"\x01")[:32]
+        prk = _hmac(salt, ikm)
+        cek = _hmac(prk, b"Content-Encoding: aes128gcm\x00\x01")[:16]
+        nonce = _hmac(prk, b"Content-Encoding: nonce\x00\x01")[:12]
+        plain = AESGCM(cek).decrypt(nonce, ct, None).rstrip(b"\x00")
+        assert plain.endswith(b"\x02"), "last record delimiter"
+        return plain[:-1]
+
+    def stub(self) -> str:
+        """An init script: PushManager answers this device, kept per tab in sessionStorage."""
+        return """(() => {
+  const un = (s) => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0));
+  const make = () => ({ endpoint: %s, getKey: (n) => un(n === 'auth' ? %s : %s).buffer,
+    unsubscribe: async () => { sessionStorage.removeItem('stub-push'); return true; } });
+  PushManager.prototype.subscribe = async function () { sessionStorage.setItem('stub-push', '1'); return make(); };
+  PushManager.prototype.getSubscription = async function () { return sessionStorage.getItem('stub-push') ? make() : null; };
+})();""" % (json.dumps(PUSH_URL), json.dumps(b64u(self.auth)), json.dumps(b64u(self.public)))
+
+
+def until(page, check, timeout=20.0, what="a condition"):
+    """Waits in the page's own clock until check() is true."""
+    end = time.monotonic() + timeout
+    while time.monotonic() < end:
+        got = check()
+        if got:
+            return got
+        page.wait_for_timeout(200)
+    raise AssertionError(f"timed out waiting for {what}")
+
 
 def start():
     procs = []
-    for port, acct, kind in ((ALICE_PORT, "alice:a", KINDS["alice"]), (BOB_PORT, "bob:b", KINDS["bob"])):
+    # Carol, on Bob's host, never sets up keys: the plain pair of level 3.
+    for port, acct, kind in ((ALICE_PORT, "alice:a", KINDS["alice"]), (BOB_PORT, "bob:b,carol:c", KINDS["bob"])):
         env = dict(os.environ, PORT=str(port), HTIDP_BASE_URL=f"http://127.0.0.1:{port}", HTIDP_DEV="1",
                    HTIDP_ACCOUNTS=acct, HTIDP_DATA="", HTIDP_CLIENT_ORIGIN=APP.rstrip("/"))
         procs.append(subprocess.Popen([str(HOSTS / kind / "run")], env=env, stdout=subprocess.DEVNULL,
@@ -98,17 +178,25 @@ def setup():
 
 def main():
     procs = start()
+    sink = ThreadingHTTPServer(("127.0.0.1", PUSH_PORT), PushSink)
+    threading.Thread(target=sink.serve_forever, daemon=True).start()
     problems = []
     step = "start"
     try:
         setup()
         with sync_playwright() as p:
-            browser = p.chromium.launch()
+            # The full Chromium in headless mode: the headless shell has no notifications.
+            browser = p.chromium.launch(channel="chromium")
 
             def person(base, token):
                 ctx = browser.new_context(viewport={"width": 390, "height": 844})
                 page = ctx.new_page()
-                page.on("console", lambda m: m.type == "error" and problems.append(f"console: {m.text}"))
+                # A redraw fetches the requests list, then each request in it; when Invite or Delete
+                # removes one between the two, its fetch is 404 and the row is dropped. The browser
+                # logs that 404 though the screen handles it, so it alone is not a problem.
+                page.on("console", lambda m: m.type == "error"
+                        and not ("404" in m.text and re.search(r"/requests/[^/]+$", m.location.get("url", "")))
+                        and problems.append(f"console: {m.text} at {m.location.get('url', '?')} on {page.url}"))
                 page.on("pageerror", lambda e: problems.append(f"pageerror: {e}"))
                 page.on("request", lambda r: r.url.startswith(("http://127.0.0.1", "data:", "blob:")) or r.url == ORG_URL
                         or problems.append(f"third party: {r.url}"))
@@ -147,7 +235,8 @@ def main():
 
             step = "installable"
             cdp = alice.context.new_cdp_session(alice)
-            errors = cdp.send("Page.getInstallabilityErrors")["installabilityErrors"]
+            # A test context is incognito to the full Chromium; that one error is the test's, not the app's.
+            errors = [e for e in cdp.send("Page.getInstallabilityErrors")["installabilityErrors"] if e["errorId"] != "in-incognito"]
             assert not errors, errors
             manifest = cdp.send("Page.getAppManifest")
             assert not manifest.get("errors"), manifest["errors"]
@@ -326,6 +415,170 @@ def main():
             expect(bob.locator("[data-verified]")).to_contain_text("Met in person")
             if SHOTS:
                 bob.screenshot(path=str(SHOTS / "flow-bob-keys.png"), full_page=True)
+
+            # -- level 3. Alice is on her Laptop now (alice2); her Phone was revoked.
+            alice = alice2
+            a_id, b_id = alice_conn.rsplit("/", 1)[1], bob_conn.rsplit("/", 1)[1]
+            a_talk = APP + "#/m/" + a_id
+            origin = APP.rstrip("/")
+
+            step = "L3: Bob lets Alice send files and interrupt"
+            bob.goto(bob_conn)
+            expect(bob.locator("[data-policy]")).to_have_attribute("data-policy", "view")
+            bob.locator("[data-policy] li", has_text="Use the view's").locator(".switch").click()
+            expect(bob.locator("[data-policy]")).to_have_attribute("data-policy", "own")
+            bob.locator("[data-policy] input[value=file]").check()
+            expect(bob.locator("[data-policy] input[value=file]")).to_be_checked()
+            expect(bob.locator("[data-policy] input[value=file]")).to_be_enabled()
+            bob.locator("[data-policy] select[name=urgency]").select_option("interrupt")
+            expect(bob.locator("[data-policy] select[name=urgency]")).to_have_value("interrupt")
+            expect(bob.locator("[data-policy] select[name=urgency]")).to_be_enabled()
+
+            step = "L3: Bob turns on push, permission asked on the tap"
+            device = PushDevice()
+            bob.context.grant_permissions(["notifications"], origin=origin)
+            bob.context.add_init_script(device.stub())
+            bob.goto(APP + "#/account")
+            bob.reload()
+            bob.evaluate("navigator.serviceWorker.ready.then(() => true)")
+            bob.click("button:has-text('Turn on push')")
+            expect(bob.locator(".push-row")).to_contain_text("This device")
+
+            step = "L3: Alice sends a text and a file"
+            alice.goto(a_talk)
+            expect(alice.locator("button[aria-label='Attach file']")).to_be_visible(timeout=40000)
+            expect(alice.locator("select[name=urgency] option[value=interrupt]")).to_have_count(1, timeout=40000)
+            alice.locator("select[name=urgency]").select_option("interrupt")
+            alice.fill("textarea[name=text]", "Hello Bob")
+            alice.click("button[aria-label=Send]")
+            text = alice.locator(".bubble.out[data-kind=text]", has_text="Hello Bob")
+            expect(text).to_be_visible()
+            text_id = text.get_attribute("data-id")
+            payload = bytes(range(256)) * 5 + b"end"
+            alice.set_input_files("input[name=file]", {"name": "notes.bin", "mimeType": "application/octet-stream", "buffer": payload})
+            expect(alice.locator(".attached")).to_contain_text("notes.bin")
+            alice.click("button[aria-label=Send]")
+            expect(alice.locator(".bubble.out[data-kind=file]")).to_contain_text("notes.bin")
+
+            step = "L3: the interrupt pushes reach Bob's browser, which names Alice"
+            until(bob, lambda: len(PUSHED) >= 2, 30, "two pushes")
+            notice = device.open(PUSHED[0])
+            n = json.loads(notice)
+            assert n.get("urgency") == "interrupt" and n.get("connection") == b_id, n
+            cdp = bob.context.new_cdp_session(bob)
+            regs = []
+            cdp.on("ServiceWorker.workerRegistrationUpdated", lambda e: regs.extend(e["registrations"]))
+            cdp.send("ServiceWorker.enable")
+            until(bob, lambda: [r for r in regs if not r.get("isDeleted")], 10, "the worker's registration")
+            rid = [r for r in regs if not r.get("isDeleted")][0]["registrationId"]
+            cdp.send("ServiceWorker.deliverPushMessage", {"origin": origin, "registrationId": rid, "data": notice.decode()})
+            titles = until(bob, lambda: bob.evaluate("navigator.serviceWorker.ready.then((r) => r.getNotifications()).then((ns) => ns.map((x) => x.title))"),
+                           10, "a notification")
+            assert titles == ["New message from Alice Flow"], titles
+
+            step = "L3: a message at hold sends no push"
+            alice.locator("select[name=urgency]").select_option("hold")
+            alice.fill("textarea[name=text]", "No hurry")
+            alice.click("button[aria-label=Send]")
+            held = alice.locator(".bubble.out[data-kind=text]", has_text="No hurry")
+            expect(held.locator("[data-delivery]")).to_have_attribute("data-delivery", "delivered", timeout=40000)
+            bob.wait_for_timeout(2000)
+            assert len(PUSHED) == 2, f"{len(PUSHED)} pushes"
+
+            step = "L3: Bob reads both, and the file has the same bytes"
+            bob.goto(APP + "#/m")
+            row = bob.locator("a.thread", has_text="Alice Flow")
+            expect(row).to_have_class(re.compile(r"\bunread\b"))
+            row.click()
+            bob.wait_for_url("**/#/m/*")
+            expect(bob.locator(".bubble.in[data-kind=text]", has_text="Hello Bob")).to_be_visible()
+            expect(bob.locator(".bubble.in[data-kind=file]")).to_contain_text("notes.bin")
+            expect(bob.locator(".bubble[data-refused]")).to_have_count(0)
+            with bob.expect_download() as dl:
+                bob.click(".bubble.in .file-card")
+            assert Path(dl.value.path()).read_bytes() == payload, "the file's bytes differ"
+
+            step = "L3: Alice sees delivered and retracts; Bob's open conversation shows it without a reload"
+            bob.evaluate("window.__kept = 1; window.__notices = 0; addEventListener('htidp:notice', () => window.__notices++)")
+            mine = alice.locator(f".bubble[data-id='{text_id}']")
+            expect(mine.locator("[data-delivery]")).to_have_attribute("data-delivery", "delivered", timeout=40000)
+            mine.locator(".body").click()
+            mine.locator("button:has-text('Retract')").click()
+            expect(mine).to_contain_text("Retracted")
+            expect(bob.locator(f".bubble[data-id='{text_id}']")).to_contain_text("Retracted", timeout=14000)
+            assert bob.evaluate("window.__kept") == 1, "Bob's page reloaded"
+            assert bob.evaluate("window.__notices") > 0, "no notice came by the event stream"
+            if SHOTS:
+                bob.screenshot(path=str(SHOTS / "flow-bob-conversation.png"))
+
+            step = "L3: Bob turns may send off, and Alice's composer goes away"
+            bob.goto(bob_conn)
+            bob.locator("[data-policy] li", has_text="May send").locator(".switch").click()
+            expect(bob.locator("[data-policy] input[name=may-send]")).not_to_be_checked()
+            expect(alice.locator("[data-composer]")).to_have_count(0, timeout=40000)
+
+            step = "L3: Carol, with no keys, connects with Alice"
+            ac = httpx.Client(headers={"Authorization": "Bearer a", "Accept": "application/json"}, follow_redirects=True)
+            a_owner = ac.get(ALICE + "/").json()
+            invs = ac.get(a_owner["links"]["invites"]["href"]).json()
+            view = invs["actions"]["create"]["fields"]["view"]["options"][0]["value"]
+            inv = ac.post(invs["actions"]["create"]["href"], json={"view": view}).json()
+            cc = httpx.Client(headers={"Authorization": "Bearer c", "Accept": "application/json"}, follow_redirects=True)
+            c_owner = cc.get(BOB + "/").json()
+            cc.post(c_owner["actions"]["update"]["href"], json={"name": "Carol Flow"}).raise_for_status()
+            accept = cc.get(c_owner["links"]["connections"]["href"]).json()["actions"]["accept"]
+            body = {"invite": inv["url"], "name": "Carol Flow"}
+            if accept["fields"].get("view", {}).get("options"):
+                body["view"] = accept["fields"]["view"]["options"][0]["value"]
+            cc.post(accept["href"], json=body).raise_for_status()
+
+            step = "L3: a plain pair shows Not encrypted"
+            carol = person(BOB, "c")
+            carol.click(".contact-row:has-text('Alice Flow')")
+            carol.wait_for_url("**/#/c/*")
+            carol.click("[data-message]")
+            expect(carol.locator("[data-composer]")).to_be_visible(timeout=40000)
+            expect(carol.locator("button[aria-label='Attach file']")).to_have_count(0)
+            carol.fill("textarea[name=text]", "Hi from Carol")
+            carol.click("button[aria-label=Send]")
+            expect(carol.locator(".bubble.out", has_text="Hi from Carol")).to_contain_text("Not encrypted")
+            alice.goto(APP + "#/m")
+            alice.click("a.thread:has-text('Carol Flow')", timeout=40000)
+            expect(alice.locator(".bubble.in", has_text="Hi from Carol")).to_contain_text("Not encrypted")
+
+            step = "L3: Alice turns on the contact form; a stranger posts; Alice invites them"
+            alice.goto(APP + "#/m")
+            alice.click("a:has-text('Requests')")
+            alice.wait_for_url("**/#/requests")
+            alice.locator("[data-contact-form] .switch").click()
+            expect(alice.locator("[data-contact-form]")).to_have_attribute("data-contact-form", "on")
+            form_url = alice.text_content("[data-form-url]").strip()
+            assert form_url.startswith(ALICE + "/"), form_url
+            stranger = browser.new_context().new_page()
+            # The host's own page has no icon; the browser's guess at one is not the app's error.
+            stranger.route("**/favicon.ico", lambda route: route.fulfill(status=204))
+            stranger.on("console", lambda m: m.type == "error" and problems.append(f"console (stranger): {m.text}"))
+            stranger.on("request", lambda r: r.url.startswith("http://127.0.0.1") or problems.append(f"third party: {r.url}"))
+            stranger.goto(form_url)
+            stranger.fill("input[name=name]", "Dana Stranger")
+            stranger.fill("input[name=email]", "dana@flow.example")
+            stranger.fill("[name=message]", "We met at the bike swap.")
+            stranger.click("button:has-text('Send')")
+            stranger.wait_for_load_state()
+            req = alice.locator(".request", has_text="Dana Stranger")
+            expect(req).to_contain_text("We met at the bike swap.", timeout=40000)
+            expect(req).to_contain_text("dana@flow.example")
+            req.locator("button:has-text('Invite')").click()
+            pick = alice.locator("dialog[open] button:has-text('Basic')")
+            link_box = alice.locator("dialog[open] [data-invite-url]")
+            expect(pick.or_(link_box)).to_be_visible()
+            if pick.count():
+                pick.click()
+            expect(link_box).to_contain_text(ALICE + "/i/")
+            if SHOTS:
+                alice.screenshot(path=str(SHOTS / "flow-alice-request-invite.png"))
+            alice.click("dialog[open] button:has-text('Done')")
+            expect(alice.locator(".request", has_text="Dana Stranger")).to_have_count(0)
             browser.close()
     except Exception as e:
         print(f"FAIL at {step}: {e}")
@@ -333,6 +586,8 @@ def main():
             print(line)
         return 1
     finally:
+        sink.shutdown()
+        sink.server_close()
         for proc in procs:
             proc.terminate()
         for proc in procs:
@@ -342,7 +597,10 @@ def main():
         return 1
     print("PASS: invite, preview, accept, both listed, installable, offline list, share toggle, refresh, end, seen ended; "
           "level 2: keys set up, QR with root kid, verified in person, safety numbers equal, sign and check, "
-          "org vouch badge, recover and revoke seen; no console errors, no third-party requests")
+          "org vouch badge, recover and revoke seen; "
+          "level 3: policy set, text and file sealed and read with the same bytes, interrupt pushed and named, "
+          "hold not pushed, delivered, retracted, stream update without reload, blocked composer gone, "
+          "plain pair Not encrypted, contact form note and invite; no console errors, no third-party requests")
     return 0
 
 

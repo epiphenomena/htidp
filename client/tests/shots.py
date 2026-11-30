@@ -22,6 +22,9 @@ problems = []
 # Level 2: the organisation's file is answered inside the browser (context.route); nothing leaves.
 ORG_URL = "https://acme.example/.well-known/htidp-org"
 DOC = {"name": "lease.txt", "mimeType": "text/plain", "buffer": b"Lease, 14 Elm St, version 2.\n"}
+# Level 3: a file Alice sends Bob.
+ROUTE = {"name": "sunday-ride.gpx", "mimeType": "application/gpx+xml",
+         "buffer": b'<?xml version="1.0"?>\n<gpx version="1.1" creator="shots"><trk><name>Sunday</name></trk></gpx>\n' * 40}
 # Accounts on Bob's host that set up keys, one for each pass, for the set-up screens.
 FRESH = ["c", "d", "e", "g"]
 
@@ -95,7 +98,7 @@ def issue(page, subject, role):
 
 def level2_seed(browser):
     """Keys for Alice and Bob, an organisation that vouches for both, and a bundle Bob signed."""
-    ctx = browser.new_context(viewport={"width": 390, "height": 844})
+    ctx = browser.new_context(viewport={"width": 390, "height": 844}, device_scale_factor=2)
     page = ctx.new_page()
     watch(page)
     sign_in(page, BOB, "b")
@@ -128,8 +131,93 @@ def level2_seed(browser):
     with page.expect_download() as dl:
         page.click("button:has-text('Sign and download')")
     bundle = Path(dl.value.path()).read_bytes()
-    ctx.close()
-    return bob_phrase, org_file, bundle
+    # The device keys live in this context's IndexedDB, so level 3 goes on in it.
+    return bob_phrase, org_file, bundle, page
+
+
+def open_thread(page, name, timeout=60000):
+    """Opens the conversation with name from the contact's Message button and waits for a composer.
+    (The Messages tab lists only conversations that have a message.)"""
+    page.goto(APP + "#/")
+    page.click(f".contact-row:has-text('{name}')", timeout=timeout)
+    page.click("[data-message]", timeout=timeout)
+    page.wait_for_selector("[data-composer], .composer-note", timeout=timeout)
+
+
+def send(page, text, urgency=None):
+    if urgency and page.locator("select[name=urgency]").count():
+        page.select_option("select[name=urgency]", urgency)
+    page.fill("textarea[name=text]", text)
+    page.click("button[aria-label=Send]")
+    page.wait_for_selector(f".bubble.out:has-text({text!r}) [data-delivery]")
+
+
+def level3_seed(page):
+    """A sealed conversation between Alice and Bob, sent from the browser that holds both keys."""
+    sign_in(page, BOB, "b")
+    # Bob's composer seals only once Alice's key set has reached his host.
+    for _ in range(60):
+        open_thread(page, "Alice Moreno")
+        if page.locator("button[aria-label='Attach file']").count():
+            break
+        page.wait_for_timeout(1000)
+    send(page, "Are we still on for the ride Sunday?")
+    send(page, "I can bring the pump.")
+    sign_in(page, ALICE, "a")
+    open_thread(page, "Bob Okafor")
+    page.wait_for_selector("button[aria-label='Attach file']", timeout=60000)
+    send(page, "Yes. Meet at the co-op at 8:30.", "interrupt")
+    page.set_input_files("input[name=file]", ROUTE)
+    page.click("button[aria-label=Send]")
+    page.wait_for_selector(".bubble.out[data-kind=file] [data-delivery]")
+    send(page, "Wrong turn on that map, ignore it")
+    mine = page.locator(".bubble.out", has_text="Wrong turn")
+    mine.locator(".body").click()
+    mine.locator("button:has-text('Retract')").click()
+    page.wait_for_selector(".bubble.out.is-gone")
+    sign_in(page, BOB, "b")
+    open_thread(page, "Alice Moreno")
+    page.wait_for_selector(".bubble.in[data-kind=file]")
+    send(page, "Got the route. See you there.")
+    sign_in(page, ALICE, "a")
+
+
+def level3_shots(page, tag):
+    """Alice's level 3 screens. She is signed in."""
+    page.goto(APP + "#/m")
+    page.wait_for_selector("a.thread")
+    shoot(page, "29-messages", tag)
+    open_thread(page, "Bob Okafor")
+    page.wait_for_selector(".bubble.in[data-kind=text]")
+    shoot(page, "30-conversation-sealed", tag)
+    page.fill("textarea[name=text]", "Is the forecast still dry?")
+    page.set_input_files("input[name=file]", ROUTE)
+    shoot(page, "31-composer", tag)
+    open_thread(page, "Carol (clinic)")
+    page.wait_for_selector(".bubble.in")
+    shoot(page, "32-conversation-plain", tag)
+    page.goto(APP + "#/")
+    page.click(".contact-row:has-text('Bob Okafor')")
+    page.wait_for_selector("[data-policy]")
+    page.locator("[data-policy]").scroll_into_view_if_needed()
+    shoot(page, "33-contact-policy", tag)
+    page.goto(APP + "#/requests")
+    page.wait_for_selector(".request")
+    shoot(page, "34-requests", tag)
+    page.locator(".request >> nth=0").locator("button:has-text('Invite')").click()
+    page.wait_for_selector("dialog[open]")
+    shoot(page, "35-request-invite", tag)
+    page.keyboard.press("Escape")
+    page.goto(APP + "#/card")
+    page.wait_for_selector(".grid-card")
+    page.click(".grid-card th button:has-text('Friends')")
+    page.wait_for_selector("dialog[open] .sheet-policy")
+    shoot(page, "36-view-policy", tag)
+    page.keyboard.press("Escape")
+    page.goto(APP + "#/account")
+    page.wait_for_selector("[data-push]")
+    page.locator("[data-digest]").scroll_into_view_if_needed()
+    shoot(page, "37-account-notifications", tag)
 
 
 def level2_shots(page, tag, n, bob_phrase, bundle):
@@ -232,7 +320,15 @@ def main():
     with sync_playwright() as p:
         browser = p.chromium.launch()
         alice_invite = None
-        bob_phrase, org_file, bundle = level2_seed(browser)
+        bob_phrase, org_file, bundle, keyed = level2_seed(browser)
+        level3_seed(keyed)
+        # Level 3 is shot in the seeding browser, which holds the device keys that open the messages.
+        for scheme in ("light", "dark"):
+            keyed.emulate_media(color_scheme=scheme)
+            for size, (w, h) in SIZES.items():
+                keyed.set_viewport_size({"width": w, "height": h})
+                level3_shots(keyed, f"{size}-{scheme}")
+        keyed.context.close()
         n = 0
         for scheme in ("light", "dark"):
             for size, (w, h) in SIZES.items():

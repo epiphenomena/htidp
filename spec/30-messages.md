@@ -228,7 +228,7 @@ otherwise hold and serve a stranger's bytes in clear.
 
 A `retract` takes back a message the same person sent earlier on the same connection. Its
 `retracts` is that message's id. The receiver's client hides the message it names and shows
-"withdrawn" in its place. It ignores a retract that names no message, names one the other person
+"Retracted" in its place (183). It ignores a retract that names no message, names one the other person
 sent, or names a retract.
 
 A retract is a request. The receiver may already have read the message, and a client that

@@ -373,15 +373,19 @@ function connLinksFull(base: string, c: ConnRow): Record<string, string> {
   return links;
 }
 
-export function connSummary(base: string, c: ConnRow): Res {
+/** The newest message of a conversation, as `last-message` carries it (decision 182). */
+export interface LastMessage { seq: number; at: number; direction: string }
+
+export function connSummary(base: string, c: ConnRow, last?: LastMessage): Res {
   const was = list(c.was);
   return new Res(
     "owner-connection-summary",
     {
       id: c.id, state: c.state, theirs: theirs(c, true), verified: holdsKeys(c) ? c.verified || "no" : undefined,
       petname: c.petname ?? undefined, "one-sided": !!c.one_sided, was: was.length ? was : undefined,
+      "last-message": last ? { seq: last.seq, at: now(last.at), direction: last.direction } : undefined,
     },
-    connLinks(base, c),
+    connLinksFull(base, c),
     {},
     displayName(c),
   );
@@ -467,11 +471,11 @@ export function connRes(base: string, c: ConnRow, entries: EntryRow[], views: Vi
   );
 }
 
-export function connsRes(base: string, conns: ConnRow[], views: ViewRow[]): Res {
+export function connsRes(base: string, conns: ConnRow[], views: ViewRow[], last: Map<string, LastMessage> = new Map()): Res {
   const self = U.conns(base);
   return new Res(
     "owner-connections",
-    { connections: conns.map((c) => connSummary(base, c)) },
+    { connections: conns.map((c) => connSummary(base, c, last.get(c.id))) },
     { self, owner: U.owner(base) },
     {
       accept: {

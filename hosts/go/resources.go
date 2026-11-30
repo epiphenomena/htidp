@@ -318,8 +318,20 @@ func (a *App) connsRes(acct string, conns []*Conn, views []*View) *Res {
 	o := a.ownerURL(acct)
 	r := &Res{Type: "owner-connections", Title: "Contacts"}
 	items := []*Res{}
+	last := map[string]*Message{}
+	for _, m := range a.messagesWhere(`account = ? AND seq = (SELECT max(seq) FROM messages AS n
+		WHERE n.account = messages.account AND n.conn = messages.conn)`, acct) {
+		last[m.Conn] = m
+	}
 	for _, c := range conns {
-		items = append(items, a.connSummary(c))
+		s := a.connSummary(c)
+		if m := last[c.ID]; m != nil {
+			s.Members.Put("last-message", Obj{{"seq", m.Seq}, {"at", rfc(m.At)}, {"direction", m.Direction}})
+		}
+		if !c.OneSided {
+			s.Links = append(s.Links, Link{"messages", a.ownerURL(c.Account) + "/connections/" + c.ID + "/messages", ""})
+		}
+		items = append(items, s)
 	}
 	r.Members.Put("connections", items)
 	r.Links = []Link{{"self", o + "/connections", ""}, {"owner", o, ""}}

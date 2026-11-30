@@ -4,6 +4,7 @@ import { values, photoUrl, vcard, linkFor, showEntry, PROP_LABEL } from "../card
 import { top, viewPicker, cardLines, badgeFor, displayName, isEnded } from "../parts.js";
 import { myKeys } from "../mykeys.js";
 import { contactKeys } from "../contactkeys.js";
+import { policyPanel } from "../policy.js";
 
 export default async function contact(ctx, idParam) {
   const id = decodeURIComponent(idParam);
@@ -31,7 +32,9 @@ export default async function contact(ctx, idParam) {
 
   // -- hero
   const tel = values(card, "tel")[0], email = values(card, "email")[0], url = values(card, "url")[0];
+  const messagesLink = conn.links?.messages || item.links?.messages;
   const quick = [
+    messagesLink ? h("a", { href: `#/m/${encodeURIComponent(conn.id)}`, "data-message": "" }, icon("messages"), "Message") : null,
     tel && linkFor("tel", tel.text) ? h("a", { href: linkFor("tel", tel.text) }, icon("tel"), "Call") : null,
     tel && linkFor("tel", tel.text) ? h("a", { href: "sms:" + tel.text.replace(/[\s().-]/g, "") }, icon("impp"), "Text") : null,
     email && linkFor("email", email.text) ? h("a", { href: linkFor("email", email.text) }, icon("email"), "Email") : null,
@@ -67,6 +70,11 @@ export default async function contact(ctx, idParam) {
 
   // -- what I share
   const sharePanel = acts.share ? shareSection(ctx, conn, mine, views, after) : null;
+
+  // -- messages policy (level 3)
+  const policySection = acts.policy ? h("section", { class: "section" },
+    h("div", { class: "section-head" }, h("h3", null, "Messages")),
+    h("div", { class: "panel" }, policyPanel(acts.policy, conn, (body) => after(ctx.host.act(acts.policy, body)), { withView: true }))) : null;
 
   // -- manage
   const manage = [];
@@ -127,6 +135,7 @@ export default async function contact(ctx, idParam) {
     keyed.alarms.length ? h("div", { class: "alarms" }, keyed.alarms) : null,
     h("div", { class: "split-contact" }, theirPanel, sharePanel),
     keyed.section,
+    policySection,
     manage.length ? h("section", { class: "section" }, h("div", { class: "section-head" }, h("h3", null, "Connection")),
       h("div", { class: "row-actions" }, manage),
       h("p", { class: "meta-plain" }, timeEl(conn.created, conn.state === "pending" ? "Asked" : "Connected"))) : null);

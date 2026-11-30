@@ -7,7 +7,11 @@ import {
   contentDigest, signatureBase, checkChain, readOrgFile, splitChains, readSigned, verifyBundle, issueVouch, readVouch,
   signDocument, makeBundle, complete,
 } from "../js/keys.js";
-import { schedule, x25519, aesSeal, aesOpen, hpkeOpen, hpkeSeal, openSealed, seal, HEAD, SEAL_INFO } from "../js/seal.js";
+import {
+  schedule, x25519, aesSeal, aesOpen, hpkeOpen, hpkeSeal, openSealed, seal, HEAD, SEAL_INFO,
+  FILE_AAD, newId, sealFile, sealMessage, openMessage,
+} from "../js/seal.js";
+import { decryptPush, decryptPushB64 } from "../js/webpush.js";
 
 const results = [];
 const out = document.getElementById("out");
@@ -269,6 +273,90 @@ async function run() {
       { signer: aliceKid, text: "Sealed in the browser." });
     await refused("seal then open: Bob's key at Alice's phone's wrap", "open",
       () => openSealed(s, alicePhoneKid, bobPhone.privateKey, bobPhone.public, aliceKid, alice1));
+  }
+
+  // Level 3: messages (30) and push (32).
+  const msg = await load("message.json");
+  same("message.json file-aad", toHex(FILE_AAD), toHex(utf8(msg["file-aad"])));
+  const openCase = async (c, held) => {
+    const k = await xFromPrivate(hex(c["seal-private"]));
+    const post = typeof c.post === "string" ? msg.posts[c.post] : c.post;
+    const got = await openMessage(post, c.kid, k.privateKey, k.public, c.root, held, post.file || null);
+    if (got.file) got.file = { name: got.file.name, size: got.file.size, bytes: new TextDecoder().decode(got.file.bytes) };
+    return got;
+  };
+  for (const c of msg.cases) {
+    // Every case is Bob's message: Alice's devices hold Bob's key set as the peer's, Bob's own
+    // devices hold it as their own.
+    await accepted(`message.json ${c.name}`, () => openCase(c, msg.held.bob), c.outcome);
+  }
+  const mref = await load("message-refused.json");
+  for (const c of mref.client) {
+    await refused(`message-refused.json client ${c.name}`, c.reason, () => openCase(c, msg.held[c.held || "bob"]));
+  }
+  {
+    // A message whose payload is a statement, and a statement read as a message, both refused.
+    const c = pick(msg.cases, "text-alice-laptop");
+    const k = await xFromPrivate(hex(c["seal-private"]));
+    await refused("message.json text read as a statement", "payload",
+      () => openSealed(msg.posts.text.sealed, c.kid, k.privateKey, k.public, c.root, msg.held.bob));
+  }
+  {
+    // Seal then open, in the browser: a text and a file from Alice's laptop to Bob.
+    const alice1 = pick(ks.cases, "alice-1").jws;
+    const bob1 = pick(ks.cases, "bob-1").jws;
+    const lap = await edFromSeed(hex(inp.devices.laptop["sign-seed"]));
+    const device = { kid: await kidOf(lap.public), sign: lap.privateKey };
+    const aliceKid = vouch.roots.alice.kid;
+    const bobKid = vouch.roots.bob.kid;
+    const sets = [await readKeySet(bob1), await readKeySet(alice1)];
+    const bobPhone = await xFromPrivate(hex(inp["bob-devices"].phone["seal-private"]));
+    const bobPhoneKid = await kidOf((await edFromSeed(hex(inp["bob-devices"].phone["sign-seed"]))).public);
+    const alicePhone = await xFromPrivate(hex(inp.devices.phone["seal-private"]));
+    const alicePhoneKid = await kidOf((await edFromSeed(hex(inp.devices.phone["sign-seed"]))).public);
+
+    const id = newId();
+    same("a new id is 22 characters of base64url", /^[A-Za-z0-9_-]{22}$/.test(id), true);
+    const text = { id, kind: "text", urgency: "interrupt", sealed: await sealMessage(device, aliceKid, bobKid, { id, kind: "text", text: "Sealed in the browser." }, sets) };
+    await accepted("message seal then open: text at Bob's phone",
+      () => openMessage(text, bobPhoneKid, bobPhone.privateKey, bobPhone.public, bobKid, alice1),
+      { signer: aliceKid, id, kind: "text", text: "Sealed in the browser." });
+    await accepted("message seal then open: text at the sender's own phone",
+      () => openMessage(text, alicePhoneKid, alicePhone.privateKey, alicePhone.public, aliceKid, alice1),
+      { signer: aliceKid, id, text: "Sealed in the browser." });
+    await refused("message seal then open: Bob's phone holding Bob's own key set for the peer", "device",
+      () => openMessage(text, bobPhoneKid, bobPhone.privateKey, bobPhone.public, bobKid, bob1));
+
+    const bytes = new Uint8Array(70000).map((_, i) => (i * 7 + 3) & 0xff);
+    const { file, box } = await sealFile(bytes, "data.bin", "application/octet-stream");
+    const fid = newId();
+    const post = { id: fid, kind: "file", urgency: "digest", file: box,
+      sealed: await sealMessage(device, aliceKid, bobKid, { id: fid, kind: "file", text: "The data.", file }, sets) };
+    let gotBytes = null;
+    await accepted("message seal then open: file at Bob's phone", async () => {
+      const g = await openMessage(post, bobPhoneKid, bobPhone.privateKey, bobPhone.public, bobKid, alice1, async () => box);
+      gotBytes = g.file.bytes;
+      return { kind: g.kind, text: g.text, name: g.file.name, size: g.file.size };
+    }, { kind: "file", text: "The data.", name: "data.bin", size: 70000 });
+    same("message seal then open: the file's bytes are the same", gotBytes && toHex(await sha256(gotBytes)), toHex(await sha256(bytes)));
+    const bent = { iv: box.iv, ct: b64u(unb64u(box.ct).map((b, i) => (i === 5 ? b ^ 1 : b))) };
+    await refused("message seal then open: a file box with one bit flipped", "file",
+      () => openMessage({ ...post, file: bent }, bobPhoneKid, bobPhone.privateKey, bobPhone.public, bobKid, alice1, bent));
+    await refused("message seal then open: the id changed outside", "id",
+      () => openMessage({ ...text, id: newId() }, bobPhoneKid, bobPhone.privateKey, bobPhone.public, bobKid, alice1));
+  }
+
+  const push = await load("push.json");
+  {
+    const r = push.rfc8291;
+    const pt = await decryptPushB64(r.body, r.ua_private, r.ua_public, r.auth_secret);
+    same("push.json RFC 8291 section 5: the body opens to the plaintext", pt && b64u(pt), r.plaintext);
+    const bent = unb64u(r.body).map((b, i, a) => (i === a.length - 3 ? b ^ 1 : b));
+    same("push.json RFC 8291: one bit flipped does not open", await decryptPush(bent, unb64u(r.ua_private), unb64u(r.ua_public), unb64u(r.auth_secret)), null);
+  }
+  for (const c of push.cases) {
+    const pt = await decryptPushB64(c.body, c["ua-private"], c["ua-public"], c.auth);
+    same(`push.json ${c.name}: the notice opens`, pt && new TextDecoder().decode(pt), c.plaintext);
   }
 }
 

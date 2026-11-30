@@ -2,6 +2,7 @@
 import { h, icon, avatar, toast, sheet, confirmSheet, field, busy } from "../ui.js";
 import { accounts, useAccount, forgetAccount } from "../api.js";
 import { top } from "../parts.js";
+import { notifications } from "../push.js";
 
 export default async function account(ctx) {
   const owner = await ctx.get(ctx.host.ownerUrl);
@@ -63,6 +64,12 @@ export default async function account(ctx) {
     ctx.signOut();
   });
 
+  const after = async (p, done) => {
+    try { await p; if (done) toast(done); } catch (e) { toast(e.message, "error"); }
+    ctx.redraw();
+  };
+  const notes = await notifications(ctx, owner, after).catch((e) => h("p", { class: "meta-plain" }, e.message));
+
   const page = h("div", null, top("Account"),
     h("div", { class: "panel" },
       h("div", { class: "kv" }, h("span", { class: "k" }, "Name"), h("span", { class: "v" }, owner.name || "", " ", rename)),
@@ -73,6 +80,7 @@ export default async function account(ctx) {
         navRow("#/sign", "sign", "Sign"),
         owner.links?.vouches ? navRow("#/vouches", "shield", "Vouches") : null,
         navRow("#/org", "org", "Organisation"))) : null,
+    notes,
     exp || imp ? h("section", { class: "section" }, h("div", { class: "section-head" }, h("h3", null, "Data")),
       h("div", { class: "row-actions" }, exp, imp)) : null,
     h("section", { class: "section" }, h("div", { class: "section-head" }, h("h3", null, "Accounts"),

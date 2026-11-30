@@ -15,10 +15,16 @@ loads nothing from any other site.
     js/api.js               the host: bearer token, ETags, the cache kept in localStorage
     js/main.js              routes, polling (15 s while visible, and on focus), offline line
     js/screens/*.js         sign in, contacts, connect (show and scan), contact, my card,
-                            invites, account; level 2: keys, sign, vouches, organisation
+                            invites, account; level 2: keys, sign, vouches, organisation;
+                            level 3: messages, conversation, requests
     js/jose.js, keys.js     JWS, the phrase and the root, key sets, safety numbers, vouch
                             chains, signing and bundles
-    js/seal.js              HPKE sealing (module and tests; no screen yet)
+    js/seal.js              HPKE sealing of messages and file boxes
+    js/messages.js          level 3: open and check a message, build a send body, read state
+    js/policy.js            the message policy panel, for a contact and for a view
+    js/push.js              push on this device, subscriptions, digest times
+    js/events.js            the event stream, read with fetch and parsed by hand
+    js/webpush.js           opening a Web Push body (RFC 8291), for the vectors only
     js/keystore.js          private keys in IndexedDB, as non-extractable CryptoKeys
     js/mykeys.js            this account's key set: make, publish, add and revoke devices
     js/contactkeys.js       a contact's keys: verified state, changes since last seen, vouches
@@ -28,7 +34,10 @@ The host is the truth. What the app keeps in localStorage (`htidp.accounts`, `ht
 `htidp.cache.<id>`) is the last answer for each URL, so the app opens offline and shows the
 contacts it last fetched. Level 2 adds, per account and connection, the last key set seen
 (`htidp.seen.*`) and the `k` from an in-person QR code (`htidp.inperson.*`). Private keys are in
-IndexedDB (`htidp-keys`); the phrase is never stored. Choices are in spec/decisions.md, 124-131.
+IndexedDB (`htidp-keys`); the phrase is never stored. Level 3 adds the highest message read per
+connection (`htidp.read.*`), the account that turned push on (`htidp.push`), and a copy of that
+account's contact names in IndexedDB (`htidp-push`) for the service worker to name senders.
+Choices are in spec/decisions.md, 124-131 and 182-188.
 
 ## Run it
 
@@ -64,13 +73,27 @@ flow in a headless browser: invite, preview, accept, both listed, installable, o
 share toggle, refresh, end, and the other side sees it ended. Then level 2: both set up keys,
 the in-person QR code (Bob scans, and the contact shows "Met in person"), equal safety numbers,
 Alice signs a file and Bob checks it (and refuses a changed one), an organisation vouches for
-Alice and Bob sees the badge, and Alice adds a second device and revokes the first. It fails on
-any console error and any request that leaves 127.0.0.1, except the organisation file at
-`https://acme.example/.well-known/htidp-org`, which a Playwright route answers. Set
-`FLOW_SHOTS=<dir>` to save the last screen.
+Alice and Bob sees the badge, and Alice adds a second device and revokes the first. Then level 3:
+Bob lets Alice send files at interrupt and turns on push; Alice sends a text and a file, sealed;
+the push lands on an endpoint the test serves on 8113, is opened there (RFC 8291) and handed to
+Bob's service worker through DevTools, and the notification names Alice; a message at hold
+pushes nothing; Bob reads both and the file's bytes match; Alice sees delivered and retracts,
+and Bob's open conversation shows "Retracted" without a reload; Bob turns "May send" off and
+Alice's composer goes; Carol, with no keys, writes to Alice and both see "Not encrypted";
+Alice turns on her contact form, a stranger posts the HTML form, and Alice invites them. It
+fails on any console error and any request that leaves 127.0.0.1, except the organisation file
+at `https://acme.example/.well-known/htidp-org`, which a Playwright route answers. It needs the
+full Chromium (`channel="chromium"`), since the headless shell has no notifications. Set
+`FLOW_SHOTS=<dir>` to save some screens.
+
+One console error is allowed: a 404 for a single request (`.../requests/<id>`). The requests
+screen fetches the list and then each request; a redraw (the event stream reconnects every 25
+seconds) that overlaps Invite or Delete can ask for a request just removed. The screen drops
+that row, but the browser still logs the 404. It failed 2 runs in 6 before this rule.
 
     uv run --script client/tests/shots.py <dir>
 
 takes every screen at 390x844 and 1280x800, light and dark, against `dev.sh` after `seed.py`,
 which must be fresh: the level 2 screens set up keys on the seeded accounts. Each run makes one
-more invite in the dev data.
+more invite in the dev data. The level 3 screens are shot in the browser that set up Alice's
+and Bob's keys, since only it can open their sealed messages.

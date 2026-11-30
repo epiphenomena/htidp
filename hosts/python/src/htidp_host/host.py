@@ -732,9 +732,10 @@ class Host(Messaging, Keyed):
         out["actions"] = {name: self.action(f"{url}/{name}", fields.get(name)) for name in shown}
         return out
 
-    def connection_summary_json(self, conn: dict) -> dict:
+    def connection_summary_json(self, conn: dict, last: dict | None = None) -> dict:
         """12, section 7: a connection as the list holds it. What a row shows, the links that
-        find a connection by its side, and no actions; those are at `self`."""
+        find a connection by its side, and no actions; those are at `self`. `last` is the
+        conversation's newest message, for `last-message` (decision 182)."""
         url = self.u(conn["account"], "connections", conn["id"])
         theirs_row = conn["theirs"] or {}
         theirs = {}
@@ -759,18 +760,26 @@ class Host(Messaging, Keyed):
         out["one-sided"] = bool(conn["one_sided"])
         if conn["was"]:
             out["was"] = conn["was"]
+        if last:
+            out["last-message"] = {"seq": last["seq"], "at": iso(last["at"]), "direction": last["direction"]}
         links = {"self": self.link(url)}
         if conn["state"] != "ended":
             links["side"] = self.link(self.side_url(conn["secret"]))
             if conn["peer"]:
                 links["peer"] = self.link(conn["peer"])
+        if not conn["one_sided"]:
+            links["messages"] = self.link(url + "/messages")
         out["links"] = links
         out["actions"] = {}
         return out
 
     def connections_json(self, account: str) -> dict:
         rows = self.store.all("SELECT * FROM connections WHERE account = ? ORDER BY created DESC, rowid DESC", account)
-        return {"type": "owner-connections", "connections": [self.connection_summary_json(c) for c in rows],
+        last = {m["conn"]: m for m in self.store.all(
+            "SELECT conn, seq, at, direction FROM messages m WHERE account = ? AND seq = "
+            "(SELECT MAX(seq) FROM messages WHERE account = m.account AND conn = m.conn)", account)}
+        return {"type": "owner-connections",
+                "connections": [self.connection_summary_json(c, last.get(c["id"])) for c in rows],
                 "links": {"self": self.link(self.u(account, "connections")), "owner": self.link(self.u(account))},
                 "actions": {"accept": self.action(self.u(account, "connections", "accept"),
                                                   self.accept_fields(account))}}
