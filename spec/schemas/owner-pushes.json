@@ -1,0 +1,14 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "owner-pushes",
+  "description": "The push subscriptions of the account (32 §1), and the host's VAPID public key, which a browser needs to subscribe.",
+  "type": "object",
+  "required": ["type", "vapid", "pushes", "links", "actions"],
+  "properties": {
+    "type": { "const": "owner-pushes" },
+    "vapid": { "description": "A P-256 public key, uncompressed, in base64url (65 bytes).", "type": "string", "pattern": "^B[A-Za-z0-9_-]{86}$" },
+    "pushes": { "type": "array", "maxItems": 20, "items": { "$ref": "owner-push.json" } },
+    "links": { "allOf": [{ "$ref": "links.json" }, { "required": ["self", "owner"] }] },
+    "actions": { "allOf": [{ "$ref": "actions.json" }, { "required": ["add"] }] }
+  }
+}

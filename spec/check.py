@@ -32,7 +32,10 @@ Rules (also stated in spec/README.md):
    base64url, JWS reader, seq rule, RFC 9421 signature base, safety number, size count, vouch
    chain, signature and HPKE, with PyNaCl (libsodium) for Ed25519 and X25519 and pycryptodome
    for AES-128-GCM, where make.py uses `cryptography`. The HPKE here is built from those
-   primitives and checked against RFC 9180 appendix A.1; it is not a library's HPKE. Every key
+   primitives and checked against RFC 9180 appendix A.1; it is not a library's HPKE. The
+   vectors of 30-messages.md and 32-delivery.md are read the same way; the P-256 of Web Push
+   (RFC 8291) is written out here in plain integers and checked against RFC 8291 appendix A,
+   step by step. Every key
    set in the examples must pass the reader, and the examples that repeat a vector must agree
    with it.
 
@@ -60,7 +63,7 @@ VECTORS = HERE / "vectors"
 
 # What a page does not show, from names.md, "Member types a page does not show".
 INTEGERS = {"uses-left", "status", "peer-status", "seq"}
-BOOLEANS = {"review", "one-sided"}
+BOOLEANS = {"review", "one-sided", "may-send", "on"}
 LISTS_ALWAYS = {
     "owner-card": {"entries"},
     "owner-view": {"entries"},
@@ -73,13 +76,20 @@ LISTS_ALWAYS = {
     "vouches": {"vouches"},
     "owner-vouches": {"vouches"},
     "owner-vouch": {"chain", "views"},
+    "owner-messages": {"messages"},
+    "owner-requests": {"requests"},
+    "owner-pushes": {"pushes"},
 }
 # Lists inside an object member, by (resource type, member): a single item is still a list.
 LISTS_NESTED = {
     ("owner-connection", "theirs"): {"vouches"},
+    ("owner-message", "sealed"): {"to"},
 }
 LISTS_MAYBE = {
-    "owner-connection": {"was"},
+    "owner": {"digest-times"},
+    "owner-view": {"kinds"},
+    "owner-message": {"fields"},
+    "owner-connection": {"was", "kinds"},
     "owner-connection-summary": {"was"},
     "problem": {"errors"},
 }
@@ -1076,6 +1086,8 @@ def read_signed(token, kind: str, held: str, document: bytes | None = None, open
                 and isinstance(size, int) and not isinstance(size, bool) and 0 <= size <= MAX_SEQ
                 and is_key(p.get("sha256")) and ("statement" not in p or is_text(p["statement"], 1000))):
             bad("a document member has the wrong form")
+    elif kind == "message":
+        read_message_members(p, bad)
     else:
         about = p.get("about")
         if not is_text(p.get("text"), 2000) or ("about" in p and not is_text(about, 2048)):
@@ -1095,6 +1107,47 @@ def read_signed(token, kind: str, held: str, document: bytes | None = None, open
     if opener_root is not None and opener_root not in p["to"] and opener_root != p["signer"]:
         raise Refused("to")
     return {"result": "verified", "signer": p["signer"], "device": found[0]["name"], "payload": p}
+
+
+MESSAGE_ID_RE = re.compile(r"^[A-Za-z0-9_-]{22,64}$")
+KIND_RE = re.compile(r"^[a-z][a-z0-9-]{0,31}$")
+CARD_FIELDS = {"name", "nickname", "photo", "tel", "email", "url", "adr", "org", "job-title", "bday", "note", "impp"}
+MAX_FILE = 1048576
+
+
+def read_message_members(p: dict, bad) -> None:
+    """30 section 4: the members of a signed message, by kind. An unknown kind passes; the client
+    shows it as a message it cannot show."""
+    if not (isinstance(p.get("id"), str) and MESSAGE_ID_RE.match(p["id"])):
+        bad("id")
+    kind = p.get("kind")
+    if not (isinstance(kind, str) and KIND_RE.match(kind)):
+        bad("kind")
+    if "to" not in p:
+        bad("a message names its readers in to")
+    if "text" in p and not is_text(p["text"], 2000):
+        bad("text")
+    if kind == "text" and "text" not in p:
+        bad("a text message without text")
+    if kind == "file":
+        f = p.get("file")
+        if not (isinstance(f, dict) and is_text(f.get("name"), 255) and isinstance(f.get("media-type"), str)
+                and 1 <= len(f["media-type"]) <= 255 and f["media-type"].isascii()
+                and isinstance(f.get("size"), int) and not isinstance(f["size"], bool) and 0 <= f["size"] <= MAX_FILE
+                and is_key(f.get("sha256")) and isinstance(f.get("key"), str)):
+            bad("file")
+        try:
+            if len(b64u_decode(f["key"])) != 16:
+                bad("file key")
+        except ValueError:
+            bad("file key")
+    if kind == "request":
+        fl = p.get("fields")
+        if not (isinstance(fl, list) and 1 <= len(fl) <= len(CARD_FIELDS) and len(set(map(str, fl))) == len(fl)
+                and all(x in CARD_FIELDS for x in fl)):
+            bad("fields")
+    if kind == "retract" and not (isinstance(p.get("retracts"), str) and MESSAGE_ID_RE.match(p["retracts"])):
+        bad("retracts")
 
 
 def verify_bundle(b, document: bytes, held: str | None, org_file, now: str) -> dict:
@@ -1204,8 +1257,9 @@ def hpke_open(sk_r: bytes, enc: bytes, ct: bytes, info: bytes, aad: bytes) -> by
     return aes128gcm_open(s["key"], s["base_nonce"], ct, aad)
 
 
-def open_sealed(s, kid: str, seal_private: bytes, opener_root: str, held: str, check_head: bool = True) -> dict:
-    """23 section 6, in its order."""
+def open_sealed(s, kid: str, seal_private: bytes, opener_root: str, held: str, check_head: bool = True,
+                kind: str = "statement") -> dict:
+    """23 section 6, in its order. kind is the signed type the context expects (30 section 4)."""
 
     def raw(v, n: int | None = None, least: int = 0) -> bytes:
         try:
@@ -1243,7 +1297,9 @@ def open_sealed(s, kid: str, seal_private: bytes, opener_root: str, held: str, c
         token = plaintext.decode("ascii")
     except UnicodeDecodeError:
         raise Refused("form", "the plaintext is not a compact JWS")
-    got = read_signed(token, "statement", held, opener_root=opener_root)
+    got = read_signed(token, kind, held, opener_root=opener_root)
+    if kind == "message":
+        return {"signer": got["signer"], "device": got["device"], "payload": got["payload"]}
     return {"signer": got["signer"], "device": got["device"], "type": got["payload"]["type"],
             "text": got["payload"]["text"]}
 
@@ -1685,6 +1741,369 @@ def check_vectors() -> None:
         vok("examples/owner-connection.keyed.json: theirs.keys and the safety number agree with the vectors")
 
 
+# --- 30 and 32: messages and Web Push --------------------------------------------------------------
+
+URGENCY = ["hold", "digest", "interrupt"]  # lowest first
+FILE_AAD = b"htidp file"
+MOST_WRAPS = 32
+INBOX_CAP = 1500000
+
+# P-256 (SEC 2 section 2.4.2), here only for RFC 8291. Affine points; None is the point at infinity.
+P256_P = 2**256 - 2**224 + 2**192 + 2**96 - 1
+P256_A = P256_P - 3
+P256_B = 0x5AC635D8AA3A93E7B3EBBD55769886BC651D06B0CC53B0F63BCE3C3E27D2604B
+P256_G = (0x6B17D1F2E12C4247F8BCE6E563A440F277037D812DEB33A0F4A13945D898C296,
+          0x4FE342E2FE1A7F9B8EE7EB4A7C0F9E162BCE33576B315ECECBB6406837BF51F5)
+P256_N = 0xFFFFFFFF00000000FFFFFFFFFFFFFFFFBCE6FAADA7179E84F3B9CAC2FC632551
+
+
+def p256_add(a, b):
+    if a is None:
+        return b
+    if b is None:
+        return a
+    if a[0] == b[0] and (a[1] + b[1]) % P256_P == 0:
+        return None
+    if a == b:
+        m = (3 * a[0] * a[0] + P256_A) * pow(2 * a[1], -1, P256_P)
+    else:
+        m = (b[1] - a[1]) * pow(b[0] - a[0], -1, P256_P)
+    x = (m * m - a[0] - b[0]) % P256_P
+    return x, (m * (a[0] - x) - a[1]) % P256_P
+
+
+def p256_mul(k: int, pt):
+    out = None
+    while k:
+        if k & 1:
+            out = p256_add(out, pt)
+        pt, k = p256_add(pt, pt), k >> 1
+    return out
+
+
+def p256_point(raw: bytes):
+    """An uncompressed point (X9.62), refused unless it is on the curve."""
+    if len(raw) != 65 or raw[0] != 4:
+        raise Refused("form", "not an uncompressed P-256 point")
+    x, y = int.from_bytes(raw[1:33], "big"), int.from_bytes(raw[33:], "big")
+    if x >= P256_P or y >= P256_P or (y * y - x * x * x - P256_A * x - P256_B) % P256_P:
+        raise Refused("form", "not on P-256")
+    return x, y
+
+
+def p256_bytes(pt) -> bytes:
+    return b"\x04" + pt[0].to_bytes(32, "big") + pt[1].to_bytes(32, "big")
+
+
+def p256_public(private: bytes) -> bytes:
+    return p256_bytes(p256_mul(int.from_bytes(private, "big"), P256_G))
+
+
+def p256_ecdh(private: bytes, public: bytes) -> bytes:
+    return p256_mul(int.from_bytes(private, "big"), p256_point(public))[0].to_bytes(32, "big")
+
+
+def webpush_keys(ecdh: bytes, auth: bytes, ua_public: bytes, as_public: bytes, salt: bytes) -> dict:
+    """RFC 8291 section 3.4 and RFC 8188 section 2.2, step by step."""
+    prk_key = hmac_sha256(auth, ecdh)
+    key_info = b"WebPush: info\x00" + ua_public + as_public
+    ikm = hmac_sha256(prk_key, key_info + b"\x01")
+    prk = hmac_sha256(salt, ikm)
+    cek_info, nonce_info = b"Content-Encoding: aes128gcm\x00", b"Content-Encoding: nonce\x00"
+    return {"PRK_key": prk_key, "key_info": key_info, "IKM": ikm, "PRK": prk, "cek_info": cek_info,
+            "nonce_info": nonce_info, "CEK": hmac_sha256(prk, cek_info + b"\x01")[:16],
+            "NONCE": hmac_sha256(prk, nonce_info + b"\x01")[:12]}
+
+
+def webpush_open(body: bytes, ua_private: bytes, auth: bytes) -> bytes:
+    """What the browser does with one push (RFC 8188 section 2, one record)."""
+    if len(body) < 21 or len(body) > 4096:
+        raise Refused("form", "length")
+    salt, rs, idlen = body[:16], int.from_bytes(body[16:20], "big"), body[20]
+    if idlen != 65 or rs < 18:
+        raise Refused("form", "header")
+    as_public, ct = body[21:86], body[86:]
+    if len(ct) > rs:
+        raise Refused("form", "more than one record")
+    ua_public = p256_public(ua_private)
+    k = webpush_keys(p256_ecdh(ua_private, as_public), auth, ua_public, as_public, salt)
+    padded = aes128gcm_open(k["CEK"], k["NONCE"], ct, b"")
+    if padded is None:
+        raise Refused("content")
+    end = padded.rstrip(b"\x00")
+    if not end.endswith(b"\x02"):
+        raise Refused("form", "no last-record delimiter")
+    return end[:-1]
+
+
+def sealed_form_ok(s) -> bool:
+    """The part of 23 section 6 a host can check without a key: the form, and at most 32 wraps."""
+    try:
+        if not (isinstance(s, dict) and s.get("type") == "sealed" and isinstance(s.get("head"), str)
+                and isinstance(s.get("to"), list) and 1 <= len(s["to"]) <= MOST_WRAPS
+                and len(b64u_decode(s.get("iv", ""))) == 12 and len(b64u_decode(s.get("ct", ""))) >= 16):
+            return False
+        for e in s["to"]:
+            if not (isinstance(e, dict) and is_kid(e.get("kid")) and len(b64u_decode(e.get("enc", ""))) == 32
+                    and len(b64u_decode(e.get("key", ""))) == 32):
+                return False
+        return len({e["kid"] for e in s["to"]}) == len(s["to"])
+    except (ValueError, TypeError):
+        return False
+
+
+def inbox_answer(policy: dict, body, seen: list, my_devices: set) -> int:
+    """30 section 5: the status the receiver's host gives a post to an inbox, in its order."""
+    if not isinstance(body, dict):
+        return 400
+    if not (isinstance(body.get("id"), str) and MESSAGE_ID_RE.match(body["id"])):
+        return 422
+    kind, urgency = body.get("kind"), body.get("urgency")
+    if kind not in policy["kinds"] + ["retract"]:
+        return 422
+    if urgency not in URGENCY or URGENCY.index(urgency) > URGENCY.index(policy["urgency"]):
+        return 422
+    if policy["keyed"]:
+        if any(k in body for k in ("text", "fields", "retracts")) or not sealed_form_ok(body.get("sealed")):
+            return 422
+        if not {e["kid"] for e in body["sealed"]["to"]} & my_devices:
+            return 422
+        if (kind == "file") != ("file" in body):
+            return 422
+        if kind == "file":
+            f = body["file"]
+            try:
+                if not (isinstance(f, dict) and len(b64u_decode(f.get("iv", ""))) == 12
+                        and 16 <= len(b64u_decode(f.get("ct", ""))) <= MAX_FILE + 16):
+                    return 422
+            except (ValueError, TypeError):
+                return 422
+    else:
+        if "sealed" in body or "file" in body or kind == "file":
+            return 422
+        if kind == "text" and not is_text(body.get("text"), 2000):
+            return 422
+        if "text" in body and not is_text(body["text"], 2000):
+            return 422
+        if kind == "request" and not (isinstance(body.get("fields"), list) and body["fields"]
+                                      and all(x in CARD_FIELDS for x in body["fields"])):
+            return 422
+        if kind == "retract" and not (isinstance(body.get("retracts"), str) and MESSAGE_ID_RE.match(body["retracts"])):
+            return 422
+    for old in seen:
+        if old["id"] == body["id"]:
+            return 202 if old == body else 409
+    return 202
+
+
+def open_message(post: dict, kid: str, seal_private: bytes, root: str, held: str) -> dict:
+    """30 section 6: what the reader's client does with a sealed message from its host."""
+    got = open_sealed(post.get("sealed"), kid, seal_private, root, held, kind="message")
+    p = got["payload"]
+    if post.get("id") != p["id"]:
+        raise Refused("id")
+    if post.get("kind") != p["kind"]:
+        raise Refused("kind")
+    out = {"signer": got["signer"], "device": got["device"], "id": p["id"], "kind": p["kind"]}
+    for k in ("text", "fields", "retracts"):
+        if k in p:
+            out[k] = p[k]
+    if p["kind"] == "file":
+        box = post.get("file")
+        if not isinstance(box, dict):
+            raise Refused("file")
+        try:
+            data = aes128gcm_open(b64u_decode(p["file"]["key"]), b64u_decode(box["iv"]), b64u_decode(box["ct"]), FILE_AAD)
+        except (ValueError, KeyError):
+            data = None
+        import hashlib
+
+        if data is None or len(data) != p["file"]["size"] or b64u_encode(hashlib.sha256(data).digest()) != p["file"]["sha256"]:
+            raise Refused("file")
+        out["file"] = {"name": p["file"]["name"], "size": len(data), "bytes": data.decode("utf-8")}
+    return out
+
+
+def message_size(caps: dict) -> dict:
+    """30 section 7, counted member by member as in sign_size."""
+
+    def b64u_len(n: int) -> int:
+        return (4 * n + 2) // 3
+
+    def string(n: int) -> int:
+        return n + 2
+
+    def obj(members: list[tuple[str, int]]) -> int:
+        return 2 + sum(string(len(k)) + 1 + v for k, v in members) + len(members) - 1
+
+    wrap = obj([("kid", string(50)), ("enc", string(43)), ("key", string(43))])
+    sealed = obj([("type", string(6)), ("head", string(len(HEAD))), ("to", 2 + caps["wraps"] * (wrap + 1) - 1),
+                  ("iv", string(16)), ("ct", string(b64u_len(MAX_JWS + 16)))])
+    box = obj([("iv", string(16)), ("ct", string(b64u_len(caps["file"] + 16)))])
+    body = obj([("id", string(64)), ("kind", string(4)), ("urgency", string(9)), ("sealed", sealed), ("file", box)])
+    return {"sealed-at-the-caps": sealed, "file-at-the-caps": box, "inbox-at-the-caps": body,
+            "page-of-sealed-at-the-caps": caps["page"] * sealed}
+
+
+def check_vectors_3() -> None:
+    """The vectors of 30 and 32."""
+
+    def load(name: str):
+        return json.loads((VECTORS / name).read_text(encoding="utf-8"))
+
+    def expect(where: str, got, want) -> bool:
+        if got != want:
+            fail(where, f"got {str(got)[:160]!r}, want {str(want)[:160]!r}")
+            return False
+        return True
+
+    m = load("message.json")
+    held = m["held"]
+    alice_devices = {d["kid"] for d in read_key_set(held["alice"])["devices"]}
+
+    # Each payload, read on its own, and each post opened by each reader.
+    for name, p in m["payloads"].items():
+        try:
+            read_message_members(p, lambda why: (_ for _ in ()).throw(Refused("payload", why)))
+            vok(f"vectors/message.json payloads.{name}: the members of a {p['kind']} message")
+        except Refused as exc:
+            fail(f"vectors/message.json payloads.{name}", str(exc))
+    for c in m["cases"]:
+        where = f"vectors/message.json {c['name']}"
+        try:
+            got = open_message(m["posts"][c["post"]], c["kid"], bytes.fromhex(c["seal-private"]), c["root"], held["bob"])
+        except Refused as exc:
+            fail(where, f"refused: {exc}")
+            continue
+        if expect(where, got, c["outcome"]):
+            vok(f"{where}: opened, verified, {got['kind']}")
+
+    # The host's answer to each post, keyed with Alice's current devices.
+    policy = {"keyed": True, "kinds": ["text", "file", "request"], "urgency": "interrupt"}
+    for name, post in m["posts"].items():
+        if expect(f"vectors/message.json posts.{name} at the inbox", inbox_answer(policy, post, [], alice_devices), 202):
+            vok(f"vectors/message.json posts.{name}: 202 at the inbox")
+    plain = {"keyed": False, "kinds": ["text", "request"], "urgency": "digest"}
+    if expect("vectors/message.json plain", inbox_answer(plain, m["plain"], [], set()), 202):
+        vok("vectors/message.json plain: 202 where neither side is keyed")
+
+    r = load("message-refused.json")
+    for c in r["host"]:
+        where = f"vectors/message-refused.json host {c['name']}"
+        pol = {k: c[k] for k in ("keyed", "kinds", "urgency")}
+        if expect(where, inbox_answer(pol, c["body"], c.get("seen", []), alice_devices), c["status"]):
+            vok(f"{where}: {c['status']}")
+    for c in r["client"]:
+        where = f"vectors/message-refused.json client {c['name']}"
+        try:
+            open_message(c["post"], c["kid"], bytes.fromhex(c["seal-private"]), c["root"], held[c.get("held", "bob")])
+            fail(where, f"opened; want {c['reason']}")
+        except Refused as exc:
+            if expect(where, exc.reason, c["reason"]):
+                vok(f"{where}: refused, {exc.reason}")
+
+    # The signed inbox POST: its body is the text post, and it verifies with Bob's host key.
+    s = m["signed-request"]
+    where = "vectors/message.json signed-request"
+    body = s["body"].encode("utf-8")
+    lines = [('"@method"', "POST"), ('"@target-uri"', m["inbox"]), ('"content-digest"', content_digest(body))]
+    params = "(" + " ".join(n for n, _ in lines) + f');created={s["created"]};keyid="{s["keyid"]}"'
+    base = signature_base(lines, params)
+    hosts = [h for h in read_key_set(held["bob"])["hosts"] if h["kid"] == s["keyid"] and "peer-requests" in h["may"]]
+    sig = b64u_decode(s["signature-b64url"])
+    if all([
+        expect(where + " body", json.loads(body), m["posts"]["text"]),
+        expect(where + " target", s["target-uri"], m["inbox"]),
+        expect(where + " base", base, s["signature-base"]),
+        expect(where + " a host key of Bob's with peer-requests", len(hosts), 1),
+        expect(where + " verifies", bool(hosts) and ed25519_verifies(b64u_decode(hosts[0]["key"]), base.encode("ascii"), sig), True),
+    ]):
+        vok(f"{where}: base rebuilt, signed by Bob's host")
+
+    # Size.
+    size = m["size"]
+    counted = message_size(size["caps"])
+    if all([expect(f"vectors/message.json size {k}", v, size[k]) for k, v in counted.items()]
+           + [expect("vectors/message.json size max-jws", size["max-jws"], MAX_JWS),
+              expect("vectors/message.json the inbox cap holds the largest body",
+                     counted["inbox-at-the-caps"] <= INBOX_CAP <= size["caps"]["d1-value"], True),
+              expect("vectors/message.json caps", (size["caps"]["wraps"], size["caps"]["inbox"]), (MOST_WRAPS, INBOX_CAP))]):
+        vok(f"vectors/message.json size: {counted['inbox-at-the-caps']} bytes at the caps, counted again")
+
+    # RFC 8291, from its own text, with this file's P-256, HMAC and AES-GCM.
+    p = load("push.json")
+    rfc = {k: b64u_decode(v) for k, v in p["rfc8291"].items() if k not in ("source", "record-size")}
+    k = webpush_keys(p256_ecdh(rfc["as_private"], rfc["ua_public"]), rfc["auth_secret"], rfc["ua_public"],
+                     rfc["as_public"], rfc["salt"])
+    header = rfc["salt"] + (4096).to_bytes(4, "big") + bytes([65]) + rfc["as_public"]
+    ct = aes128gcm_seal(k["CEK"], k["NONCE"], rfc["plaintext"] + b"\x02", b"")
+    checks = [
+        expect("vectors/push.json rfc8291 as_public", p256_public(rfc["as_private"]), rfc["as_public"]),
+        expect("vectors/push.json rfc8291 ua_public", p256_public(rfc["ua_private"]), rfc["ua_public"]),
+        expect("vectors/push.json rfc8291 ecdh_secret", p256_ecdh(rfc["ua_private"], rfc["as_public"]), rfc["ecdh_secret"]),
+        expect("vectors/push.json rfc8291 header", header, rfc["header"]),
+        expect("vectors/push.json rfc8291 padded", rfc["plaintext"] + b"\x02", rfc["padded"]),
+        expect("vectors/push.json rfc8291 ciphertext", ct, rfc["ciphertext"]),
+        expect("vectors/push.json rfc8291 body", header + ct, rfc["body"]),
+        expect("vectors/push.json rfc8291 opened", webpush_open(rfc["body"], rfc["ua_private"], rfc["auth_secret"]),
+               rfc["plaintext"]),
+    ] + [expect(f"vectors/push.json rfc8291 {name}", k[name], rfc[name])
+         for name in ("PRK_key", "key_info", "IKM", "PRK", "cek_info", "nonce_info", "CEK", "NONCE")]
+    if all(checks):
+        vok(f"vectors/push.json rfc8291: every step of RFC 8291 appendix A, {len(rfc['body'])} bytes")
+
+    for c in p["cases"]:
+        where = f"vectors/push.json {c['name']}"
+        try:
+            got = webpush_open(b64u_decode(c["body"]), b64u_decode(c["ua-private"]), b64u_decode(c["auth"]))
+        except Refused as exc:
+            fail(where, f"refused: {exc}")
+            continue
+        notice = json.loads(got)
+        if all([
+            expect(where + " ua-public", p256_public(b64u_decode(c["ua-private"])), b64u_decode(c["ua-public"])),
+            expect(where + " as-public", p256_public(b64u_decode(c["as-private"])), b64u_decode(c["as-public"])),
+            expect(where + " plaintext", got.decode("utf-8"), c["plaintext"]),
+            expect(where + " a notice and no more", sorted(notice), ["at", "connection", "seq", "type", "urgency"]),
+            expect(where + " Urgency header", c["headers"]["Urgency"], {"interrupt": "high", "digest": "normal"}[notice["urgency"]]),
+            expect(where + " salt", b64u_decode(c["body"])[:16], b64u_decode(c["salt"])),
+        ]):
+            vok(f"{where}: opened by the browser's keys, {len(b64u_decode(c['body']))} bytes")
+    try:
+        p256_point(b64u_decode(p["vapid-public"]))
+        vok("vectors/push.json vapid-public: a P-256 point")
+    except Refused as exc:
+        fail("vectors/push.json vapid-public", str(exc))
+
+    # The examples repeat the vectors where they show the same thing.
+    def ex(name: str):
+        return json.loads((EXAMPLES / name).read_text(encoding="utf-8"))
+
+    post = m["posts"]["text"]
+    for name, want in [
+        ("message.json", m["payloads"]["text"]),
+        ("message.file.json", m["payloads"]["file"]),
+        ("inbox_send.json", post),
+        ("inbox_send.plain.json", m["plain"]),
+        ("owner-messages_send.json", m["plain"]),
+        ("notice.json", json.loads(p["cases"][0]["plaintext"])),
+    ]:
+        if expect(f"examples/{name}", ex(name), want):
+            vok(f"examples/{name}: the same as the vectors")
+    om = ex("owner-message.json")
+    if all([
+        expect("examples/owner-message.json sealed", om["sealed"], post["sealed"]),
+        expect("examples/owner-message.json id", om["id"], post["id"]),
+        expect("examples/owner-message.json kind", om["kind"], post["kind"]),
+        expect("examples/owner-message.json urgency", om["urgency"], post["urgency"]),
+        expect("examples/owner-messages.json first", ex("owner-messages.json")["messages"][0], om),
+        expect("examples/owner-messages.json second sealed", ex("owner-messages.json")["messages"][1]["sealed"],
+               m["posts"]["retract"]["sealed"]),
+        expect("examples/owner-pushes.json vapid", ex("owner-pushes.json")["vapid"], p["vapid-public"]),
+    ]):
+        vok("examples/owner-message.json, owner-messages.json and owner-pushes.json: as the vectors")
+
+
 def main() -> int:
     schemas, registry = load_schemas()
     used: set[str] = set()
@@ -1740,7 +2159,7 @@ def main() -> int:
     for name in sorted(set(schemas) - used):
         fail(f"schemas/{name}.json", "no example")
 
-    for run in (check_vectors, check_vectors_2):
+    for run in (check_vectors, check_vectors_2, check_vectors_3):
         try:
             run()
         except Exception as exc:  # a vector or example file that cannot be read at all

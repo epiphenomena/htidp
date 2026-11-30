@@ -1,7 +1,8 @@
-# Test vectors for level 2
+# Test vectors for levels 2 and 3
 
 The vectors of [20-keys.md](../20-keys.md), [21-vouch.md](../21-vouch.md),
-[22-sign.md](../22-sign.md) and [23-seal.md](../23-seal.md). They come from code, never from typing:
+[22-sign.md](../22-sign.md), [23-seal.md](../23-seal.md), [30-messages.md](../30-messages.md) and
+[32-delivery.md](../32-delivery.md). They come from code, never from typing:
 `make.py` writes every `.json` file here, and `../check.py` reads each one again by other code.
 
 ```sh
@@ -54,6 +55,14 @@ These keys are public. Never use them for anything.
 | `sign-refused.json`     | Six signed payloads and bundles a reader refuses, with the reason of 22 §6 or §7.2. | 22 §6, §7.2 |
 | `seal.json`             | The head, `info`, RFC 9180 A.1, the inputs, a statement sealed to three devices, and what each device opens. | 23 |
 | `seal-refused.json`     | Six sealed payloads refused, with the reason of 23 §6.              | 23 §6   |
+
+Level 3:
+
+| file                    | what it holds                                                       | §       |
+|-------------------------|---------------------------------------------------------------------|---------|
+| `message.json`          | Alice's inbox for Bob; a text, a file (with its box), a request for card details and a retract, signed by Bob's phone and sealed to three devices; the inbox posts and a signed post; a plain message; what each device opens; the sizes at the caps. | 30 |
+| `message-refused.json`  | Sixteen inbox posts a host takes or refuses, with the status of 30 §5, and five messages a client refuses after the seal opens, with the reason of 30 §6. | 30 §5, §6 |
+| `push.json`             | RFC 8291's appendix example, every value; the notice of `examples/notice.json` pushed at `interrupt` with its headers; the VAPID public key. | 32 §2.1 |
 
 ## The word list
 

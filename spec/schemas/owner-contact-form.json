@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "owner-contact-form",
+  "description": "The owner's switch for the public contact form (31 §2). url is present while on is true.",
+  "type": "object",
+  "required": ["type", "on", "links", "actions"],
+  "properties": {
+    "type": { "const": "owner-contact-form" },
+    "on": { "type": "boolean" },
+    "url": { "type": "string", "pattern": "^https?://", "maxLength": 2048 },
+    "links": { "allOf": [{ "$ref": "links.json" }, { "required": ["self", "owner"] }] },
+    "actions": { "allOf": [{ "$ref": "actions.json" }, { "required": ["update"] }] }
+  },
+  "if": { "properties": { "on": { "const": true } } },
+  "then": { "required": ["url"] },
+  "else": { "not": { "required": ["url"] } }
+}

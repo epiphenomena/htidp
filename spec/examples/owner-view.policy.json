@@ -1,0 +1,56 @@
+{
+  "type": "owner-view",
+  "id": "v2",
+  "name": "Friends",
+  "entries": ["e1", "e2", "e3", "e5"],
+  "may-send": true,
+  "kinds": ["text"],
+  "urgency": "digest",
+  "links": {
+    "self": { "href": "https://a.example/me/views/v2" }
+  },
+  "actions": {
+    "update": {
+      "href": "https://a.example/me/views/v2/update",
+      "fields": {
+        "name": { "type": "text", "max": 40 },
+        "entries": {
+          "type": "list",
+          "options": [
+            { "value": "e1", "label": "name: Alice Example" },
+            { "value": "e2", "label": "tel (mobile): +15555550100" },
+            { "value": "e3", "label": "email: alice@a.example" },
+            { "value": "e4", "label": "email (work): alice@work.example" },
+            { "value": "e5", "label": "adr (home): 1 Main Street, Springfield, IL, 62701, USA" }
+          ]
+        }
+      }
+    },
+    "policy": {
+      "href": "https://a.example/me/views/v2/policy",
+      "fields": {
+        "may-send": { "type": "boolean" },
+        "kinds": {
+          "type": "list",
+          "options": [
+            { "value": "text", "label": "Text" },
+            { "value": "file", "label": "Files" },
+            { "value": "request", "label": "Requests for card details" }
+          ]
+        },
+        "urgency": {
+          "type": "text",
+          "options": [
+            { "value": "interrupt", "label": "Interrupt" },
+            { "value": "digest", "label": "Digest" },
+            { "value": "hold", "label": "Hold" }
+          ]
+        }
+      }
+    },
+    "remove": {
+      "href": "https://a.example/me/views/v2/remove",
+      "fields": {}
+    }
+  }
+}

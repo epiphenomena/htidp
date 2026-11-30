@@ -1,0 +1,13 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "contact-form",
+  "description": "The public contact form (31 §3): anyone may send the owner a short note with a way to reach them. It lands in the owner's requests, never in a conversation.",
+  "type": "object",
+  "required": ["type", "name", "links", "actions"],
+  "properties": {
+    "type": { "const": "contact-form" },
+    "name": { "type": "string", "minLength": 1, "maxLength": 80 },
+    "links": { "allOf": [{ "$ref": "links.json" }, { "required": ["self"] }] },
+    "actions": { "allOf": [{ "$ref": "actions.json" }, { "required": ["send"] }] }
+  }
+}

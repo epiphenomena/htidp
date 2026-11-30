@@ -37,21 +37,30 @@ with them:
 
 | resource     | `type`              | reached by                    | actions                                   |
 |--------------|---------------------|-------------------------------|-------------------------------------------|
-| owner        | `owner`             | the owner URL                 | `update`, `export`, `import`              |
+| owner        | `owner`             | the owner URL                 | `update`, `export`, `import`, `digest` (level 3) |
 | card         | `owner-card`        | link `card`                   | `add-entry`                               |
 | entry        | `owner-entry`       | item of the card; link `self` | `update`, `remove`                        |
 | views        | `owner-views`       | link `views`                  | `create`                                  |
 | view summary | `owner-view-summary` | item of views                | none                                      |
-| view         | `owner-view`        | link `self` of its summary    | `update`, `remove`                        |
+| view         | `owner-view`        | link `self` of its summary    | `update`, `remove`, `policy` (level 3)    |
 | invites      | `owner-invites`     | link `invites`                | `create`                                  |
 | invite       | `owner-invite`      | item of invites; link `self`  | `revoke`                                  |
 | connections  | `owner-connections` | link `connections`            | `accept`                                  |
 | connection summary | `owner-connection-summary` | item of connections | none                                |
-| connection   | `owner-connection`  | link `self` of its summary    | `approve`, `share`, `rename`, `refresh`, `end`, `remove`, `forward`, `verify` |
+| connection   | `owner-connection`  | link `self` of its summary    | `approve`, `share`, `rename`, `refresh`, `end`, `remove`, `forward`, `verify`, `policy` |
 | keys         | `owner-keys`        | link `keys` (level 2)         | `publish`                                 |
 | vouches      | `owner-vouches`     | link `vouches` (level 2)      | `add`                                     |
 | vouch summary | `owner-vouch-summary` | item of vouches             | none                                      |
 | vouch        | `owner-vouch`       | link `self` of its summary    | `update`, `remove`                        |
+| messages     | `owner-messages`    | link `messages` of a connection (level 3) | `send`                        |
+| message      | `owner-message`     | item of messages; link `self` | none                                      |
+| contact form | `owner-contact-form` | link `contact-form` (level 3) | `update`                                 |
+| requests     | `owner-requests`    | link `requests` (level 3)     | none                                      |
+| request summary | `owner-request-summary` | item of requests        | none                                      |
+| request      | `owner-request`     | link `self` of its summary    | `invite`, `delete`                        |
+| pushes       | `owner-pushes`      | link `pushes` (level 3)       | `add`                                     |
+| push         | `owner-push`        | item of pushes; link `self`   | `remove`                                  |
+| events       | (a stream)          | link `events` (level 3)       | none                                      |
 
 Rules for all of them:
 
@@ -67,11 +76,13 @@ Rules for all of them:
   nothing. So the size of every list is bounded by its length.
 - A list's `ETag` changes whenever any item or summary in it changes, so that a client that
   polls the list sees every change it shows.
-- Lists are not paged at this level.
+- Lists are not paged at this level. The one exception is level 3's conversation (section 12),
+  which grows without bound.
 - Every list resource has the links `self` and `owner`.
 - Every resource carries an `ETag`. A client learns of changes by asking again with
   `If-None-Match`; there is no push at this level. A client SHOULD NOT poll one resource more
-  often than once in 5 seconds.
+  often than once in 5 seconds. Level 3 adds push and an event stream (32), which tell a client
+  when to ask again.
 - An id (00, section 13) names its item for as long as the item lives and is never used again.
 - An unknown item URL answers `404`. So does any owner URL of another account, to an owner who
   is signed in: one account's URLs, the card's included, are never another's.
@@ -108,7 +119,11 @@ repository start it from the account's name in `HTIDP_ACCOUNTS` (hosts/README.md
 SHOULD NOT rely on its exact form.
 
 Links: `self`, `card`, `views`, `invites`, `connections`. All required. A level 2 host also
-shows `keys` (section 9) and `vouches` (section 10).
+shows `keys` (section 9) and `vouches` (section 10). A level 3 host also shows `requests` and
+`contact-form` (31), `pushes` and `events` (32).
+
+A level 3 host also shows `digest-times` and `zone`, and the action `digest`, which sets them
+(32, section 3). Example: [owner.messages.json](examples/owner.messages.json).
 
 ### `update`
 
@@ -242,6 +257,38 @@ removed is taken out of the `views` of every vouch (section 10).
 Examples: [owner-views_create.json](examples/owner-views_create.json),
 [owner-view_update.json](examples/owner-view_update.json).
 
+### Message policy (level 3)
+
+A level 3 host shows on each view the policy its connections use by default (30, section 2.1):
+
+| member     | type    | meaning                                                         |
+|------------|---------|-----------------------------------------------------------------|
+| `may-send` | boolean | Whether contacts on this view may send messages.                |
+| `kinds`    | list    | The kinds they may send: `text`, and any of `file` and `request`. |
+| `urgency`  | string  | The highest urgency they may use: `interrupt`, `digest` or `hold`. |
+
+A new view, and every view of an owner when the host first comes to level 3, has `may-send`
+true, `kinds` `["text"]` and `urgency` `digest`. A view summary does not carry the policy.
+
+### `policy` (on a view, level 3)
+
+| field      | type    | required | meaning                                                   |
+|------------|---------|----------|-----------------------------------------------------------|
+| `may-send` | boolean | no       |                                                           |
+| `kinds`    | list    | no       | Options: `text`, `file`, `request`.                       |
+| `urgency`  | text    | no       | Options: `interrupt`, `digest`, `hold`.                   |
+
+A field left out stays as it was; `text` is put back into `kinds` when it is left out of the
+list. `422` for a kind or urgency not among the options. Every connection that uses the view's
+policy changes with it, and the host posts `changed` to each of their peers (30, section 2.1).
+
+Result: the view, `200`. To an HTML request, `303` to the view.
+
+Schema: [schemas/owner-view_policy.json](schemas/owner-view_policy.json). Examples:
+[owner-view.policy.json](examples/owner-view.policy.json) and its HTML twin
+[owner-view.policy.html](examples/owner-view.policy.html),
+[owner-view_policy.json](examples/owner-view_policy.json).
+
 ## 6. Invites
 
 The owner's invites that can still be used. An invite that is spent, expired or revoked leaves
@@ -352,6 +399,10 @@ A **connection**, at the `self` of its summary:
 | `was`       | list of URLs | no      | URLs my side had before a move (section 8).                   |
 | `verified`  | string      | with `theirs.keys` | Level 2: `no`, `safety-number` or `in-person` (20, section 10). Set by `verify`; `no` until then. |
 | `safety-number` | string  | no       | Level 2: the safety number of my root and theirs (20, section 10.2), when I have published a key set and `theirs.keys` is held. |
+| `policy`    | string      | level 3, unless one-sided | `view` when the view's message policy applies, `own` when this connection has its own. |
+| `may-send`  | boolean     | with `policy` | The policy in force (30, section 2.1): the view's or its own. |
+| `kinds`     | list        | with `policy` | As `may-send`.                                       |
+| `urgency`   | string      | with `policy` | As `may-send`.                                       |
 
 `theirs`:
 
@@ -390,6 +441,7 @@ Links:
 | `self` | always                                 | this connection                      |
 | `side` | unless ended                           | my side, as they see it (10, section 4) |
 | `peer` | when the peer is known and not ended   | their side. The owner interface shows the URL; a side shows only its digest (10, section 4.2). |
+| `messages` | level 3, unless one-sided          | the conversation (section 12)        |
 
 Actions, and when each is shown. Posting an action that is not shown gets `409`.
 
@@ -403,6 +455,7 @@ Actions, and when each is shown. Posting an action that is not shown gets `409`.
 | `remove`  | `state` is `ended`                                       |
 | `forward` | optional (section 8); `state` is `pending` or `active`   |
 | `verify`  | level 2; `theirs.keys` is held and `state` is not `ended` |
+| `policy`  | level 3; not one-sided and `state` is not `ended`        |
 
 Once a connection has been forwarded (section 8), only `rename` and `remove` are shown.
 
@@ -502,6 +555,31 @@ Records how the owner checked their root (20, section 10), and adopts an offered
 
 Result: the connection, `200`. Example:
 [owner-connection_verify.json](examples/owner-connection_verify.json).
+
+### `policy` (level 3)
+
+Sets the message policy of this one connection (30, section 2.1).
+
+| field      | type    | required | meaning                                                   |
+|------------|---------|----------|-----------------------------------------------------------|
+| `use-view` | boolean | no       | `true`: go back to the view's policy, and ignore the other fields. |
+| `may-send` | boolean | no       |                                                           |
+| `kinds`    | list    | no       | Options: `text`, `file`, `request`.                       |
+| `urgency`  | text    | no       | Options: `interrupt`, `digest`, `hold`.                   |
+
+Without `use-view`, the connection gets its own policy (`policy` `own`): the policy in force,
+with the fields given put in. A field left out stays as it was, and `text` is always in `kinds`.
+`422` for a kind or urgency not among the options. A change of view does not undo an own policy.
+The host posts `changed` to the peer (30, section 2.1).
+
+Blocking a contact is `may-send` false: their host then finds no `inbox` link on my side.
+
+Result: the connection, `200`. To an HTML request, `303` to the connection.
+
+Schema: [schemas/owner-connection_policy.json](schemas/owner-connection_policy.json). Examples:
+[owner-connection.messages.json](examples/owner-connection.messages.json) and its HTML twin
+[owner-connection.messages.html](examples/owner-connection.messages.html),
+[owner-connection_policy.json](examples/owner-connection_policy.json).
 
 ### `end`
 
@@ -728,6 +806,91 @@ request, `303` to the vouches list.
 No fields. `204`; to an HTML request, `303` to the vouches list. The host stops showing it at
 once. Anyone who kept a copy still holds a vouch that counts until it runs out or the
 organisation revokes it (21, section 4.5).
+
+## 11. Requests, push and events (level 3)
+
+The contact form and its requests are in 31, sections 2 and 5. Push subscriptions, digest times
+and the event stream are in 32. They follow the rules of section 2: the requests list holds
+summaries, and the push list holds its few items whole.
+
+## 12. Messages (level 3)
+
+Each connection that is not one-sided has a conversation, at its link `messages`: every message
+sent and received on it, in the order the host stored them (30). Schema
+[schemas/owner-messages.json](schemas/owner-messages.json),
+[schemas/owner-message.json](schemas/owner-message.json).
+
+The conversation:
+
+| member     | type   | meaning                                                         |
+|------------|--------|-----------------------------------------------------------------|
+| `type`     | string | `owner-messages`                                                |
+| `messages` | list   | Up to 50 messages, whole, oldest first.                         |
+
+The URL of the `messages` link gives the newest 50. Links: `self`, `connection`; `earlier`, to the
+50 before the first one here, when there are any; `later`, on a page that is not the newest, to
+the 50 after the last one here. A client follows the links and builds no URL. To catch up, it
+GETs the newest page with `If-None-Match`, and follows `earlier` until it reaches a `seq` it
+holds. Its `ETag` changes when a message comes or goes out, and when a `delivery` changes.
+
+The items are whole, not summaries (section 2): the client must open every message to show it,
+and a message carries no field that grows with anything else. A page is bounded by its 50
+messages (30, section 7).
+
+A message:
+
+| member      | type    | required          | meaning                                              |
+|-------------|---------|-------------------|------------------------------------------------------|
+| `type`      | string  | yes               | `owner-message`                                      |
+| `id`        | string  | yes               | The message's id (30, section 4.1).                  |
+| `seq`       | integer | yes               | Its place in this conversation: 1, then one more for each message stored, either way. |
+| `direction` | string  | yes               | `in`, from the peer; `out`, from the owner.          |
+| `kind`      | string  | yes               | As posted.                                           |
+| `urgency`   | string  | yes               | As posted.                                           |
+| `at`        | time    | yes               | When this host stored it.                            |
+| `delivery`  | string  | `out` only        | `sent`, `delivered` or `failed` (30, section 8).     |
+| `reason`    | string  | with `failed`     | The peer's status in decimal, or `timeout`.          |
+| `sealed`    | object  | keyed             | The sealed payload, for the client to open (30, section 6). |
+| `text`, `fields`, `retracts` | | not keyed | As posted (30, section 4.5).                   |
+
+Links: `self`; `connection`; and `file`, on a sealed message of kind `file`, to its file box. The
+box is served as `application/json`, the object `{"iv": ..., "ct": ...}` exactly as posted, with an
+`ETag` that never changes. It is data, like a `vcard`, not a resource with links. It stays out of
+the conversation so that a page of 50 is not a page of 50 files. Actions: none.
+
+A message is neither changed nor deleted, except that `delivery` and `reason` move on. A
+`retract` is a message of its own (30, section 4.4). When the connection ends, the conversation
+stays, with no `send`, until the owner removes the connection; then it goes with it.
+
+Examples: [owner-messages.json](examples/owner-messages.json) and its HTML twin
+[owner-messages.html](examples/owner-messages.html): a sealed text from Bob and his retract of
+it; [owner-message.json](examples/owner-message.json) and its HTML twin
+[owner-message.html](examples/owner-message.html).
+
+### `send` (on the conversation)
+
+Shown on the newest page when the connection is `active`, not one-sided and not forwarded, and
+the host holds the peer's inbox (30, section 3). Its fields are the fields of that inbox's `send`:
+the same kinds, urgencies and form. So the owner's client offers only what the peer allows, and
+seals exactly when the peer's inbox asks for `sealed`. In a plain HTML page, a plain text needs
+no script; a sealed message needs a client that holds keys.
+
+The body is what the peer's inbox takes (30, section 5), and may be as large. The host checks it
+as 30, section 5 does, against the peer's inbox as held, with one change: on a keyed connection
+at least one wrap must be for a device in the key set it holds for the peer. Then:
+
+- an id this conversation already holds, with the same body: `200`, the message as it stands;
+- an id it holds, with another body: `409`;
+- otherwise the host stores the message with `direction` `out` and `delivery` `sent`, and posts
+  it to the peer (30, section 8).
+
+Result: the new message, `201`. To an HTML request, `303` to the conversation.
+
+Schema: [schemas/owner-messages_send.json](schemas/owner-messages_send.json). Example:
+[owner-messages_send.json](examples/owner-messages_send.json).
+
+`export` (section 8) does not carry messages, policies, requests or push subscriptions at this
+level. A move starts the conversations afresh.
 
 Examples: [owner-vouches_add.json](examples/owner-vouches_add.json),
 [owner-vouch_update.json](examples/owner-vouch_update.json).

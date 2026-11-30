@@ -1,0 +1,10 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "owner_digest",
+  "description": "Request body of the digest action of the account (32 §3): when digest messages are pushed. A field left out is left unchanged.",
+  "type": "object",
+  "properties": {
+    "digest-times": { "$ref": "owner.json#/$defs/digest-times" },
+    "zone": { "$ref": "owner.json#/$defs/zone" }
+  }
+}

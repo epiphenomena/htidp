@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>View: Friends</title>
+<link rel="self" href="https://a.example/me/views/v2">
+</head>
+<body data-type="owner-view">
+
+<h1>View: <span data-member="name">Friends</span></h1>
+<p>Id: <code data-member="id">v2</code></p>
+
+<h2>Entries shown</h2>
+<ul>
+  <li><data data-member="entries" value="e1">name: Alice Example</data></li>
+  <li><data data-member="entries" value="e2">tel (mobile): +15555550100</data></li>
+  <li><data data-member="entries" value="e3">email: alice@a.example</data></li>
+  <li><data data-member="entries" value="e5">adr (home): 1 Main Street, Springfield, IL, 62701, USA</data></li>
+</ul>
+
+<h2>Change</h2>
+<form method="post" action="https://a.example/me/views/v2/update" data-action="update">
+  <input type="hidden" name="_lists" value="entries">
+  <p><label>Name <input name="name" maxlength="40" value="Friends"></label></p>
+  <fieldset>
+    <legend>Entries</legend>
+    <p><label><input type="checkbox" name="entries" value="e1" checked> name: Alice Example</label></p>
+    <p><label><input type="checkbox" name="entries" value="e2" checked> tel (mobile): +15555550100</label></p>
+    <p><label><input type="checkbox" name="entries" value="e3" checked> email: alice@a.example</label></p>
+    <p><label><input type="checkbox" name="entries" value="e4"> email (work): alice@work.example</label></p>
+    <p><label><input type="checkbox" name="entries" value="e5" checked> adr (home): 1 Main Street, Springfield, IL, 62701, USA</label></p>
+  </fieldset>
+  <p><button>Save</button></p>
+</form>
+
+<h2>Messages from people with this view</h2>
+<p>May send: <span data-member="may-send">true</span>.
+  Kinds: <data data-member="kinds" value="text">Text</data>.
+  At most <span data-member="urgency">digest</span>.</p>
+
+<form method="post" action="https://a.example/me/views/v2/policy" data-action="policy">
+  <input type="hidden" name="_lists" value="kinds">
+  <p><label><input type="checkbox" name="may-send" value="true" checked> May send</label></p>
+  <fieldset>
+    <legend>Kinds</legend>
+    <p><label><input type="checkbox" name="kinds" value="text" checked> Text</label></p>
+    <p><label><input type="checkbox" name="kinds" value="file"> Files</label></p>
+    <p><label><input type="checkbox" name="kinds" value="request"> Requests for card details</label></p>
+  </fieldset>
+  <p><label>At most
+    <select name="urgency">
+      <option value="interrupt">Interrupt</option>
+      <option value="digest" selected>Digest</option>
+      <option value="hold">Hold</option>
+    </select></label></p>
+  <p><button>Save</button></p>
+</form>
+
+<form method="post" action="https://a.example/me/views/v2/remove" data-action="remove">
+  <p><button>Remove this view</button></p>
+</form>
+
+</body>
+</html>

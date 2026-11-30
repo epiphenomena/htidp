@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Request from Carol Sample</title>
+<link rel="self" href="https://a.example/me/requests/r7">
+</head>
+<body data-type="owner-request">
+
+<h1>Request from <span data-member="name">Carol Sample</span></h1>
+<p><a rel="requests" href="https://a.example/me/requests">Requests</a></p>
+<p>Id <code data-member="id">r7</code>, received
+  <time data-member="received" datetime="2026-12-09T15:02:00Z">9 December 2026, 09:02 CST</time>.</p>
+<p>Email (as typed, unchecked): <span data-member="email">carol@c.example</span></p>
+<blockquote data-member="message">We met at the bike swap. You said you had a spare 700c wheel.</blockquote>
+
+<form method="post" action="https://a.example/me/requests/r7/invite" data-action="invite">
+  <p><label>Invite with view
+    <select name="view" required>
+      <option value="v1">Everyone</option>
+      <option value="v2">Friends</option>
+      <option value="v3">Work</option>
+    </select></label></p>
+  <p><button>Make invite</button></p>
+</form>
+
+<form method="post" action="https://a.example/me/requests/r7/delete" data-action="delete">
+  <p><button>Delete</button></p>
+</form>
+
+</body>
+</html>

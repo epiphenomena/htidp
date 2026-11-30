@@ -3,7 +3,7 @@
 Every name this specification defines, one line each. A name not listed here is either private to
 a host (and then it is an `https` URL, or `x-...` inside a card) or to be ignored (00, section 8).
 
-Numbers in brackets say where the name is defined: 00, 10, 11, 12, 20 and the section.
+The last column says where the name is defined: the document (00 to 32) and the section.
 
 ## `type` values
 
@@ -37,6 +37,19 @@ Numbers in brackets say where the name is defined: 00, 10, 11, 12, 20 and the se
 | `statement`         | The payload of a signed statement. Not a resource.       | 22 §5   |
 | `signed-document`   | A bundle: a document's signature, key set and vouches.   | 22 §7.1 |
 | `sealed`            | A sealed payload.                                        | 23 §4   |
+| `inbox`             | A side's inbox: what this peer may send. Level 3.        | 30 §3   |
+| `message`           | The payload of a signed message. Not a resource. Level 3. | 30 §4.2 |
+| `owner-messages`    | A conversation: a page of up to 50 messages. Level 3.    | 12 §12  |
+| `owner-message`     | One message, as its owner's host holds it. Level 3.      | 12 §12  |
+| `owner-contact-form` | The owner's switch for the contact form. Level 3.       | 31 §2   |
+| `contact-form`      | The public contact form. Level 3.                        | 31 §3   |
+| `contact-sent`      | The page after a note is left. Level 3.                  | 31 §4   |
+| `owner-requests`    | The list of notes left on the contact form. Level 3.     | 31 §5   |
+| `owner-request-summary` | A request as the list holds it, without actions. Level 3. | 31 §5 |
+| `owner-request`     | One note left on the contact form. Level 3.              | 31 §5   |
+| `owner-pushes`      | The owner's push subscriptions. Level 3.                 | 32 §1   |
+| `owner-push`        | One push subscription. Level 3.                          | 32 §1   |
+| `notice`            | What a push or the event stream carries. Not a resource. Level 3. | 32 §2 |
 
 Inside a card, `type` is a list, as microformats2 has it:
 
@@ -71,6 +84,19 @@ Inside a card, `type` is a list, as microformats2 has it:
 | `keys`        | `owner`                               | The `owner-keys`. Level 2.                          | 12 §9  |
 | `vouches`     | `connection`                          | The side owner's `vouches` resource, when its view shows one. Level 2. | 21 §5.1 |
 | `vouches`     | `owner`                               | The `owner-vouches`. Level 2.                       | 12 §10 |
+| `inbox`       | `connection`                          | The side's `inbox`, when this peer may send. Level 3. | 30 §3 |
+| `connection`  | `inbox`                               | The side it belongs to. Level 3.                    | 30 §3  |
+| `connection`  | `owner-messages`, `owner-message`     | The `owner-connection`. Level 3.                    | 12 §12 |
+| `messages`    | `owner-connection`                    | The newest page of the conversation. Level 3.       | 12 §7  |
+| `earlier`     | `owner-messages`                      | The 50 messages before this page. Level 3.          | 12 §12 |
+| `later`       | `owner-messages`                      | The 50 messages after this page. Level 3.           | 12 §12 |
+| `file`        | `owner-message`                       | The file box of a sealed file, as JSON. Level 3.    | 12 §12 |
+| `requests`    | `owner`, `owner-contact-form`         | The `owner-requests`. Level 3.                      | 31 §5  |
+| `requests`    | `owner-request`                       | The `owner-requests` it is in. Level 3.             | 31 §5  |
+| `contact-form` | `owner`, `owner-requests`            | The `owner-contact-form`. Level 3.                  | 31 §2  |
+| `form`        | `contact-sent`                        | The `contact-form`. Level 3.                        | 31 §4  |
+| `pushes`      | `owner`                               | The `owner-pushes`. Level 3.                        | 32 §1  |
+| `events`      | `owner`                               | The event stream, `text/event-stream`. Level 3.     | 32 §4  |
 
 ## Action names
 
@@ -105,6 +131,17 @@ Inside a card, `type` is a list, as microformats2 has it:
 | `add`        | `owner-vouches`     | Adds a vouch chain. Level 2.                                 | 12 §10  |
 | `update`     | `owner-vouch`       | Sets the views that show a vouch. Level 2.                   | 12 §10  |
 | `remove`     | `owner-vouch`       | Deletes a vouch. Level 2.                                    | 12 §10  |
+| `send`       | `inbox`             | The peer's host delivers a message. Level 3.                 | 30 §5   |
+| `send`       | `owner-messages`    | The owner sends a message to the peer. Level 3.              | 12 §12  |
+| `send`       | `contact-form`      | A stranger leaves a note. Level 3.                           | 31 §4   |
+| `policy`     | `owner-view`        | Sets the view's message policy. Level 3.                     | 12 §5   |
+| `policy`     | `owner-connection`  | Sets this connection's own policy, or goes back to the view's. Level 3. | 12 §7 |
+| `digest`     | `owner`             | Sets the digest times and zone. Level 3.                     | 32 §3   |
+| `update`     | `owner-contact-form` | Turns the form on or off, or renews its URL. Level 3.       | 31 §2   |
+| `invite`     | `owner-request`     | Makes a one-use invite and removes the request. Level 3.     | 31 §5   |
+| `delete`     | `owner-request`     | Deletes the request. Level 3.                                | 31 §5   |
+| `add`        | `owner-pushes`      | Adds a push subscription. Level 3.                           | 32 §1   |
+| `remove`     | `owner-push`        | Deletes a push subscription. Level 3.                        | 32 §1   |
 
 ## Members of every resource
 
@@ -234,6 +271,31 @@ Card properties, each a list:
 | `until`       | `owner-vouch`, `owner-vouch-summary` | time: the earliest `until` of the links. Level 2.    | 12 §10 |
 | `chain`       | `owner-vouch`                      | list of vouch JWSs. Level 2.                           | 12 §10 |
 | `views`       | `owner-vouch`                      | list of view ids that show it. Level 2.                | 12 §10 |
+| `may-send`    | `owner-view`, `owner-connection`   | boolean: this contact may send messages. Level 3.      | 30 §2.1 |
+| `kinds`       | `owner-view`, `owner-connection`   | list of kinds they may send. Level 3.                  | 30 §2.1 |
+| `urgency`     | `owner-view`, `owner-connection`   | the highest urgency they may use. Level 3.             | 30 §2.1 |
+| `policy`      | `owner-connection`                 | `view` or `own`: whose policy applies. Level 3.        | 12 §7 |
+| `digest-times` | `owner`                           | list of `HH:00`. Level 3.                              | 32 §3 |
+| `zone`        | `owner`                            | string: an IANA time zone. Level 3.                    | 32 §3 |
+| `messages`    | `owner-messages`                   | list of `owner-message`, oldest first. Level 3.        | 12 §12 |
+| `id`          | `owner-message`                    | string: the message's id. Level 3.                     | 30 §4.1 |
+| `seq`         | `owner-message`                    | integer: its place in the conversation. Level 3.       | 12 §12 |
+| `direction`   | `owner-message`                    | `in` or `out`. Level 3.                                | 12 §12 |
+| `kind`        | `owner-message`                    | `text`, `file`, `request`, `retract`, or a later one. Level 3. | 30 §4.2 |
+| `urgency`     | `owner-message`                    | `interrupt`, `digest` or `hold`. Level 3.              | 30 §2.1 |
+| `at`          | `owner-message`                    | time: when this host stored it. Level 3.               | 12 §12 |
+| `delivery`    | `owner-message`                    | `sent`, `delivered` or `failed`. Level 3.              | 30 §8 |
+| `reason`      | `owner-message`                    | string: the peer's status, or `timeout`. Level 3.      | 30 §8 |
+| `sealed`      | `owner-message`                    | object: the sealed payload. Level 3.                   | 12 §12 |
+| `text`, `fields`, `retracts` | `owner-message`     | as posted, on a plain message. Level 3.                | 30 §4.5 |
+| `on`          | `owner-contact-form`               | boolean: the form takes notes. Level 3.                | 31 §2 |
+| `url`         | `owner-contact-form`               | URL: the form's public URL. Level 3.                   | 31 §2 |
+| `name`, `tel`, `email`, `message` | `owner-request` | as the stranger gave them. Level 3.                   | 31 §5 |
+| `received`    | `owner-request`, `owner-request-summary` | time. Level 3.                                   | 31 §5 |
+| `requests`    | `owner-requests`                   | list of `owner-request-summary`. Level 3.              | 31 §5 |
+| `vapid`       | `owner-pushes`                     | string: the host's VAPID public key. Level 3.          | 32 §1 |
+| `pushes`      | `owner-pushes`                     | list of `owner-push`. Level 3.                         | 32 §1 |
+| `name`, `endpoint`, `added` | `owner-push`         | the subscription. Level 3.                             | 32 §1 |
 
 Members of `keys` (peer surface): `jws`, string, the key set (20 §8.1).
 
@@ -280,6 +342,20 @@ Reasons it is refused (22 §6): `too-long`, `form`, `header`, `payload`, `device
 Members of a sealed payload (23 §4): `type`, `head`, `to`, `iv`, `ct`; of a wrap, `kid`, `enc`,
 `key`. The head `X25519-HKDF-SHA256-AES-128-GCM`; the HPKE `info` `htidp sealed`. Reasons it is
 refused (23 §6): `form`, `head`, `not-for-me`, `open`, `content`, then those of 22 §6.
+
+Members of a message payload (30 §4.2): those of 22 §3 with `type` `message`, and `id`, `kind`,
+`text`, `file`, `fields`, `retracts`; of `file`, `name`, `media-type`, `size`, `sha256`, `key`.
+Kinds: `text`, `file`, `request`, `retract`; `signal` is reserved for level 4. Of a file box
+(30 §4.3): `iv`, `ct`; its associated data `htidp file`. Reasons a client refuses a message
+after the seal opens (30 §6): `id`, `kind`, `file`, `device`, `to`. Urgencies (30 §2.1):
+`interrupt`, `digest`, `hold`. Delivery (30 §8): `sent`, `delivered`, `failed`; `reason` a
+status in decimal or `timeout`.
+
+Members of a notice (32 §2): `type`, `urgency`, `at`, `connection`, `seq`, `count`, `requests`.
+The event stream's event name is `notice` (32 §4).
+
+HTTP names used at level 3 (32 §2.1): `TTL`, `Urgency`, `Content-Encoding: aes128gcm`, and
+`Authorization: vapid`.
 
 HTTP names used at level 2 (20 §9): the signature label `htidp`; the headers `Signature-Input`,
 `Signature`, `Content-Digest`, `Accept-Signature`; the invite fragment `k` (20 §10.1).
@@ -329,6 +405,27 @@ Members of `export` beyond those above:
 | `new-root`       | `publish`                                 | boolean | 12 §9   |
 | `chain`          | `add` on vouches                          | json    | 12 §10  |
 | `views`          | `add` on vouches, `update` on a vouch     | list, with options | 12 §10 |
+| `id`             | `send` on an inbox or a conversation      | text    | 30 §3   |
+| `kind`           | `send` on an inbox or a conversation      | text, with options | 30 §3 |
+| `urgency`        | `send` on an inbox or a conversation; `policy` | text, with options | 30 §3 |
+| `sealed`         | `send` on an inbox or a conversation      | json    | 30 §3   |
+| `file`           | `send` on an inbox or a conversation      | json    | 30 §3   |
+| `text`           | `send` on an inbox or a conversation      | text    | 30 §3   |
+| `fields`         | `send` on an inbox or a conversation      | list, with options | 30 §3 |
+| `retracts`       | `send` on an inbox or a conversation      | text    | 30 §3   |
+| `may-send`       | `policy`                                  | boolean | 12 §5, §7 |
+| `kinds`          | `policy`                                  | list, with options | 12 §5, §7 |
+| `use-view`       | `policy` on a connection                  | boolean | 12 §7   |
+| `digest-times`   | `digest`                                  | list, with options | 32 §3 |
+| `zone`           | `digest`                                  | text    | 32 §3   |
+| `on`             | `update` on the contact form              | boolean | 31 §2   |
+| `renew`          | `update` on the contact form              | boolean | 31 §2   |
+| `name`, `tel`, `email`, `message` | `send` on the contact form | text | 31 §3   |
+| `view`           | `invite` on a request                     | text, with options | 31 §5 |
+| `endpoint`       | `add` on pushes                           | url     | 32 §1   |
+| `p256dh`         | `add` on pushes                           | text    | 32 §1   |
+| `auth`           | `add` on pushes                           | text    | 32 §1   |
+| `name`           | `add` on pushes                           | text    | 32 §1   |
 
 ## HTML attributes and classes
 
@@ -348,10 +445,10 @@ A page writes every scalar member as text (00 §4). A reader knows the rest from
 
 | kind                        | members                                                                      |
 |-----------------------------|------------------------------------------------------------------------------|
-| integer                     | `uses-left` (`owner-invite`); `status`, `peer-status` (error); `seq` (`owner-keys`, `theirs.keys`) |
-| boolean                     | `review` (`owner-invite`); `one-sided` (`owner-connection`, `owner-connection-summary`) |
-| list, always carried        | `entries` (`owner-card`, `owner-view`, `owner-view-summary`); `views` (`owner-views`); `invites` (`owner-invites`); `connections` (`owner-connections`); `also`, `except` (`owner-connection`); `entries`, `views`, `connections`, `vouches` (`export`); `vouches` (`vouches`, `owner-vouches`); `chain`, `views` (`owner-vouch`) |
-| list, may be absent         | `was` (`owner-connection`, `owner-connection-summary`); `errors` (error); `theirs.vouches` (`owner-connection`) |
+| integer                     | `uses-left` (`owner-invite`); `status`, `peer-status` (error); `seq` (`owner-keys`, `theirs.keys`, `owner-message`) |
+| boolean                     | `review` (`owner-invite`); `one-sided` (`owner-connection`, `owner-connection-summary`); `may-send` (`owner-view`, `owner-connection`); `on` (`owner-contact-form`) |
+| list, always carried        | `entries` (`owner-card`, `owner-view`, `owner-view-summary`); `views` (`owner-views`); `invites` (`owner-invites`); `connections` (`owner-connections`); `also`, `except` (`owner-connection`); `entries`, `views`, `connections`, `vouches` (`export`); `vouches` (`vouches`, `owner-vouches`); `chain`, `views` (`owner-vouch`); `messages` (`owner-messages`); `requests` (`owner-requests`); `pushes` (`owner-pushes`); `sealed.to` (`owner-message`) |
+| list, may be absent         | `was` (`owner-connection`, `owner-connection-summary`); `errors` (error); `theirs.vouches` (`owner-connection`); `digest-times` (`owner`); `kinds` (`owner-view`, `owner-connection`); `fields` (`owner-message`) |
 
 An always-carried list with no elements in a page is the empty list; a list that may be absent
 is absent (00 §4, rule 5). Inside a card, the microformats2 parsing rules apply instead.

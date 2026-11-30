@@ -250,6 +250,7 @@ Links:
 | `vcard`   | when the side is `active` and the host has a vCard form                     |
 | `keys`    | level 2: when this side's owner has published a key set (20, section 8.1)   |
 | `vouches` | level 2: when this side's view shows a vouch (21, section 5.1)              |
+| `inbox`   | level 3: when the side is `active` and its owner lets this peer send messages (30, section 3) |
 
 **The peer digest.** `peer` is `sha256:` followed by the SHA-256 hash of the peer URL, written
 in base64url with no padding (RFC 4648, section 5): 43 characters. The hash is taken over the
@@ -279,7 +280,10 @@ answers `404` (00, section 9).
 
 At level 2, once both sides of a connection have key sets, `changed`, `end` and `moved` must be
 signed by the peer's host key, and a side answers `401` to one that is not (20, section 9.3).
-Example of a level 2 side: [connection.keyed.json](examples/connection.keyed.json).
+Example of a level 2 side: [connection.keyed.json](examples/connection.keyed.json). At level 3
+the same holds for a post to the side's `inbox`. Example of a level 3 side:
+[connection.inbox.json](examples/connection.inbox.json) and its HTML twin
+[connection.inbox.html](examples/connection.inbox.html).
 
 A reader that meets a `state` it does not know treats it as `pending`: it shows no card.
 
@@ -481,6 +485,10 @@ invite. Ending kills both URLs.
 At level 2, between two sides that both have key sets, `end` and `moved` must be signed by the
 peer's host key, so the thief can read the card but no longer end or move the connection (20,
 section 14).
+
+At level 3, a side that shows an `inbox` also lets the holder of its URL post messages that look
+like the peer's, unless both sides have key sets: then a post must be signed by the peer's host
+key and sealed by the peer's device (30, section 11).
 
 **What ending does not do.** A card that was fetched is held by the other host and perhaps by the
 other person's address book. Ending stops the next fetch. It cannot take back a phone number.

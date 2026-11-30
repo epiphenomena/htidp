@@ -1,0 +1,32 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "inbox",
+  "description": "A side's inbox, fetched by the peer's host (30 §3). Its send action names what the owner allows: the kinds and urgencies are the options, and the fields say whether a message is sealed.",
+  "type": "object",
+  "required": ["type", "links", "actions"],
+  "properties": {
+    "type": { "const": "inbox" },
+    "links": { "allOf": [{ "$ref": "links.json" }, { "required": ["self", "connection"] }] },
+    "actions": {
+      "allOf": [
+        { "$ref": "actions.json" },
+        { "required": ["send"] },
+        {
+          "properties": {
+            "send": {
+              "properties": {
+                "fields": {
+                  "required": ["id", "kind", "urgency"],
+                  "properties": {
+                    "kind": { "required": ["options"] },
+                    "urgency": { "required": ["options"] }
+                  }
+                }
+              }
+            }
+          }
+        }
+      ]
+    }
+  }
+}

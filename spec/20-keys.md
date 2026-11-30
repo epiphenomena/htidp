@@ -338,8 +338,9 @@ Vector: [vectors/seq.json](vectors/seq.json).
 ### 9.1 Signing a request
 
 A level 2 host signs every request it sends to a peer for an account whose owner has published a
-key set: `connect`, GETs of sides and of `keys`, and `changed`, `end` and `moved`. It signs with
-HTTP Message Signatures (RFC 9421):
+key set: `connect`, GETs of sides and of `keys`, and `changed`, `end` and `moved`. A level 3
+host also signs GETs of an `inbox` and posts to one (30, section 3). It signs with HTTP Message
+Signatures (RFC 9421):
 
 - one signature, labelled `htidp`;
 - covered components `"@method"`, `"@target-uri"` and, when the request has a body,
@@ -390,7 +391,8 @@ fetches anyway (10, section 7); that key set must pass section 8.3 with outcome 
 `same`.
 
 A replay within the 300 seconds is not refused. Every request here is safe to repeat:
-`changed` causes one fetch, `end` is final, and `moved` names a side the receiver checks. The
+`changed` causes one fetch, `end` is final, and `moved` names a side the receiver checks. At
+level 3, a post to an inbox repeated is the same message by its `id` (30, section 5). The
 `@target-uri` binds the signature to one side, so it cannot be sent to another.
 
 ### 9.3 When a side refuses: `401`
@@ -407,6 +409,10 @@ On these three actions the order of checks is: `404`, `410`, `405`, `429`, `413`
 `400`, `422`, `409`. The `401` comes after `413` because a receiver must read the body to check
 its digest.
 
+A level 3 host answers a post to an `inbox` the same way, in the same order, under the same two
+conditions (30, section 5). This is a rule for level 3 hosts only: a level 2 host has no inbox,
+and nothing here changes for it.
+
 A sender that gets `401` fetches the receiver's side and `keys` again, and repeats. For `moved`,
 `401` joins the answers that the sender repeats for 7 days (10, section 7): the owner may not yet
 have published a key set that lists the new host key (section 12).
@@ -420,8 +426,8 @@ move the connection. Once both sides are keyed, the thief also needs the peer's 
 
 ### 9.4 Signed responses
 
-A host signs the `200` JSON responses of sides and of `keys` resources, with a host key whose
-`may` holds `card`:
+A host signs the `200` JSON responses of sides and of `keys` resources, and at level 3 of an
+`inbox`, with a host key whose `may` holds `card`:
 
 - covered components `"@status"`, `"content-digest"` and `"@target-uri";req` (the target URI of
   the request this answers), in that order;
@@ -564,6 +570,8 @@ already ignores:
 | changes a side's `ETag` when the owner publishes | fetches the side once more, and finds the same card.      |
 | shows new members on owner resources            | only the owner's own client reads them.                    |
 | shows a `vouches` link and resource (21)        | ignores the link and never fetches it (21, section 7).     |
+
+What a level 3 host adds, the `inbox` link among it, is in 30, section 10.
 
 The level 1 handshake, card fetches, `changed`, `end` and `moved` between a level 1 host and a
 level 2 host run as they did, unsigned on the level 1 side, and the level 2 side never keys the

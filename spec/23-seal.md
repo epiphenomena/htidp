@@ -13,8 +13,8 @@ A sealed payload gives:
   else who sees it on the way, see its size, the kids of the devices it was sealed to, and
   nothing more.
 - **Integrity.** A change to any byte of the content, or to `head`, makes it fail to open.
-- **Who sent it.** The plaintext is a statement signed by the sender's device (22), so the
-  recipient knows which root sealed it. Sign, then seal.
+- **Who sent it.** The plaintext is a statement, or at level 3 a message (30), signed by the
+  sender's device (22), so the recipient knows which root sealed it. Sign, then seal.
 - **Who it was for.** The statement's `to` names the recipients' roots, so a recipient cannot
   seal it again to someone else and pass it off as meant for them (section 6, reason `to`).
 
@@ -24,7 +24,7 @@ It does not give:
   statement that any third person can check came from the sender's device. Sealing hides the
   statement on the way; it does not make it deniable once it arrives.
 - **Forward secrecy.** Whoever later takes a recipient device's `seal` private key can open
-  every payload sealed to it before. Level 3 MAY add more.
+  every payload sealed to it before. Level 3 does not add it (30, section 1).
 - **Hiding who talks to whom.** The kids in `to` are device kids anyone can look up in a key set
   they hold.
 
@@ -124,19 +124,20 @@ key set it holds for the sender. It checks in this order and refuses at the firs
 | 4     | `open`       | HPKE fails to open the wrap with this device's `seal` key, or what it opens is not 16 bytes. |
 | 5     | `content`    | AES-128-GCM fails to open `ct` with the content key, `iv`, and `head` as associated data. |
 | 6     | `form`       | The plaintext is not ASCII.                                       |
-| 7–14  | as 22, section 6 | The plaintext is read as a statement by 22, section 6, with the sender's key set and with this owner's root as the opener: so `to` is required, and a root neither in `to` nor the signer fails `to`. |
+| 7–14  | as 22, section 6 | The plaintext is read as a statement by 22, section 6, with the sender's key set and with this owner's root as the opener: so `to` is required, and a root neither in `to` nor the signer fails `to`. At level 3 the plaintext may instead be a message, read as one (30, section 6). |
 
 A device whose key set entry was dropped can still open what was sealed to it before, as long as
 it keeps its private key. A client SHOULD delete a device's keys when the device is removed.
 
 What opens shows as a signed statement does (22, section 6): the sender, the device, `signed`,
-and `text`, escaped.
+and `text`, escaped. A message shows as 30, section 6 says.
 
 ## 7. Size
 
 At this level a sealed payload has no cap of its own. It is the statement inside, at most 16,382
-bytes, plus 16 bytes of tag, in base64url, and 165 bytes of compact JSON for each wrap. Level 3 sets the
-cap for what a message may carry.
+bytes, plus 16 bytes of tag, in base64url, and 165 bytes of compact JSON for each wrap. Level 3
+caps a sealed message at 32 wraps, and a sealed message at those caps is 27,240 bytes (30,
+section 7).
 
 ## 8. Test vectors
 
@@ -164,7 +165,8 @@ ephemeral key; the fixed ones in the vectors are public.
 ## 9. What a level 1 peer sees
 
 Nothing. Sealing happens in clients, and level 2 carries sealed payloads nowhere. Levels 3 and 4
-say where they travel.
+say where they travel: level 3 in an inbox post (30, section 5), which only a level 3 host
+sends, and only to a side that shows an inbox (30, section 10).
 
 ## 10. Security
 
@@ -181,7 +183,8 @@ root is right.
 **Reusing the content key or `iv`.** Each payload has its own content key, so an `iv` repeated
 across payloads does no harm. A sender MUST NOT encrypt two contents under one content key.
 
-**Size and timing.** `ct` gives away the length of the statement. Level 3 MAY pad.
+**Size and timing.** `ct` gives away the length of the statement. Level 3 does not pad either
+(30, section 1); a later level may.
 
 **Not deniable.** Section 1. A person who wants to say something they can later deny should not
 sign it, and level 2 has no way to seal without signing.

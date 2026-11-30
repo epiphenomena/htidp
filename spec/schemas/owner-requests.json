@@ -1,0 +1,28 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "owner-requests",
+  "description": "The notes the contact form has taken, newest first (31 §5). At most 500 are held. Items are summaries (decision 4b); the full request carries the actions.",
+  "type": "object",
+  "required": ["type", "requests", "links", "actions"],
+  "properties": {
+    "type": { "const": "owner-requests" },
+    "requests": {
+      "type": "array",
+      "maxItems": 500,
+      "items": {
+        "type": "object",
+        "required": ["type", "id", "name", "received", "links", "actions"],
+        "properties": {
+          "type": { "const": "owner-request-summary" },
+          "id": { "type": "string", "pattern": "^[A-Za-z0-9_-]{1,64}$" },
+          "name": { "type": "string", "minLength": 1, "maxLength": 80 },
+          "received": { "$ref": "key-set.json#/$defs/time" },
+          "links": { "allOf": [{ "$ref": "links.json" }, { "required": ["self"] }] },
+          "actions": { "type": "object", "maxProperties": 0 }
+        }
+      }
+    },
+    "links": { "allOf": [{ "$ref": "links.json" }, { "required": ["self", "owner"] }] },
+    "actions": { "$ref": "actions.json" }
+  }
+}

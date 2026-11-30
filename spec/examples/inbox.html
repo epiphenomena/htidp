@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Inbox</title>
+<link rel="self" href="https://a.example/c/p7Qm2VxK9sJd4LwT8nRb6g/inbox">
+</head>
+<body data-type="inbox">
+
+<h1>Inbox</h1>
+<p><a rel="connection" href="https://a.example/c/p7Qm2VxK9sJd4LwT8nRb6g">Connection</a></p>
+<p>Sealed: sending needs an app that holds keys.</p>
+
+<form method="post" action="https://a.example/c/p7Qm2VxK9sJd4LwT8nRb6g/inbox" data-action="send">
+  <p><label>Id <input name="id" required maxlength="64"></label></p>
+  <p><label>Kind
+    <select name="kind" required>
+      <option value="text">Text</option>
+      <option value="file">File</option>
+      <option value="retract">Retract</option>
+    </select></label></p>
+  <p><label>Urgency
+    <select name="urgency" required>
+      <option value="interrupt">Interrupt</option>
+      <option value="digest">Digest</option>
+      <option value="hold">Hold</option>
+    </select></label></p>
+  <p><label>Sealed <textarea name="sealed" data-field-type="json" required maxlength="65536"></textarea></label></p>
+  <p><label>File <textarea name="file" data-field-type="json" maxlength="1400000"></textarea></label></p>
+  <p><button>Send</button></p>
+</form>
+
+</body>
+</html>

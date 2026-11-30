@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Push</title>
+<link rel="self" href="https://a.example/me/pushes">
+</head>
+<body data-type="owner-pushes">
+
+<h1>Push</h1>
+<p><a rel="owner" href="https://a.example/me">Account</a></p>
+<p>Host key <code data-member="vapid">BGLHTXNpNOgrc8R6Fjh6Rmy-Qfc4qF6qc8jJdNTNB-SzhgsjxeYfbkghAuDBTnFzu2vndm0s5kUmrwt54szuY0A</code></p>
+
+<ul>
+  <li data-member="pushes" data-type="owner-push">
+    <a rel="self" href="https://a.example/me/pushes/p1"><span data-member="name">Laptop</span></a>
+    (<code data-member="id">p1</code>), added
+    <time data-member="added" datetime="2026-12-01T19:20:00Z">1 December 2026, 13:20 CST</time>,
+    <code data-member="endpoint">https://push.example/send/f4Kq9TzB1mWc7XrN2vLd</code>
+    <form method="post" action="https://a.example/me/pushes/p1/remove" data-action="remove">
+      <button>Remove</button>
+    </form>
+  </li>
+</ul>
+
+<h2>Add</h2>
+<p>Subscribing needs the app.</p>
+<form method="post" action="https://a.example/me/pushes/add" data-action="add">
+  <p><label>Endpoint <input name="endpoint" type="url" required maxlength="2048"></label></p>
+  <p><label>p256dh <input name="p256dh" required maxlength="87"></label></p>
+  <p><label>auth <input name="auth" required maxlength="22"></label></p>
+  <p><label>Name <input name="name" maxlength="40"></label></p>
+  <p><button>Add</button></p>
+</form>
+
+</body>
+</html>

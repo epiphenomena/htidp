@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Contact form</title>
+<link rel="self" href="https://a.example/me/contact-form">
+</head>
+<body data-type="owner-contact-form">
+
+<h1>Contact form</h1>
+<p><a rel="owner" href="https://a.example/me">Account</a> · <a rel="requests" href="https://a.example/me/requests">Requests</a></p>
+<p>On: <data data-member="on" value="true">yes</data></p>
+<p>Address: <a data-member="url" href="https://a.example/f/Tq3vB8nW2xKd5LmP9sRc4h">https://a.example/f/Tq3vB8nW2xKd5LmP9sRc4h</a></p>
+
+<form method="post" action="https://a.example/me/contact-form/update" data-action="update">
+  <p><label><input type="checkbox" name="on" value="true" checked> On</label></p>
+  <p><label><input type="checkbox" name="renew" value="true"> New address</label></p>
+  <p><button>Save</button></p>
+</form>
+
+</body>
+</html>

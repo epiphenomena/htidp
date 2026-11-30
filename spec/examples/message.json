@@ -1,0 +1,11 @@
+{
+  "type": "message",
+  "signer": "sha256:4WKkeQMZpjJltEtGaMUQSQXeNJC4JCTq1CPfHTNfi3s",
+  "to": [
+    "sha256:cx7t08OAwTJQQkZMCOr9pBMrh0KWoxuCZg_2hidYpuc"
+  ],
+  "id": "wa4kBwptT-3S6if3mYeIJA",
+  "kind": "text",
+  "signed": "2026-12-08T08:55:00Z",
+  "text": "Running ten minutes late. Here at 09:10."
+}

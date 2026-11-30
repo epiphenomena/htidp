@@ -1,0 +1,18 @@
+{
+  "type": "message",
+  "signer": "sha256:4WKkeQMZpjJltEtGaMUQSQXeNJC4JCTq1CPfHTNfi3s",
+  "to": [
+    "sha256:cx7t08OAwTJQQkZMCOr9pBMrh0KWoxuCZg_2hidYpuc"
+  ],
+  "id": "orE5W6eY3gCkCU3hpWxU_A",
+  "kind": "file",
+  "signed": "2026-12-08T11:30:00Z",
+  "text": "The receipt.",
+  "file": {
+    "name": "receipt-4471.txt",
+    "media-type": "text/plain; charset=utf-8",
+    "size": 94,
+    "sha256": "-r6V5tH4K0gab3WFp5oerLdy0X9ndQ8b-LYrFpxvDtg",
+    "key": "9X1rV7iJ3cznuJ4HYTtp-Q"
+  }
+}

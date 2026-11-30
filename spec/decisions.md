@@ -645,6 +645,133 @@ Decided while writing:
      verification; this client has no screen that asks for that on purpose, so it cannot happen
      by accident. The publish function takes the flag for a later screen.
 
+### 2026-11-30 Step 10: messages
+
+132. **Three documents: 30 messages, 31 contact form, 32 delivery.** *Why:* the inbox and the
+     message are peer protocol; the form is a public page with no peer; push and the stream run
+     only between a host and its owner's devices. Each can be read alone.
+133. **A message is a signed payload of its own `type`, `message`, not a statement.** *Why:* 22
+     refuses a payload of the wrong type, so a message cannot be passed off as a statement, nor a
+     statement as a message. (22 §3; 30 §4.2)
+134. **Its content type is `kind`, not `type`.** *Why:* `type` is already the payload's type
+     (`message`). Unknown kinds of the form `^[a-z][a-z0-9-]{0,31}$` pass a reader and show as
+     "cannot show", so level 4 can add kinds. (30 §4.2)
+135. **The policy members are `may-send`, `kinds`, `urgency`.** *Why:* `may` is already a host
+     key member with another meaning (20 §7.1), and `types` would read as resource types.
+     (30 §2.1)
+136. **`text` is always in `kinds`, and `retract` is always allowed and never listed.** *Why:*
+     text is the floor the brief names; a retract only hides what the sender already sent, and
+     refusing it would keep a message the sender wants withdrawn. (30 §2.1)
+137. **A new view's policy is `may-send` true, `kinds` `["text"]`, `urgency` `digest`; views
+     that exist when a host comes to level 3 get the same.** *Why:* contacts can write by
+     default, as with a phone number, but nobody can interrupt until the owner says so, and no
+     file arrives unasked. (12 §5; 30 §2.1)
+138. **A policy change makes the host post `changed` to the peer.** *Why:* the peer's host reads
+     the inbox when it fetches the side; `changed` already means "fetch me again". No new
+     notice is needed. (30 §2.1)
+139. **The inbox is a resource of its own at a link `inbox` on the side, not a member of the
+     side.** *Why:* the side reads the same to a level 2 peer, and the policy can change without
+     changing the card or its ETag. While not shown its URL answers `404`; after `end`, `410`.
+     (30 §3)
+140. **The inbox's `200` is signed as a side's is.** *Why:* its fields say whether to seal; a
+     forged inbox that offered plain `text` would be a downgrade. (20 §9.4; 30 §3)
+141. **The inbox answers `202`, and a row for it is added to 00 §7.** *Why:* the brief says
+     "delivered" means `202`; the host has stored it, not shown it. (00 §7; 30 §5)
+142. **The id is 22 to 64 characters of base64url's alphabet; the same id with the same body is
+     `202` again, with another body `409`.** *Why:* 16 random bytes are 22 characters; a retry
+     after a lost answer must not make a second message, and a different body under one id is a
+     bug or an attack. (30 §4.1, §5)
+143. **`422` checks in a fixed order: id, kind, urgency, then the keyed or the plain checks.**
+     *Why:* hosts must agree on which error a body with two faults gets, or the suite cannot test
+     it. (30 §5)
+144. **The `kind` travels outside the seal as well as inside, and the client refuses a message
+     whose two kinds differ.** *Why:* the host must apply the policy without opening the seal;
+     the client's check stops a sender slipping a request in as a text. The same for `id`, so a
+     retract cannot be turned against another message. (30 §5, §6)
+145. **The client reads a sealed message with the key set of this connection's peer only.**
+     *Why:* a message signed by someone else and resealed is not from this contact, though it
+     opens. (30 §6)
+146. **A file is sealed apart, in a file box `{iv, ct}` under a file key that sits in the signed
+     message with the file's size and SHA-256.** AES-128-GCM, associated data `htidp file`.
+     *Why:* a signed payload is at most 16,382 bytes (22 §4.4); the hash in the signed message
+     makes the box as good as signed; the host stores the box without touching the seal.
+     (30 §4.3)
+147. **Files only on keyed connections.** *Why:* a plain file would have a host hold and serve a
+     stranger's bytes in clear. (30 §4.3)
+148. **Caps: text 2,000 code points; 32 wraps; a file 1,048,576 bytes; an inbox body 1,500,000
+     bytes.** *Why:* 2,000 is a statement's cap. 32 wraps is two people's devices with room; 23
+     allows 64. A file box at the cap is 1,398,156 bytes and the whole post 1,425,523, which fits
+     a Cloudflare D1 row (2,000,000 bytes) with room. Computed in vectors/message.json. (30 §7)
+149. **Delivery has a third state, `failed`, with `reason`: the peer's status in decimal, or
+     `timeout`.** *Why:* without it a message refused for good shows `sent` for ever. (30 §8)
+150. **`401`, `429`, `5xx` and no answer are retried, with growing gaps, for 7 days; every other
+     status fails at once, and the host refetches the side and inbox.** *Why:* those four can
+     clear by themselves; the others will not, and the refetch shows the owner what the peer now
+     allows. Ending a connection fails what is still `sent`, with `410`. (30 §8)
+151. **A request for card details holds 1 to 12 card properties in `fields`; the flow is left to
+     13.** *Why:* the brief fixes the shape now and the answer at level 4. (30 §9)
+152. **The conversation is a page of the newest 50 messages, oldest first, with `earlier` and
+     `later` links and an `ETag`.** *Why:* clients build no URLs (00 §3), so `since` would be a
+     URL the client makes; a link the host makes does the same job. 50 sealed messages at the
+     caps are 1,362,000 bytes. (12 §12)
+153. **Conversation items are whole, not summaries.** *Why:* a message has nothing that grows,
+     and the client must open each one to show it. (12 §12)
+154. **The file box is not in the conversation; a message links to it as `file`, served as
+     JSON with a fixed `ETag`.** *Why:* 50 files of a megabyte would make a page of 70 MB. (12
+     §12)
+155. **The owner's `send` is on the conversation and mirrors the peer's inbox fields.** *Why:*
+     the owner's client then offers only what the peer allows and seals exactly when the peer
+     asks for `sealed`. Its host checks the post as the peer would, and also that a wrap is for a
+     device of the peer, so a client error fails at home and not after 7 days. (12 §12)
+156. **The connection's policy is `view` or `own`; `policy` with `use-view` goes back to the
+     view's.** *Why:* the brief asks for a default per view and a choice per connection; the
+     owner needs to see which is in force and to undo an override. (12 §7)
+157. **Blocking is `may-send` false.** *Why:* the brief says blocking is removing the link, and
+     that is what false does. (12 §7; 30 §3)
+158. **The contact form is off until turned on; its URL holds a 128-bit secret; `renew` makes
+     the old URL `410`, and off makes it `404`.** *Why:* a printed URL will reach people the owner
+     did not mean; `renew` shuts them out without closing the form. (31 §2)
+159. **The form asks name, message, and at least one of tel and email.** *Why:* a note with no
+     way to answer it is not a request to connect. (31 §3)
+160. **Send answers `204` to JSON and `303` to `/sent` for HTML; the sent page is the same for
+     every sender.** *Why:* a plain page needs somewhere to land, and it must not tell a stranger
+     whether the owner exists or reads notes. (31 §4)
+161. **Requests are held to 500; when full, `send` answers `429`.** *Why:* dropping the oldest
+     would let a flood wash out the notes that matter. (31 §5)
+162. **`invite` on a request makes an invite with one use, the default expiry and no review,
+     and removes the request.** *Why:* the owner already read the note; review would ask twice.
+     The host sends nothing; the owner's client offers the URL to the number or address given.
+     (31 §5)
+163. **Limits: 3 notes an hour from one address, 50 a day for one form.** *Why:* enough for a
+     real person to retry, small enough that a flood fills slowly. (31 §6)
+164. **Contact form notes are never pushed; only the event stream carries a count.** *Why:* the
+     brief makes them always `hold`. (31 §4; 32 §2)
+165. **Push subscriptions are held whole, at most 20; the 21st gets `409`; an endpoint already
+     held replaces its subscription.** *Why:* 20 is more devices than a person has; a browser
+     that subscribes again gives the same endpoint. (32 §1)
+166. **One VAPID key per host.** *Why:* RFC 8292 ties a subscription to the key it was made
+     with; a key per account adds nothing the push service could not already link by endpoint.
+     (32 §1)
+167. **A notice names the connection by the owner's own id and the message by `seq`.** *Why:*
+     the push service then sees no secret URL, no digest and no name. (32 §2)
+168. **Push headers: `TTL` 86400, `Urgency` `high` for interrupt and `normal` for digest; one
+     record of 4,096 with no padding.** *Why:* a phone off overnight still learns in the
+     morning; RFC 8030's urgency lets a phone in power saving wait for digests. (32 §2.1)
+169. **The stream also carries notices for what the owner sent from another device and for
+     delivery changes, at `hold`.** *Why:* a second open device must update its view; they are
+     never pushed. (32 §2)
+170. **Digest times are whole hours, 1 to 4, in an IANA zone; a new owner has `18:00` UTC.**
+     *Why:* the brief says "a few a day"; whole hours keep the host waking once an hour at most.
+     An owner who wants no digest pushes sets their policies to `hold`. (32 §3)
+171. **The stream is Server-Sent Events that the host may end at any time; a host that cannot
+     hold a response open answers the same format after up to 25 seconds.** *Why:* the brief
+     asks for one format all three hosts can serve; this is one, and a client reads both the
+     same way. It carries no history: a client refetches with `If-None-Match` when it opens.
+     (32 §4)
+172. **Export carries no messages, policies, requests or push subscriptions.** *Why:* sealed
+     messages are useless without the keys, and a move already starts each conversation afresh;
+     adding them to export is a later step if wanted. (12 §12)
+
 ## Where the brief was changed, and why
 
 The brief is `bearings/steps/01-spec-level-1.md`. In six places the specification does not do
@@ -703,6 +830,27 @@ Step 9 (`bearings/steps/09-client-level2.md`) is changed in two places:
 15. **The bundle is `<file>.htidp.json`.** The brief names it `.htidp-signed.json`; the spec
     says `.htidp.json` (22 §7), and the spec wins.
 
+Step 10 (`bearings/steps/10-spec-messages.md`) is changed in seven places:
+
+16. **`kind`, not `type`.** The brief calls the content type a `type` in the payload. That name
+    is the payload's own type. (134; 30 §4.2)
+17. **`may-send` and `kinds`, not `may` and `types`.** `may` already names a host key's
+    permissions. (135; 30 §2.1)
+18. **A message is not a statement.** The brief puts the content in "the (sealed) statement's
+    payload". It is a payload of its own type, so 22's type check keeps the two apart. (133;
+    22 §3, 30 §4.2)
+19. **Files are sealed apart.** The brief has the file's bytes sealed with the message. A signed
+    payload is at most 16,382 bytes; the bytes go in a file box whose key and hash are in the
+    signed message. (146; 30 §4.3)
+20. **A third delivery state, `failed`.** The brief has `sent` and `delivered`. (149; 30 §8)
+21. **`earlier` links, not `since` paging.** Clients build no URLs (00 §3). (152; 12 §12)
+22. **The sealed text opens on three devices, not two.** The brief asks for a text sealed to two
+    devices. The sender's own device is in `to` as well, so the vector shows it opening too, as
+    change 13 did for 23. (30 §12)
+
+The stream is one format, SSE that may end early, rather than SSE with a separate long poll;
+the brief allowed either as long as all three hosts can serve it. (171; 32 §4)
+
 ## Known to be thin
 
 - A leaked side URL lets its holder read the card, end the connection, and take it over with
@@ -723,7 +871,8 @@ Step 9 (`bearings/steps/09-client-level2.md`) is changed in two places:
   from a device the signer has since dropped. (22 §9)
 - Sealing has no forward secrecy and is not deniable; `ct` gives away the statement's length.
   (98; 23 §1, §10)
-- A sealed payload has no size cap until level 3. (117)
+- A sealed payload has no size cap of its own; level 3 caps a sealed message at 32 wraps and
+  27,240 bytes. (117, 148)
 - Hosts take and show vouches, checking their shape only, as 21 §5.2 says. The client checks
   whole chains (step 9), but only the browser tests serve `/.well-known/htidp-org`, from a
   route; the suite does not.
@@ -750,3 +899,17 @@ Step 9 (`bearings/steps/09-client-level2.md`) is changed in two places:
 - There are no HTML examples for `owner`, `owner-views`, `owner-invites` or the problem page. The checker's vCard reader handles the properties of 11 §7 only, and does
   not check parameter order or case beyond what it reads.
 - How an owner signs in is left to the host.
+- Level 3 is written but no host or client implements it; nothing in 30 to 32 has met a
+  second reader yet. The suite does not test it.
+- Messages have no forward secrecy and no padding. Hosts see who writes to whom, when, the kind,
+  the urgency and the size. (30 §1, §11)
+- A page of 50 sealed messages at the caps is 1,362,000 bytes. Real messages are far smaller,
+  but a host that serves the cap serves that. (152)
+- Inbox storage per connection has no cap, and the owner cannot delete a message. A contact
+  with `may-send` can fill the store until the owner blocks them.
+- A level 3 host on Workers must poll its store to feed the event stream; nothing in the spec
+  helps it. (171)
+- The VAPID JWT has no vector: ES256 signatures are random. The push vector covers the RFC 8291
+  encryption only.
+- The request flow is left to 13; at level 3 a request is shown and answered by hand. (151)
+- Export carries no messages, policies, requests or push subscriptions. (172)

@@ -1,0 +1,30 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "inbox_send",
+  "description": "Request body of the send action of an inbox (30 §5): sealed when both sides are keyed, plain when neither is. The host answers 202.",
+  "type": "object",
+  "required": ["id", "kind", "urgency"],
+  "properties": {
+    "id": { "$ref": "message.json#/$defs/id" },
+    "kind": { "$ref": "message.json#/$defs/kind" },
+    "urgency": { "$ref": "message.json#/$defs/urgency" },
+    "sealed": {
+      "allOf": [{ "$ref": "sealed.json" }, { "properties": { "to": { "maxItems": 32 } } }]
+    },
+    "file": { "$ref": "message.json#/$defs/file-box" },
+    "text": { "type": "string", "minLength": 1, "maxLength": 2000 },
+    "fields": { "$ref": "message.json#/$defs/fields" },
+    "retracts": { "$ref": "message.json#/$defs/id" }
+  },
+  "oneOf": [
+    {
+      "description": "Sealed: nothing of the content outside the seal.",
+      "required": ["sealed"],
+      "not": { "anyOf": [{ "required": ["text"] }, { "required": ["fields"] }, { "required": ["retracts"] }] }
+    },
+    {
+      "description": "Plain: no seal and no file.",
+      "not": { "anyOf": [{ "required": ["sealed"] }, { "required": ["file"] }] }
+    }
+  ]
+}

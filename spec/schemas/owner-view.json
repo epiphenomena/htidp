@@ -9,6 +9,9 @@
     "id": { "type": "string", "pattern": "^[A-Za-z0-9_-]{1,64}$" },
     "name": { "type": "string", "minLength": 1, "maxLength": 40 },
     "entries": { "type": "array", "items": { "type": "string", "pattern": "^[A-Za-z0-9_-]{1,64}$" } },
+    "may-send": { "description": "Level 3 (30 §2): the default for connections that use this view.", "type": "boolean" },
+    "kinds": { "$ref": "message.json#/$defs/kinds" },
+    "urgency": { "$ref": "message.json#/$defs/urgency" },
     "links": { "allOf": [{ "$ref": "links.json" }, { "required": ["self"] }] },
     "actions": { "allOf": [{ "$ref": "actions.json" }, { "required": ["update", "remove"] }] }
   }

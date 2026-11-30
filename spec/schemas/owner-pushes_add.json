@@ -1,0 +1,13 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "owner-pushes_add",
+  "description": "Request body of the add action of the push subscriptions (32 §1): what the browser's PushSubscription gives, and a name for the device.",
+  "type": "object",
+  "required": ["endpoint", "p256dh", "auth"],
+  "properties": {
+    "endpoint": { "type": "string", "pattern": "^https://", "maxLength": 2048 },
+    "p256dh": { "description": "The browser's P-256 key, 65 bytes uncompressed, in base64url.", "type": "string", "pattern": "^B[A-Za-z0-9_-]{86}$" },
+    "auth": { "description": "The browser's 16-byte secret, in base64url.", "type": "string", "pattern": "^[A-Za-z0-9_-]{22}$" },
+    "name": { "type": "string", "minLength": 1, "maxLength": 40 }
+  }
+}

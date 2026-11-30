@@ -1,0 +1,37 @@
+{
+  "type": "owner-pushes",
+  "vapid": "BGLHTXNpNOgrc8R6Fjh6Rmy-Qfc4qF6qc8jJdNTNB-SzhgsjxeYfbkghAuDBTnFzu2vndm0s5kUmrwt54szuY0A",
+  "pushes": [
+    {
+      "type": "owner-push",
+      "id": "p1",
+      "name": "Laptop",
+      "endpoint": "https://push.example/send/f4Kq9TzB1mWc7XrN2vLd",
+      "added": "2026-12-01T19:20:00Z",
+      "links": {
+        "self": { "href": "https://a.example/me/pushes/p1" }
+      },
+      "actions": {
+        "remove": {
+          "href": "https://a.example/me/pushes/p1/remove",
+          "fields": {}
+        }
+      }
+    }
+  ],
+  "links": {
+    "self": { "href": "https://a.example/me/pushes" },
+    "owner": { "href": "https://a.example/me" }
+  },
+  "actions": {
+    "add": {
+      "href": "https://a.example/me/pushes/add",
+      "fields": {
+        "endpoint": { "type": "url", "required": true, "max": 2048 },
+        "p256dh": { "type": "text", "required": true, "max": 87 },
+        "auth": { "type": "text", "required": true, "max": 22 },
+        "name": { "type": "text", "max": 40 }
+      }
+    }
+  }
+}

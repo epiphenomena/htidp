@@ -1,0 +1,11 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "owner-view_policy",
+  "description": "Request body of the policy action of a view (12 §5, 30 §2): the default for every connection that uses this view. A field left out is left unchanged.",
+  "type": "object",
+  "properties": {
+    "may-send": { "type": "boolean" },
+    "kinds": { "$ref": "message.json#/$defs/kinds" },
+    "urgency": { "$ref": "message.json#/$defs/urgency" }
+  }
+}

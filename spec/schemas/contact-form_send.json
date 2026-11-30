@@ -1,0 +1,14 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "contact-form_send",
+  "description": "Request body of the send action of a contact form (31 §4). One of tel or email is required.",
+  "type": "object",
+  "required": ["name", "message"],
+  "properties": {
+    "name": { "type": "string", "minLength": 1, "maxLength": 80 },
+    "tel": { "type": "string", "minLength": 1, "maxLength": 32 },
+    "email": { "type": "string", "minLength": 3, "maxLength": 254 },
+    "message": { "type": "string", "minLength": 1, "maxLength": 2000 }
+  },
+  "anyOf": [{ "required": ["tel"] }, { "required": ["email"] }]
+}

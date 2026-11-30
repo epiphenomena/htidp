@@ -1,0 +1,368 @@
+{
+  "inbox": "https://a.example/c/p7Qm2VxK9sJd4LwT8nRb6g/inbox",
+  "held": {
+    "alice": "eyJhbGciOiJFZERTQSIsImtpZCI6InNoYTI1NjpjeDd0MDhPQXdUSlFRa1pNQ09yOXBCTXJoMEtXb3h1Q1pnXzJoaWRZcHVjIn0.eyJ0eXBlIjoia2V5LXNldCIsInJvb3QiOiJDb1g1d2pTOWMyd2Y0ZWh5dExzR1lzQW5DY2sySzgyYW1xRWhONUZON3lNIiwic2VxIjoyLCJpc3N1ZWQiOiIyMDI2LTEyLTE0VDA5OjMwOjAwWiIsImRldmljZXMiOlt7ImtpZCI6InNoYTI1NjpkdUkwbFQzRE1fQ0lXUXQ3LVk0YlRYRnBTUWRUa19nZEQxZThOZm1RUVpnIiwibmFtZSI6IkFsaWNlJ3MgbGFwdG9wIiwic2lnbiI6IlROMUdLUDBDVmREZmpRZlBOS1NWQjVrQmVQbG9yTk05YXZFemI5VXZsaWMiLCJzZWFsIjoiRlhfY1loWndHSHFpUmZkdkFUNUZaZERPOURMYzREWklMLTZaUUpUcEtDOCIsImFkZGVkIjoiMjAyNi0xMS0yOVQxODowMDowMFoifSx7ImtpZCI6InNoYTI1NjpXM3V1VjhVRERHUlczOERENnVNWENYY2gxclBGRnM0bmJoQmdqWWIzc1c4IiwibmFtZSI6IkFsaWNlJ3MgbmV3IHBob25lIiwic2lnbiI6IjNKdkJDN1BzNlEtdVl2dEx0Ykg5SDVFenJlb1ZNbGl4ODJXbU1ZM0kxYTgiLCJzZWFsIjoiTnc0R1IxalZLZndoX1pZc25iejVzMldyS2dVUndYbVVUVV9fcFFFeU4ySSIsImFkZGVkIjoiMjAyNi0xMi0xNFQwOTozMDowMFoifV0sImhvc3RzIjpbeyJraWQiOiJzaGEyNTY6VndqSmFoS21hMm5jaUhuLVJiOXVoYV9sOC1sWFpuT3dybldZbXBuTFdCcyIsImtleSI6IkF3WURQT2I1N3FRRGhtNzBmZ2h5X2NfNHhpZVl2U3ZsTFNzNm83RDRtS2ciLCJtYXkiOlsicGVlci1yZXF1ZXN0cyIsImNhcmQiXSwidW50aWwiOiIyMDI3LTExLTI5VDE4OjAwOjAwWiJ9XSwicmV2b2tlZCI6WyJzaGEyNTY6WWxCR0I1UExkYWZ2ZkVLSkplR05zSkRfTE5MRmlRbllVbkkySHoyWUh6dyJdfQ.iQ9sssP0TOGjnH0sP4EXHWQa0fBWJF-BNK-IYMVBU7xAiqeXqZiEtGJ8yjNQgrcNiKRUV8XrVdpN1QKlQNqcAg",
+    "bob": "eyJhbGciOiJFZERTQSIsImtpZCI6InNoYTI1Njo0V0trZVFNWnBqSmx0RXRHYU1VUVNRWGVOSkM0SkNUcTFDUGZIVE5maTNzIn0.eyJ0eXBlIjoia2V5LXNldCIsInJvb3QiOiJ5cFpGM0ZxZnFtSkVaXzZrX3ZRcVpmbXpvNU1pSlpaajU1ZDNUREdINTFNIiwic2VxIjoxLCJpc3N1ZWQiOiIyMDI2LTExLTI5VDE4OjAwOjAwWiIsImRldmljZXMiOlt7ImtpZCI6InNoYTI1NjowQ2Fub3owMVRKX3JPWmhZTmxwN0FmdG11RjE4ZXVWNzBISDlDcXFabGJVIiwibmFtZSI6IkJvYidzIHBob25lIiwic2lnbiI6IlAtampnc1F1Wjc5NGtTZ2dWaW1URThlSU1FMXFQNEdRQVRDVVBOVDFxeEUiLCJzZWFsIjoic2tFZ3pKd2pnSTdxa0pRMmx4SHlLYUhFTHBOOXRpMnp6LVBhVnd2ZmRGbyIsImFkZGVkIjoiMjAyNi0xMS0yOVQxODowMDowMFoifV0sImhvc3RzIjpbeyJraWQiOiJzaGEyNTY6U2hGcXdpTWZsemZhbnJmWnJETHk2VkowZ1ZGc1p1a1N5Q1hPR0ZTQnEtSSIsImtleSI6IlR3Yl9nVW1PLTdmanlIdl9YaEJaZ1F3QTZEcmpLM0I4WGpmcFk1VWhmdmsiLCJtYXkiOlsicGVlci1yZXF1ZXN0cyIsImNhcmQiXSwidW50aWwiOiIyMDI3LTExLTI5VDE4OjAwOjAwWiJ9XSwicmV2b2tlZCI6W119.MLK4O0p8GVtqhVssrEJ7ec6gFy8bp8EXZayfiU8yUjAV156mp5VvQaG__f5Ww_yDPuX9yZHdundPXFC21Y1ZDA"
+  },
+  "file-aad": "htidp file",
+  "payloads": {
+    "text": {
+      "type": "message",
+      "signer": "sha256:4WKkeQMZpjJltEtGaMUQSQXeNJC4JCTq1CPfHTNfi3s",
+      "to": [
+        "sha256:cx7t08OAwTJQQkZMCOr9pBMrh0KWoxuCZg_2hidYpuc"
+      ],
+      "id": "wa4kBwptT-3S6if3mYeIJA",
+      "kind": "text",
+      "signed": "2026-12-08T08:55:00Z",
+      "text": "Running ten minutes late. Here at 09:10."
+    },
+    "file": {
+      "type": "message",
+      "signer": "sha256:4WKkeQMZpjJltEtGaMUQSQXeNJC4JCTq1CPfHTNfi3s",
+      "to": [
+        "sha256:cx7t08OAwTJQQkZMCOr9pBMrh0KWoxuCZg_2hidYpuc"
+      ],
+      "id": "orE5W6eY3gCkCU3hpWxU_A",
+      "kind": "file",
+      "signed": "2026-12-08T11:30:00Z",
+      "text": "The receipt.",
+      "file": {
+        "name": "receipt-4471.txt",
+        "media-type": "text/plain; charset=utf-8",
+        "size": 94,
+        "sha256": "-r6V5tH4K0gab3WFp5oerLdy0X9ndQ8b-LYrFpxvDtg",
+        "key": "9X1rV7iJ3cznuJ4HYTtp-Q"
+      }
+    },
+    "request": {
+      "type": "message",
+      "signer": "sha256:4WKkeQMZpjJltEtGaMUQSQXeNJC4JCTq1CPfHTNfi3s",
+      "to": [
+        "sha256:cx7t08OAwTJQQkZMCOr9pBMrh0KWoxuCZg_2hidYpuc"
+      ],
+      "id": "zDpb5KnmVgtT1y359XKiJQ",
+      "kind": "request",
+      "signed": "2026-12-07T15:00:00Z",
+      "fields": [
+        "adr",
+        "tel"
+      ],
+      "text": "Where should the engineer go, and what number should he call?"
+    },
+    "retract": {
+      "type": "message",
+      "signer": "sha256:4WKkeQMZpjJltEtGaMUQSQXeNJC4JCTq1CPfHTNfi3s",
+      "to": [
+        "sha256:cx7t08OAwTJQQkZMCOr9pBMrh0KWoxuCZg_2hidYpuc"
+      ],
+      "id": "vJ-Qsp2cZ7DO0SpxZhuiqA",
+      "kind": "retract",
+      "signed": "2026-12-08T08:57:00Z",
+      "retracts": "wa4kBwptT-3S6if3mYeIJA"
+    }
+  },
+  "posts": {
+    "text": {
+      "id": "wa4kBwptT-3S6if3mYeIJA",
+      "kind": "text",
+      "urgency": "interrupt",
+      "sealed": {
+        "type": "sealed",
+        "head": "X25519-HKDF-SHA256-AES-128-GCM",
+        "to": [
+          {
+            "kid": "sha256:duI0lT3DM_CIWQt7-Y4bTXFpSQdTk_gdD1e8NfmQQZg",
+            "enc": "fC6J0vGSGkBH4pE1tGtdKZHPuowhiA6KYxsmf5cg1Ds",
+            "key": "ulPUbRLzNv1aUWZCBlzsn9Ds93g7kDZX1gndFe4gwuQ"
+          },
+          {
+            "kid": "sha256:W3uuV8UDDGRW38DD6uMXCXch1rPFFs4nbhBgjYb3sW8",
+            "enc": "4XZtRIT93XB4gpjjiYCTJoey4O-nAaqb1pJrUU5w-m4",
+            "key": "QD3VpV11De51IFd-74RogVo6CAOPtucSLDHOlI2VgTs"
+          },
+          {
+            "kid": "sha256:0Canoz01TJ_rOZhYNlp7AftmuF18euV70HH9CqqZlbU",
+            "enc": "h1zNZcP73-kG0oIEmkBmWlS6zRSddR5NGWJPj6VUT1Q",
+            "key": "UoTxfrSEjPgPNMHRMdYydbrDJe6hy7zpSs52ZqyuTLc"
+          }
+        ],
+        "iv": "WLAowfczwTDRnJDt",
+        "ct": "zSIcoiEFSaCps6hk4lvPIfI2H4J1l8c1hzD-A0Ri4iMD0qhQxbBPbJSHP_1CR_rw_IJpzhtPSPFLhIPLkzM9lMuds4kijjGDt6viHZkA2UxHgLkqwRyn_jfh_9gFFK51nO2tpIzHkaxhv__2cfEV2QQFjk5hwkb3L_foR3VVA1tljyiOs1f1--6iMi2TjntxWym0_FPH9APSdsRGV92f3GGtlIgtdAZyh7QLFVaNFNlAXoNrpaqSKOJ6kMlGgaM8bfDK8sQb-A4kYOIkmgYCiDWtceL4wmLE3yjHYUCfAQV4sI-txxsAdKMKudrmgKVptTP0nO3GiHO5rhtKrzM7UtUDnzbAbqMyZTamKooQwaL9LPvEgH0llAOgMoODZ0cqCdHbXEOs1X_00_JWxCPbmStit0U0nl9FLq6dkfHUdeRUnamw-rwe1xRRlxOPpBZoCfCiPpLEJu-K1DlG5QdyMAbwgLi-VgNSM66Qqh1UfDHmCP2nPfble2CN3aYR_i27LynBY_nh3JT2jMGyE3-rpeUK81VBGNtEU1C9o7vQc0BMkyruLI3p54HaXF_j9c5lLmAm6XXhF71O2Zh64siehiqJyFtgXyuU_chykdpSJYKl0UBsHAyb_tf_wq5wlXyP-ueOETKc0NDN4hF2L2dDXehWwYfHvu8-pfto_X0BsV8IoknyWOsET8RCsBns9v3NwDv-aAYgXSGv9OQjGujqZaZR882rwNDCpzKUpgDl"
+      }
+    },
+    "file": {
+      "id": "orE5W6eY3gCkCU3hpWxU_A",
+      "kind": "file",
+      "urgency": "digest",
+      "sealed": {
+        "type": "sealed",
+        "head": "X25519-HKDF-SHA256-AES-128-GCM",
+        "to": [
+          {
+            "kid": "sha256:duI0lT3DM_CIWQt7-Y4bTXFpSQdTk_gdD1e8NfmQQZg",
+            "enc": "tezWS9daVBhCE428MJbXepbqTNGy9Kus8_uhYcrq_V4",
+            "key": "cxny9XxQcdZgTb8tXiooGWBMaxQKAjhkvN_80IZlNFo"
+          },
+          {
+            "kid": "sha256:W3uuV8UDDGRW38DD6uMXCXch1rPFFs4nbhBgjYb3sW8",
+            "enc": "KB4FOoM7JOCdlpiyX2jqQOPR3ckmB5A3LOsG69o38UU",
+            "key": "v9gboeodHQfh8XNvasIX3J4t2LVivfiphdQPstcPHTw"
+          },
+          {
+            "kid": "sha256:0Canoz01TJ_rOZhYNlp7AftmuF18euV70HH9CqqZlbU",
+            "enc": "MjYCMopX5VNoM75SIRqpIfeAdhRJSbhv7FYhj18I4w8",
+            "key": "JEgxAhuKq-jgXaMWPOUcuO83_E1ZTFMcWk31Q7RsojA"
+          }
+        ],
+        "iv": "NZrsH3SCHKJtrIx0",
+        "ct": "sVQ1823TV7xfutmtF0Cl45AKeyOh7QCJES_cTsrrH92DQV3j3hzDzc_bJwwRy3y5fejrX-cHsZhctUp_rp9QvJ4BewElhREkcaFu0FNIp_h3mFCVcjopMfOW1O40S5kc4-TbZXTuZaBUZGfkQmH_zJ9FkC_QSzccoBlmlJChkI1hHKRiSNiH2teHBT3dDDvw10-4I5f_fJZlpPMucf-lady0JahXjqj_RgUUgc3SETmYJIN2frh0cLYyhSjWSSvAJWEAiTjO5zznTC268EA3mu-K4k7dB6N09N-Y-PWSk68sEKdnhX9bYLgG1Kf1eJGwv6AXOSwvLMxnIVZZGpW8SfQvHg-nwWzuQyoKsL4wmSEq_vFLNedn1j8jHtA_j_V1BR2_qf6D2OYmRiSKkaoh8p2alJ85OQFUwhhkH7jaR3iFQx9NxatRmJ1KZfzoBcoEHxEAEbReNA3ar4FY9LwGWaz98HOal9_R4gSfAyF1KDtvVkKYFYSqJAMldWAdzLT-DV5bF7gz67pUhk1vp1GdsadADAoffjTpqSaG6IVc1nWGq_rRdvv7Z8I-C1Cbmq0F7ses0eAkXlh_ARCy21TPjWeXIwYG3htyX1UqOE_HDol5EQgcdWIA6dQf5MmtAdDgbnyinYopaN6pwSPzvIC2Eymm5xKypiwPSAxg3FVBRvUmbC6mEGryTnO794PmeEvWRDXWIQyYOeUxqjtG97lU2ddwfbOWII0S7bZslF0SesDdxTYmlg5hgx0e1PPKS3H4RQOjWhN168Zs5SCg1cCm3LNNxZJRysdNB3sF_2hGbCRiVZ1HtC1jh6cNnV6P_iPI21Bdv6q5a12eHzblWwoiw_5MzOJypMiT_60KxriKd20upyPvgbEZFoqxw9FQHsGJid-aUxk9C326ZE4qH-eSPL6wUF7zAaw8QcpjmOEI9V7ChhyVAQiXJ7Of0HXP08-5U0nDXtrZaWAkoyyjvNBayTVT2yL6TDkFW4Swu3ji"
+      },
+      "file": {
+        "iv": "OewoJfuziuwa9-Ci",
+        "ct": "4qjyAEaa6YTrWTHWLxMnOzZEhemLKzcNAmcHrTnScPkxxNbuk_jGC4sHnIr0lmLFNPWP0ji1RjBiz6IFd2OSakl0Hn3MYZwtdL2KC5phLm3rZyAyGi4YrivwsEZD38kSTF1DdLLtH34Yv-2vZwc"
+      }
+    },
+    "request": {
+      "id": "zDpb5KnmVgtT1y359XKiJQ",
+      "kind": "request",
+      "urgency": "hold",
+      "sealed": {
+        "type": "sealed",
+        "head": "X25519-HKDF-SHA256-AES-128-GCM",
+        "to": [
+          {
+            "kid": "sha256:duI0lT3DM_CIWQt7-Y4bTXFpSQdTk_gdD1e8NfmQQZg",
+            "enc": "ZhLBLNHd4FKw9pGUTbLXsHTQzuOXJUJJicm2u0fSjkc",
+            "key": "_dEdX1KK5F0n0_tV2cDN_24UmyPfQ4xWsBi6e4nUGrQ"
+          },
+          {
+            "kid": "sha256:W3uuV8UDDGRW38DD6uMXCXch1rPFFs4nbhBgjYb3sW8",
+            "enc": "P5v_GQ3R4wiIuGhiRT0Z9LlqqcT3czOby_YpOFfAeSA",
+            "key": "Ui9JYF_C2At72XA6-5f1XYbwVl7LHMp0VvDBz-ibt1g"
+          },
+          {
+            "kid": "sha256:0Canoz01TJ_rOZhYNlp7AftmuF18euV70HH9CqqZlbU",
+            "enc": "iRSwv1iVZcAjG8H_GeZHFERs_HWB2V1-Qer8Ck3Qcig",
+            "key": "ZA9942nWppgLgm6tDO0eQFxYNgmLyaLTM0VtO0xW98Q"
+          }
+        ],
+        "iv": "Z3N6Y6sHu5kBd_n8",
+        "ct": "GXC0CM3vXtQuZ5D260U7-N9M9LsXXUPzrTihEDTOdxjlzMyx2tP-Web2s1VPEEK8PkHfXruImpbZ73Qga0kZLRDwT-yURx4MF-0odhHmea-46DLPWaae8JHMoicq6EPD4573luCLlCjUFoSajVBmiHSXdwD8wEkVQLZLMjs-hlWag-9bvSIJeSvwdrunUNWX8BRAjqgDTnuShEcuoig4dOllxSB-eQ0NWVJPpU_8cfDWAlVHFQxZDDhUg88FKF_Fup1zGs2t2jYOe-5l9nsmvakYNnZvLoeVb8WcZ9ySLVY4TK3uYby2AqFg2oCsa5syvYnCgrYr5UvSWmeWXj29k370um2Rgs-aM5NlqMv8dFyUpv587I08YlbZqJ123dY1CrvlSh_vbTup8Nv23jTNi-C7s2qkXFwbsLzXi8SACECmuHefTtVMoclcpLBR7Ws7bOiJ-IVEonH4z-agVdfg8uF-EExJU73n8ApQsLKMadGleMSj7RkaQYPQoq1r8ABV9xPb4Zrsd-Qv9enE-hmhlDaKGorU6epwBG6rnjMTsTERlM0tq41Asy7G5V6MBhii-BBuOS9DT4Y2JZrv2WfHlXeKZpAIybykOVBlK7dXm8AzG1A5fTnUkBa9UkN-XzRgXTXPAfK1m-FXpNziuKmERmMQ98-1BOqnavihQwZNGEZGVVEU5F7ZUDO7rCzK9UnTZtuZOKlQdW94CYWkcCZSox02c4j_bYgy2zzOnqKVP5547Ofp4lBiLVv0CGxXkaqY1z41Kdg-IX2jJfbrBgsR8OzbjKeJpJrkT4BKezBrEnmXHvE_qFSiD8mfrO1a"
+      }
+    },
+    "retract": {
+      "id": "vJ-Qsp2cZ7DO0SpxZhuiqA",
+      "kind": "retract",
+      "urgency": "hold",
+      "sealed": {
+        "type": "sealed",
+        "head": "X25519-HKDF-SHA256-AES-128-GCM",
+        "to": [
+          {
+            "kid": "sha256:duI0lT3DM_CIWQt7-Y4bTXFpSQdTk_gdD1e8NfmQQZg",
+            "enc": "Pgk8Nfg9Un5R_iwykW9sgLSxjFhKY7GEAO7wS4fJKgI",
+            "key": "n3-8P3bpp2lTz9ndoX5s4oYGyiOQqKrFgAqMX4YjFtg"
+          },
+          {
+            "kid": "sha256:W3uuV8UDDGRW38DD6uMXCXch1rPFFs4nbhBgjYb3sW8",
+            "enc": "d4cuZ6LMxKuRBJE766hA9CpuqkEXMNUhAYbuwyP2CV8",
+            "key": "-_y0tfBikloUCR4aAj2CXj-t4Pnc7QAZJWfigNdK2-4"
+          },
+          {
+            "kid": "sha256:0Canoz01TJ_rOZhYNlp7AftmuF18euV70HH9CqqZlbU",
+            "enc": "QIVjp9bO_qCmIyo0yTT59Xr5iSWKN7cgoBhtp1xipiI",
+            "key": "72IOKQ8WDUZREqMZPEaEzo9EYxeHA4VkMhLl5zqAa6M"
+          }
+        ],
+        "iv": "vzU4wQiO8GZpjkzt",
+        "ct": "1toIu5lINGjgh851oyhNHiZphtwL5a3xw5PgEUzJsGG_h6LUvDypRhIb-AhyC0d47ohJ7G-FkStwiQZ-CfgQxaRXKncF8dAxccolqcaNV02czK0ovVEEnhON95iwVGy6QAPkMqRSdQZP0F0sMDixI0b3G9wLTigTO-XhB59qY_ePkmNDgk8KastHQOOP6l6VP7N6HIs-dwNqlOK6qUrqs67k7YpAEbKn9BwacMNTC_qW6aDQrx419UidhtQMZ2GqOU_J--VaKPFjZhFT0C1W93gVIcE5JQt5XUnibahzj7x2_oNbAFzaxwuV4lVlK4LCclQwxrUk3CwqFtS7h7wfAUIDsxTVpmLx5jHS4DmTJFtCyOgcALDD5-HjJwVp7Hyv6tPzm6UDLD3XS0JNPYS_cjqsjp5pyQMeKPtqDe7jGI0OLWxcJLacJUZrTQH4jlUSuYuyWgeCYDnmDWgxWRleSA9WuXifhUi0C4P9D5g2WB2SujvJD-XaZvFbzOy5bwCyuidITjW_DhI-nOuVH82fjjJ42aRR-T20nLmr7ZUWs6YeR46oClxm6GMP79tg2V9k6M0PvDU460RtrmGxYjmcWEzKi38XFyZITkoyoa7hLMDBKI901gkjdnUCT1ugGST4daiZNwWWYNQN0-3USlDZm7SvHIvGjKSxwyCJDTH4d2mUsNR39z_rq4ddLqXo9Rg65wQf3_HSoBLID9EhIvQx"
+      }
+    }
+  },
+  "plain": {
+    "id": "yCex7MpQLJO1hlc1FfqEVQ",
+    "kind": "text",
+    "urgency": "digest",
+    "text": "Is the engineer still coming on Tuesday?"
+  },
+  "signed-request": {
+    "name": "inbox",
+    "method": "POST",
+    "target-uri": "https://a.example/c/p7Qm2VxK9sJd4LwT8nRb6g/inbox",
+    "body": "{\"id\":\"wa4kBwptT-3S6if3mYeIJA\",\"kind\":\"text\",\"urgency\":\"interrupt\",\"sealed\":{\"type\":\"sealed\",\"head\":\"X25519-HKDF-SHA256-AES-128-GCM\",\"to\":[{\"kid\":\"sha256:duI0lT3DM_CIWQt7-Y4bTXFpSQdTk_gdD1e8NfmQQZg\",\"enc\":\"fC6J0vGSGkBH4pE1tGtdKZHPuowhiA6KYxsmf5cg1Ds\",\"key\":\"ulPUbRLzNv1aUWZCBlzsn9Ds93g7kDZX1gndFe4gwuQ\"},{\"kid\":\"sha256:W3uuV8UDDGRW38DD6uMXCXch1rPFFs4nbhBgjYb3sW8\",\"enc\":\"4XZtRIT93XB4gpjjiYCTJoey4O-nAaqb1pJrUU5w-m4\",\"key\":\"QD3VpV11De51IFd-74RogVo6CAOPtucSLDHOlI2VgTs\"},{\"kid\":\"sha256:0Canoz01TJ_rOZhYNlp7AftmuF18euV70HH9CqqZlbU\",\"enc\":\"h1zNZcP73-kG0oIEmkBmWlS6zRSddR5NGWJPj6VUT1Q\",\"key\":\"UoTxfrSEjPgPNMHRMdYydbrDJe6hy7zpSs52ZqyuTLc\"}],\"iv\":\"WLAowfczwTDRnJDt\",\"ct\":\"zSIcoiEFSaCps6hk4lvPIfI2H4J1l8c1hzD-A0Ri4iMD0qhQxbBPbJSHP_1CR_rw_IJpzhtPSPFLhIPLkzM9lMuds4kijjGDt6viHZkA2UxHgLkqwRyn_jfh_9gFFK51nO2tpIzHkaxhv__2cfEV2QQFjk5hwkb3L_foR3VVA1tljyiOs1f1--6iMi2TjntxWym0_FPH9APSdsRGV92f3GGtlIgtdAZyh7QLFVaNFNlAXoNrpaqSKOJ6kMlGgaM8bfDK8sQb-A4kYOIkmgYCiDWtceL4wmLE3yjHYUCfAQV4sI-txxsAdKMKudrmgKVptTP0nO3GiHO5rhtKrzM7UtUDnzbAbqMyZTamKooQwaL9LPvEgH0llAOgMoODZ0cqCdHbXEOs1X_00_JWxCPbmStit0U0nl9FLq6dkfHUdeRUnamw-rwe1xRRlxOPpBZoCfCiPpLEJu-K1DlG5QdyMAbwgLi-VgNSM66Qqh1UfDHmCP2nPfble2CN3aYR_i27LynBY_nh3JT2jMGyE3-rpeUK81VBGNtEU1C9o7vQc0BMkyruLI3p54HaXF_j9c5lLmAm6XXhF71O2Zh64siehiqJyFtgXyuU_chykdpSJYKl0UBsHAyb_tf_wq5wlXyP-ueOETKc0NDN4hF2L2dDXehWwYfHvu8-pfto_X0BsV8IoknyWOsET8RCsBns9v3NwDv-aAYgXSGv9OQjGujqZaZR882rwNDCpzKUpgDl\"}}",
+    "created": 1796720101,
+    "keyid": "sha256:ShFqwiMflzfanrfZrDLy6VJ0gVFsZukSyCXOGFSBq-I",
+    "key": "Twb_gUmO-7fjyHv_XhBZgQwA6DrjK3B8XjfpY5Uhfvk",
+    "signature-base": "\"@method\": POST\n\"@target-uri\": https://a.example/c/p7Qm2VxK9sJd4LwT8nRb6g/inbox\n\"content-digest\": sha-256=:by4ZLTOQR9o7DXUuL0qmNw2ztdcjrSAtqGlvfZH5NOs=:\n\"@signature-params\": (\"@method\" \"@target-uri\" \"content-digest\");created=1796720101;keyid=\"sha256:ShFqwiMflzfanrfZrDLy6VJ0gVFsZukSyCXOGFSBq-I\"",
+    "signature-b64url": "0qmET02zF8YZNiQQRm0Yizfxj0e83Sw455evi3geffB99SY2Vl4MFrxhkVbRJjLS6j84cw1Az13Mq5ICTnGUBg",
+    "headers": {
+      "Content-Type": "application/json",
+      "Content-Digest": "sha-256=:by4ZLTOQR9o7DXUuL0qmNw2ztdcjrSAtqGlvfZH5NOs=:",
+      "Signature-Input": "htidp=(\"@method\" \"@target-uri\" \"content-digest\");created=1796720101;keyid=\"sha256:ShFqwiMflzfanrfZrDLy6VJ0gVFsZukSyCXOGFSBq-I\"",
+      "Signature": "htidp=:0qmET02zF8YZNiQQRm0Yizfxj0e83Sw455evi3geffB99SY2Vl4MFrxhkVbRJjLS6j84cw1Az13Mq5ICTnGUBg==:"
+    }
+  },
+  "cases": [
+    {
+      "name": "text-alice-laptop",
+      "post": "text",
+      "kid": "sha256:duI0lT3DM_CIWQt7-Y4bTXFpSQdTk_gdD1e8NfmQQZg",
+      "seal-private": "630ddb3f30978a328b602e2846d2b05871627951eb2ebd418238e3668363121d",
+      "root": "sha256:cx7t08OAwTJQQkZMCOr9pBMrh0KWoxuCZg_2hidYpuc",
+      "outcome": {
+        "signer": "sha256:4WKkeQMZpjJltEtGaMUQSQXeNJC4JCTq1CPfHTNfi3s",
+        "device": "Bob's phone",
+        "id": "wa4kBwptT-3S6if3mYeIJA",
+        "kind": "text",
+        "text": "Running ten minutes late. Here at 09:10."
+      }
+    },
+    {
+      "name": "text-alice-new-phone",
+      "post": "text",
+      "kid": "sha256:W3uuV8UDDGRW38DD6uMXCXch1rPFFs4nbhBgjYb3sW8",
+      "seal-private": "c52016c86065940df1b32e3483371aeb0cd5acb0748952c5b926f50fe1dd2c09",
+      "root": "sha256:cx7t08OAwTJQQkZMCOr9pBMrh0KWoxuCZg_2hidYpuc",
+      "outcome": {
+        "signer": "sha256:4WKkeQMZpjJltEtGaMUQSQXeNJC4JCTq1CPfHTNfi3s",
+        "device": "Bob's phone",
+        "id": "wa4kBwptT-3S6if3mYeIJA",
+        "kind": "text",
+        "text": "Running ten minutes late. Here at 09:10."
+      }
+    },
+    {
+      "name": "text-bob-phone",
+      "post": "text",
+      "kid": "sha256:0Canoz01TJ_rOZhYNlp7AftmuF18euV70HH9CqqZlbU",
+      "seal-private": "d4df412f2b43e7757c79341f83ea8be91cb3484660894743b7b93c95b3a9f644",
+      "root": "sha256:4WKkeQMZpjJltEtGaMUQSQXeNJC4JCTq1CPfHTNfi3s",
+      "outcome": {
+        "signer": "sha256:4WKkeQMZpjJltEtGaMUQSQXeNJC4JCTq1CPfHTNfi3s",
+        "device": "Bob's phone",
+        "id": "wa4kBwptT-3S6if3mYeIJA",
+        "kind": "text",
+        "text": "Running ten minutes late. Here at 09:10."
+      }
+    },
+    {
+      "name": "file-alice-laptop",
+      "post": "file",
+      "kid": "sha256:duI0lT3DM_CIWQt7-Y4bTXFpSQdTk_gdD1e8NfmQQZg",
+      "seal-private": "630ddb3f30978a328b602e2846d2b05871627951eb2ebd418238e3668363121d",
+      "root": "sha256:cx7t08OAwTJQQkZMCOr9pBMrh0KWoxuCZg_2hidYpuc",
+      "outcome": {
+        "signer": "sha256:4WKkeQMZpjJltEtGaMUQSQXeNJC4JCTq1CPfHTNfi3s",
+        "device": "Bob's phone",
+        "id": "orE5W6eY3gCkCU3hpWxU_A",
+        "kind": "file",
+        "text": "The receipt.",
+        "file": {
+          "name": "receipt-4471.txt",
+          "size": 94,
+          "bytes": "Receipt 4471\n\nRouter replaced at 1 Main Street, Springfield, on 2026-12-08.\nPaid: 120.00 USD.\n"
+        }
+      }
+    },
+    {
+      "name": "file-bob-phone",
+      "post": "file",
+      "kid": "sha256:0Canoz01TJ_rOZhYNlp7AftmuF18euV70HH9CqqZlbU",
+      "seal-private": "d4df412f2b43e7757c79341f83ea8be91cb3484660894743b7b93c95b3a9f644",
+      "root": "sha256:4WKkeQMZpjJltEtGaMUQSQXeNJC4JCTq1CPfHTNfi3s",
+      "outcome": {
+        "signer": "sha256:4WKkeQMZpjJltEtGaMUQSQXeNJC4JCTq1CPfHTNfi3s",
+        "device": "Bob's phone",
+        "id": "orE5W6eY3gCkCU3hpWxU_A",
+        "kind": "file",
+        "text": "The receipt.",
+        "file": {
+          "name": "receipt-4471.txt",
+          "size": 94,
+          "bytes": "Receipt 4471\n\nRouter replaced at 1 Main Street, Springfield, on 2026-12-08.\nPaid: 120.00 USD.\n"
+        }
+      }
+    },
+    {
+      "name": "request-alice-laptop",
+      "post": "request",
+      "kid": "sha256:duI0lT3DM_CIWQt7-Y4bTXFpSQdTk_gdD1e8NfmQQZg",
+      "seal-private": "630ddb3f30978a328b602e2846d2b05871627951eb2ebd418238e3668363121d",
+      "root": "sha256:cx7t08OAwTJQQkZMCOr9pBMrh0KWoxuCZg_2hidYpuc",
+      "outcome": {
+        "signer": "sha256:4WKkeQMZpjJltEtGaMUQSQXeNJC4JCTq1CPfHTNfi3s",
+        "device": "Bob's phone",
+        "id": "zDpb5KnmVgtT1y359XKiJQ",
+        "kind": "request",
+        "text": "Where should the engineer go, and what number should he call?",
+        "fields": [
+          "adr",
+          "tel"
+        ]
+      }
+    },
+    {
+      "name": "request-bob-phone",
+      "post": "request",
+      "kid": "sha256:0Canoz01TJ_rOZhYNlp7AftmuF18euV70HH9CqqZlbU",
+      "seal-private": "d4df412f2b43e7757c79341f83ea8be91cb3484660894743b7b93c95b3a9f644",
+      "root": "sha256:4WKkeQMZpjJltEtGaMUQSQXeNJC4JCTq1CPfHTNfi3s",
+      "outcome": {
+        "signer": "sha256:4WKkeQMZpjJltEtGaMUQSQXeNJC4JCTq1CPfHTNfi3s",
+        "device": "Bob's phone",
+        "id": "zDpb5KnmVgtT1y359XKiJQ",
+        "kind": "request",
+        "text": "Where should the engineer go, and what number should he call?",
+        "fields": [
+          "adr",
+          "tel"
+        ]
+      }
+    },
+    {
+      "name": "retract-alice-laptop",
+      "post": "retract",
+      "kid": "sha256:duI0lT3DM_CIWQt7-Y4bTXFpSQdTk_gdD1e8NfmQQZg",
+      "seal-private": "630ddb3f30978a328b602e2846d2b05871627951eb2ebd418238e3668363121d",
+      "root": "sha256:cx7t08OAwTJQQkZMCOr9pBMrh0KWoxuCZg_2hidYpuc",
+      "outcome": {
+        "signer": "sha256:4WKkeQMZpjJltEtGaMUQSQXeNJC4JCTq1CPfHTNfi3s",
+        "device": "Bob's phone",
+        "id": "vJ-Qsp2cZ7DO0SpxZhuiqA",
+        "kind": "retract",
+        "retracts": "wa4kBwptT-3S6if3mYeIJA"
+      }
+    },
+    {
+      "name": "retract-bob-phone",
+      "post": "retract",
+      "kid": "sha256:0Canoz01TJ_rOZhYNlp7AftmuF18euV70HH9CqqZlbU",
+      "seal-private": "d4df412f2b43e7757c79341f83ea8be91cb3484660894743b7b93c95b3a9f644",
+      "root": "sha256:4WKkeQMZpjJltEtGaMUQSQXeNJC4JCTq1CPfHTNfi3s",
+      "outcome": {
+        "signer": "sha256:4WKkeQMZpjJltEtGaMUQSQXeNJC4JCTq1CPfHTNfi3s",
+        "device": "Bob's phone",
+        "id": "vJ-Qsp2cZ7DO0SpxZhuiqA",
+        "kind": "retract",
+        "retracts": "wa4kBwptT-3S6if3mYeIJA"
+      }
+    }
+  ],
+  "size": {
+    "caps": {
+      "text": 2000,
+      "wraps": 32,
+      "file": 1048576,
+      "inbox": 1500000,
+      "d1-value": 2000000,
+      "page": 50
+    },
+    "max-jws": 16382,
+    "sealed-at-the-caps": 27240,
+    "file-at-the-caps": 1398156,
+    "inbox-at-the-caps": 1425523,
+    "page-of-sealed-at-the-caps": 1362000,
+    "how": "A JWS of 16,382 bytes sealed to 32 devices, a file of 1 MiB, an id of 64 characters."
+  }
+}

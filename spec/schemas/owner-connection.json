@@ -35,6 +35,10 @@
     "one-sided": { "type": "boolean" },
     "created": { "$ref": "#/$defs/time" },
     "was": { "type": "array", "items": { "type": "string", "pattern": "^https?://", "maxLength": 2048 } },
+    "policy": { "description": "Level 3 (30 §2): view when the view's policy applies, own when this connection has its own.", "enum": ["view", "own"] },
+    "may-send": { "type": "boolean" },
+    "kinds": { "$ref": "message.json#/$defs/kinds" },
+    "urgency": { "$ref": "message.json#/$defs/urgency" },
     "links": { "allOf": [{ "$ref": "links.json" }, { "required": ["self"] }] },
     "actions": { "$ref": "actions.json" }
   },

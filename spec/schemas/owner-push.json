@@ -1,0 +1,16 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "owner-push",
+  "description": "One browser's push subscription (32 §1). The keys are the browser's, so the owner's host can encrypt to it (RFC 8291).",
+  "type": "object",
+  "required": ["type", "id", "name", "endpoint", "added", "links", "actions"],
+  "properties": {
+    "type": { "const": "owner-push" },
+    "id": { "type": "string", "pattern": "^[A-Za-z0-9_-]{1,64}$" },
+    "name": { "type": "string", "minLength": 1, "maxLength": 40 },
+    "endpoint": { "type": "string", "pattern": "^https://", "maxLength": 2048 },
+    "added": { "$ref": "key-set.json#/$defs/time" },
+    "links": { "allOf": [{ "$ref": "links.json" }, { "required": ["self"] }] },
+    "actions": { "allOf": [{ "$ref": "actions.json" }, { "required": ["remove"] }] }
+  }
+}

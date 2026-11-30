@@ -1,0 +1,19 @@
+{
+  "type": "owner-contact-form",
+  "on": true,
+  "url": "https://a.example/f/Tq3vB8nW2xKd5LmP9sRc4h",
+  "links": {
+    "self": { "href": "https://a.example/me/contact-form" },
+    "owner": { "href": "https://a.example/me" },
+    "requests": { "href": "https://a.example/me/requests" }
+  },
+  "actions": {
+    "update": {
+      "href": "https://a.example/me/contact-form/update",
+      "fields": {
+        "on": { "type": "boolean" },
+        "renew": { "type": "boolean" }
+      }
+    }
+  }
+}

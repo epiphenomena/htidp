@@ -1,0 +1,18 @@
+{
+  "type": "contact-form",
+  "name": "Alice",
+  "links": {
+    "self": { "href": "https://a.example/f/Tq3vB8nW2xKd5LmP9sRc4h" }
+  },
+  "actions": {
+    "send": {
+      "href": "https://a.example/f/Tq3vB8nW2xKd5LmP9sRc4h/send",
+      "fields": {
+        "name": { "type": "text", "required": true, "max": 80 },
+        "tel": { "type": "text", "max": 32 },
+        "email": { "type": "text", "max": 254 },
+        "message": { "type": "text", "required": true, "max": 2000 }
+      }
+    }
+  }
+}

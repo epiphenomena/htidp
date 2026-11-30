@@ -1,0 +1,33 @@
+{
+  "type": "inbox",
+  "links": {
+    "self": { "href": "https://b.example/c/Xh5cN1tGy8Wq3ZfB7mKa2Q/inbox" },
+    "connection": { "href": "https://b.example/c/Xh5cN1tGy8Wq3ZfB7mKa2Q" }
+  },
+  "actions": {
+    "send": {
+      "href": "https://b.example/c/Xh5cN1tGy8Wq3ZfB7mKa2Q/inbox",
+      "fields": {
+        "id": { "type": "text", "required": true, "max": 64 },
+        "kind": {
+          "type": "text",
+          "required": true,
+          "options": [
+            { "value": "text", "label": "Text" },
+            { "value": "retract", "label": "Retract" }
+          ]
+        },
+        "urgency": {
+          "type": "text",
+          "required": true,
+          "options": [
+            { "value": "digest", "label": "Digest" },
+            { "value": "hold", "label": "Hold" }
+          ]
+        },
+        "text": { "type": "text", "max": 2000 },
+        "retracts": { "type": "text", "max": 64 }
+      }
+    }
+  }
+}

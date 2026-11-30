@@ -1,0 +1,35 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "notice",
+  "description": "What a push or the event stream carries (32 §2): that something came, never what it says. Not a resource: no links and no actions.",
+  "type": "object",
+  "required": ["type", "urgency", "at"],
+  "properties": {
+    "type": { "const": "notice" },
+    "urgency": { "$ref": "message.json#/$defs/urgency" },
+    "at": { "$ref": "key-set.json#/$defs/time" },
+    "connection": { "type": "string", "pattern": "^[A-Za-z0-9_-]{1,64}$" },
+    "seq": { "type": "integer", "minimum": 1 },
+    "count": { "type": "integer", "minimum": 1 },
+    "requests": { "type": "integer", "minimum": 1 }
+  },
+  "oneOf": [
+    {
+      "description": "One message, pushed at interrupt or shown in the stream.",
+      "required": ["connection", "seq"],
+      "not": { "anyOf": [{ "required": ["count"] }, { "required": ["requests"] }] }
+    },
+    {
+      "description": "A digest: how many messages came since the last one. Pushed at the owner's digest times.",
+      "required": ["count"],
+      "properties": { "urgency": { "const": "digest" } },
+      "not": { "anyOf": [{ "required": ["connection"] }, { "required": ["seq"] }] }
+    },
+    {
+      "description": "A note in the stream that the requests list grew. Never pushed.",
+      "required": ["requests"],
+      "properties": { "urgency": { "const": "hold" } },
+      "not": { "anyOf": [{ "required": ["connection"] }, { "required": ["seq"] }, { "required": ["count"] }] }
+    }
+  ]
+}

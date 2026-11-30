@@ -1,0 +1,6 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "owner-messages_send",
+  "description": "Request body of the send action of a conversation (12 §12): what the client posts to its own host, which passes it to the peer's inbox. The same members as inbox_send.",
+  "$ref": "inbox_send.json"
+}

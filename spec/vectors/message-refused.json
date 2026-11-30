@@ -1,0 +1,832 @@
+{
+  "carol-keys": "eyJhbGciOiJFZERTQSIsImtpZCI6InNoYTI1NjpHMUpmcHd3VzY2SWdVbmswbWVHZk9YOEhaMDBVMDhROWVYWU1WZ3pjVHlvIn0.eyJ0eXBlIjoia2V5LXNldCIsInJvb3QiOiIzMXV2WWNXa1ppSE5qWXhobklfalA5UWk4cTdDQ2JLQjJhVDZYLXBBLUp3Iiwic2VxIjoxMCwiaXNzdWVkIjoiMjAyNi0xMi0xNFQwOTozMDowMFoiLCJkZXZpY2VzIjpbeyJraWQiOiJzaGEyNTY6cHVkRS1zTXVsUnFWV095RU8zRk9rZ0tMQ2h2X3lEcGlHd0FpMlI3VE94VSIsIm5hbWUiOiJDYXJvbCdzIHBob25lIiwic2lnbiI6IjZVYk5GZUFiRkRsZ25iYTdBbTFueFNUeUJXb2dzUllEeGdyVWN4TlBuTlEiLCJzZWFsIjoieC1lcE1mR0ZtczktSVVvTVNmT0Mxa0l2eGJBV1RMd1FDSzlKQ0pUMDFBayIsImFkZGVkIjoiMjAyNi0xMi0xNFQwOTozMDowMFoifV0sImhvc3RzIjpbXSwicmV2b2tlZCI6W119.Gtjb9CnlFo0pjwOt5FgIbYSASgkYREw8XPl4TsUwPYDHqHWMpw0a5uNIphNTvxlCcpjO73p2-1DrKPKOgp2oCw",
+  "host": [
+    {
+      "name": "text",
+      "status": 202,
+      "keyed": true,
+      "kinds": [
+        "text",
+        "file",
+        "request"
+      ],
+      "urgency": "interrupt",
+      "body": {
+        "id": "wa4kBwptT-3S6if3mYeIJA",
+        "kind": "text",
+        "urgency": "interrupt",
+        "sealed": {
+          "type": "sealed",
+          "head": "X25519-HKDF-SHA256-AES-128-GCM",
+          "to": [
+            {
+              "kid": "sha256:duI0lT3DM_CIWQt7-Y4bTXFpSQdTk_gdD1e8NfmQQZg",
+              "enc": "fC6J0vGSGkBH4pE1tGtdKZHPuowhiA6KYxsmf5cg1Ds",
+              "key": "ulPUbRLzNv1aUWZCBlzsn9Ds93g7kDZX1gndFe4gwuQ"
+            },
+            {
+              "kid": "sha256:W3uuV8UDDGRW38DD6uMXCXch1rPFFs4nbhBgjYb3sW8",
+              "enc": "4XZtRIT93XB4gpjjiYCTJoey4O-nAaqb1pJrUU5w-m4",
+              "key": "QD3VpV11De51IFd-74RogVo6CAOPtucSLDHOlI2VgTs"
+            },
+            {
+              "kid": "sha256:0Canoz01TJ_rOZhYNlp7AftmuF18euV70HH9CqqZlbU",
+              "enc": "h1zNZcP73-kG0oIEmkBmWlS6zRSddR5NGWJPj6VUT1Q",
+              "key": "UoTxfrSEjPgPNMHRMdYydbrDJe6hy7zpSs52ZqyuTLc"
+            }
+          ],
+          "iv": "WLAowfczwTDRnJDt",
+          "ct": "zSIcoiEFSaCps6hk4lvPIfI2H4J1l8c1hzD-A0Ri4iMD0qhQxbBPbJSHP_1CR_rw_IJpzhtPSPFLhIPLkzM9lMuds4kijjGDt6viHZkA2UxHgLkqwRyn_jfh_9gFFK51nO2tpIzHkaxhv__2cfEV2QQFjk5hwkb3L_foR3VVA1tljyiOs1f1--6iMi2TjntxWym0_FPH9APSdsRGV92f3GGtlIgtdAZyh7QLFVaNFNlAXoNrpaqSKOJ6kMlGgaM8bfDK8sQb-A4kYOIkmgYCiDWtceL4wmLE3yjHYUCfAQV4sI-txxsAdKMKudrmgKVptTP0nO3GiHO5rhtKrzM7UtUDnzbAbqMyZTamKooQwaL9LPvEgH0llAOgMoODZ0cqCdHbXEOs1X_00_JWxCPbmStit0U0nl9FLq6dkfHUdeRUnamw-rwe1xRRlxOPpBZoCfCiPpLEJu-K1DlG5QdyMAbwgLi-VgNSM66Qqh1UfDHmCP2nPfble2CN3aYR_i27LynBY_nh3JT2jMGyE3-rpeUK81VBGNtEU1C9o7vQc0BMkyruLI3p54HaXF_j9c5lLmAm6XXhF71O2Zh64siehiqJyFtgXyuU_chykdpSJYKl0UBsHAyb_tf_wq5wlXyP-ueOETKc0NDN4hF2L2dDXehWwYfHvu8-pfto_X0BsV8IoknyWOsET8RCsBns9v3NwDv-aAYgXSGv9OQjGujqZaZR882rwNDCpzKUpgDl"
+        }
+      },
+      "note": "A sealed text: taken."
+    },
+    {
+      "name": "file",
+      "status": 202,
+      "keyed": true,
+      "kinds": [
+        "text",
+        "file",
+        "request"
+      ],
+      "urgency": "interrupt",
+      "body": {
+        "id": "orE5W6eY3gCkCU3hpWxU_A",
+        "kind": "file",
+        "urgency": "digest",
+        "sealed": {
+          "type": "sealed",
+          "head": "X25519-HKDF-SHA256-AES-128-GCM",
+          "to": [
+            {
+              "kid": "sha256:duI0lT3DM_CIWQt7-Y4bTXFpSQdTk_gdD1e8NfmQQZg",
+              "enc": "tezWS9daVBhCE428MJbXepbqTNGy9Kus8_uhYcrq_V4",
+              "key": "cxny9XxQcdZgTb8tXiooGWBMaxQKAjhkvN_80IZlNFo"
+            },
+            {
+              "kid": "sha256:W3uuV8UDDGRW38DD6uMXCXch1rPFFs4nbhBgjYb3sW8",
+              "enc": "KB4FOoM7JOCdlpiyX2jqQOPR3ckmB5A3LOsG69o38UU",
+              "key": "v9gboeodHQfh8XNvasIX3J4t2LVivfiphdQPstcPHTw"
+            },
+            {
+              "kid": "sha256:0Canoz01TJ_rOZhYNlp7AftmuF18euV70HH9CqqZlbU",
+              "enc": "MjYCMopX5VNoM75SIRqpIfeAdhRJSbhv7FYhj18I4w8",
+              "key": "JEgxAhuKq-jgXaMWPOUcuO83_E1ZTFMcWk31Q7RsojA"
+            }
+          ],
+          "iv": "NZrsH3SCHKJtrIx0",
+          "ct": "sVQ1823TV7xfutmtF0Cl45AKeyOh7QCJES_cTsrrH92DQV3j3hzDzc_bJwwRy3y5fejrX-cHsZhctUp_rp9QvJ4BewElhREkcaFu0FNIp_h3mFCVcjopMfOW1O40S5kc4-TbZXTuZaBUZGfkQmH_zJ9FkC_QSzccoBlmlJChkI1hHKRiSNiH2teHBT3dDDvw10-4I5f_fJZlpPMucf-lady0JahXjqj_RgUUgc3SETmYJIN2frh0cLYyhSjWSSvAJWEAiTjO5zznTC268EA3mu-K4k7dB6N09N-Y-PWSk68sEKdnhX9bYLgG1Kf1eJGwv6AXOSwvLMxnIVZZGpW8SfQvHg-nwWzuQyoKsL4wmSEq_vFLNedn1j8jHtA_j_V1BR2_qf6D2OYmRiSKkaoh8p2alJ85OQFUwhhkH7jaR3iFQx9NxatRmJ1KZfzoBcoEHxEAEbReNA3ar4FY9LwGWaz98HOal9_R4gSfAyF1KDtvVkKYFYSqJAMldWAdzLT-DV5bF7gz67pUhk1vp1GdsadADAoffjTpqSaG6IVc1nWGq_rRdvv7Z8I-C1Cbmq0F7ses0eAkXlh_ARCy21TPjWeXIwYG3htyX1UqOE_HDol5EQgcdWIA6dQf5MmtAdDgbnyinYopaN6pwSPzvIC2Eymm5xKypiwPSAxg3FVBRvUmbC6mEGryTnO794PmeEvWRDXWIQyYOeUxqjtG97lU2ddwfbOWII0S7bZslF0SesDdxTYmlg5hgx0e1PPKS3H4RQOjWhN168Zs5SCg1cCm3LNNxZJRysdNB3sF_2hGbCRiVZ1HtC1jh6cNnV6P_iPI21Bdv6q5a12eHzblWwoiw_5MzOJypMiT_60KxriKd20upyPvgbEZFoqxw9FQHsGJid-aUxk9C326ZE4qH-eSPL6wUF7zAaw8QcpjmOEI9V7ChhyVAQiXJ7Of0HXP08-5U0nDXtrZaWAkoyyjvNBayTVT2yL6TDkFW4Swu3ji"
+        },
+        "file": {
+          "iv": "OewoJfuziuwa9-Ci",
+          "ct": "4qjyAEaa6YTrWTHWLxMnOzZEhemLKzcNAmcHrTnScPkxxNbuk_jGC4sHnIr0lmLFNPWP0ji1RjBiz6IFd2OSakl0Hn3MYZwtdL2KC5phLm3rZyAyGi4YrivwsEZD38kSTF1DdLLtH34Yv-2vZwc"
+        }
+      },
+      "note": "A sealed file: taken."
+    },
+    {
+      "name": "retract",
+      "status": 202,
+      "keyed": true,
+      "kinds": [
+        "text",
+        "file",
+        "request"
+      ],
+      "urgency": "interrupt",
+      "body": {
+        "id": "vJ-Qsp2cZ7DO0SpxZhuiqA",
+        "kind": "retract",
+        "urgency": "hold",
+        "sealed": {
+          "type": "sealed",
+          "head": "X25519-HKDF-SHA256-AES-128-GCM",
+          "to": [
+            {
+              "kid": "sha256:duI0lT3DM_CIWQt7-Y4bTXFpSQdTk_gdD1e8NfmQQZg",
+              "enc": "Pgk8Nfg9Un5R_iwykW9sgLSxjFhKY7GEAO7wS4fJKgI",
+              "key": "n3-8P3bpp2lTz9ndoX5s4oYGyiOQqKrFgAqMX4YjFtg"
+            },
+            {
+              "kid": "sha256:W3uuV8UDDGRW38DD6uMXCXch1rPFFs4nbhBgjYb3sW8",
+              "enc": "d4cuZ6LMxKuRBJE766hA9CpuqkEXMNUhAYbuwyP2CV8",
+              "key": "-_y0tfBikloUCR4aAj2CXj-t4Pnc7QAZJWfigNdK2-4"
+            },
+            {
+              "kid": "sha256:0Canoz01TJ_rOZhYNlp7AftmuF18euV70HH9CqqZlbU",
+              "enc": "QIVjp9bO_qCmIyo0yTT59Xr5iSWKN7cgoBhtp1xipiI",
+              "key": "72IOKQ8WDUZREqMZPEaEzo9EYxeHA4VkMhLl5zqAa6M"
+            }
+          ],
+          "iv": "vzU4wQiO8GZpjkzt",
+          "ct": "1toIu5lINGjgh851oyhNHiZphtwL5a3xw5PgEUzJsGG_h6LUvDypRhIb-AhyC0d47ohJ7G-FkStwiQZ-CfgQxaRXKncF8dAxccolqcaNV02czK0ovVEEnhON95iwVGy6QAPkMqRSdQZP0F0sMDixI0b3G9wLTigTO-XhB59qY_ePkmNDgk8KastHQOOP6l6VP7N6HIs-dwNqlOK6qUrqs67k7YpAEbKn9BwacMNTC_qW6aDQrx419UidhtQMZ2GqOU_J--VaKPFjZhFT0C1W93gVIcE5JQt5XUnibahzj7x2_oNbAFzaxwuV4lVlK4LCclQwxrUk3CwqFtS7h7wfAUIDsxTVpmLx5jHS4DmTJFtCyOgcALDD5-HjJwVp7Hyv6tPzm6UDLD3XS0JNPYS_cjqsjp5pyQMeKPtqDe7jGI0OLWxcJLacJUZrTQH4jlUSuYuyWgeCYDnmDWgxWRleSA9WuXifhUi0C4P9D5g2WB2SujvJD-XaZvFbzOy5bwCyuidITjW_DhI-nOuVH82fjjJ42aRR-T20nLmr7ZUWs6YeR46oClxm6GMP79tg2V9k6M0PvDU460RtrmGxYjmcWEzKi38XFyZITkoyoa7hLMDBKI901gkjdnUCT1ugGST4daiZNwWWYNQN0-3USlDZm7SvHIvGjKSxwyCJDTH4d2mUsNR39z_rq4ddLqXo9Rg65wQf3_HSoBLID9EhIvQx"
+        }
+      },
+      "note": "retract needs no kind in policy."
+    },
+    {
+      "name": "plain",
+      "status": 202,
+      "keyed": false,
+      "kinds": [
+        "text",
+        "request"
+      ],
+      "urgency": "digest",
+      "body": {
+        "id": "yCex7MpQLJO1hlc1FfqEVQ",
+        "kind": "text",
+        "urgency": "digest",
+        "text": "Is the engineer still coming on Tuesday?"
+      },
+      "note": "Plain text where neither side is keyed."
+    },
+    {
+      "name": "again",
+      "status": 202,
+      "keyed": true,
+      "kinds": [
+        "text",
+        "file",
+        "request"
+      ],
+      "urgency": "interrupt",
+      "seen": [
+        {
+          "id": "wa4kBwptT-3S6if3mYeIJA",
+          "kind": "text",
+          "urgency": "interrupt",
+          "sealed": {
+            "type": "sealed",
+            "head": "X25519-HKDF-SHA256-AES-128-GCM",
+            "to": [
+              {
+                "kid": "sha256:duI0lT3DM_CIWQt7-Y4bTXFpSQdTk_gdD1e8NfmQQZg",
+                "enc": "fC6J0vGSGkBH4pE1tGtdKZHPuowhiA6KYxsmf5cg1Ds",
+                "key": "ulPUbRLzNv1aUWZCBlzsn9Ds93g7kDZX1gndFe4gwuQ"
+              },
+              {
+                "kid": "sha256:W3uuV8UDDGRW38DD6uMXCXch1rPFFs4nbhBgjYb3sW8",
+                "enc": "4XZtRIT93XB4gpjjiYCTJoey4O-nAaqb1pJrUU5w-m4",
+                "key": "QD3VpV11De51IFd-74RogVo6CAOPtucSLDHOlI2VgTs"
+              },
+              {
+                "kid": "sha256:0Canoz01TJ_rOZhYNlp7AftmuF18euV70HH9CqqZlbU",
+                "enc": "h1zNZcP73-kG0oIEmkBmWlS6zRSddR5NGWJPj6VUT1Q",
+                "key": "UoTxfrSEjPgPNMHRMdYydbrDJe6hy7zpSs52ZqyuTLc"
+              }
+            ],
+            "iv": "WLAowfczwTDRnJDt",
+            "ct": "zSIcoiEFSaCps6hk4lvPIfI2H4J1l8c1hzD-A0Ri4iMD0qhQxbBPbJSHP_1CR_rw_IJpzhtPSPFLhIPLkzM9lMuds4kijjGDt6viHZkA2UxHgLkqwRyn_jfh_9gFFK51nO2tpIzHkaxhv__2cfEV2QQFjk5hwkb3L_foR3VVA1tljyiOs1f1--6iMi2TjntxWym0_FPH9APSdsRGV92f3GGtlIgtdAZyh7QLFVaNFNlAXoNrpaqSKOJ6kMlGgaM8bfDK8sQb-A4kYOIkmgYCiDWtceL4wmLE3yjHYUCfAQV4sI-txxsAdKMKudrmgKVptTP0nO3GiHO5rhtKrzM7UtUDnzbAbqMyZTamKooQwaL9LPvEgH0llAOgMoODZ0cqCdHbXEOs1X_00_JWxCPbmStit0U0nl9FLq6dkfHUdeRUnamw-rwe1xRRlxOPpBZoCfCiPpLEJu-K1DlG5QdyMAbwgLi-VgNSM66Qqh1UfDHmCP2nPfble2CN3aYR_i27LynBY_nh3JT2jMGyE3-rpeUK81VBGNtEU1C9o7vQc0BMkyruLI3p54HaXF_j9c5lLmAm6XXhF71O2Zh64siehiqJyFtgXyuU_chykdpSJYKl0UBsHAyb_tf_wq5wlXyP-ueOETKc0NDN4hF2L2dDXehWwYfHvu8-pfto_X0BsV8IoknyWOsET8RCsBns9v3NwDv-aAYgXSGv9OQjGujqZaZR882rwNDCpzKUpgDl"
+          }
+        }
+      ],
+      "body": {
+        "id": "wa4kBwptT-3S6if3mYeIJA",
+        "kind": "text",
+        "urgency": "interrupt",
+        "sealed": {
+          "type": "sealed",
+          "head": "X25519-HKDF-SHA256-AES-128-GCM",
+          "to": [
+            {
+              "kid": "sha256:duI0lT3DM_CIWQt7-Y4bTXFpSQdTk_gdD1e8NfmQQZg",
+              "enc": "fC6J0vGSGkBH4pE1tGtdKZHPuowhiA6KYxsmf5cg1Ds",
+              "key": "ulPUbRLzNv1aUWZCBlzsn9Ds93g7kDZX1gndFe4gwuQ"
+            },
+            {
+              "kid": "sha256:W3uuV8UDDGRW38DD6uMXCXch1rPFFs4nbhBgjYb3sW8",
+              "enc": "4XZtRIT93XB4gpjjiYCTJoey4O-nAaqb1pJrUU5w-m4",
+              "key": "QD3VpV11De51IFd-74RogVo6CAOPtucSLDHOlI2VgTs"
+            },
+            {
+              "kid": "sha256:0Canoz01TJ_rOZhYNlp7AftmuF18euV70HH9CqqZlbU",
+              "enc": "h1zNZcP73-kG0oIEmkBmWlS6zRSddR5NGWJPj6VUT1Q",
+              "key": "UoTxfrSEjPgPNMHRMdYydbrDJe6hy7zpSs52ZqyuTLc"
+            }
+          ],
+          "iv": "WLAowfczwTDRnJDt",
+          "ct": "zSIcoiEFSaCps6hk4lvPIfI2H4J1l8c1hzD-A0Ri4iMD0qhQxbBPbJSHP_1CR_rw_IJpzhtPSPFLhIPLkzM9lMuds4kijjGDt6viHZkA2UxHgLkqwRyn_jfh_9gFFK51nO2tpIzHkaxhv__2cfEV2QQFjk5hwkb3L_foR3VVA1tljyiOs1f1--6iMi2TjntxWym0_FPH9APSdsRGV92f3GGtlIgtdAZyh7QLFVaNFNlAXoNrpaqSKOJ6kMlGgaM8bfDK8sQb-A4kYOIkmgYCiDWtceL4wmLE3yjHYUCfAQV4sI-txxsAdKMKudrmgKVptTP0nO3GiHO5rhtKrzM7UtUDnzbAbqMyZTamKooQwaL9LPvEgH0llAOgMoODZ0cqCdHbXEOs1X_00_JWxCPbmStit0U0nl9FLq6dkfHUdeRUnamw-rwe1xRRlxOPpBZoCfCiPpLEJu-K1DlG5QdyMAbwgLi-VgNSM66Qqh1UfDHmCP2nPfble2CN3aYR_i27LynBY_nh3JT2jMGyE3-rpeUK81VBGNtEU1C9o7vQc0BMkyruLI3p54HaXF_j9c5lLmAm6XXhF71O2Zh64siehiqJyFtgXyuU_chykdpSJYKl0UBsHAyb_tf_wq5wlXyP-ueOETKc0NDN4hF2L2dDXehWwYfHvu8-pfto_X0BsV8IoknyWOsET8RCsBns9v3NwDv-aAYgXSGv9OQjGujqZaZR882rwNDCpzKUpgDl"
+        }
+      },
+      "note": "The same id and the same body again: a retry. 202, and no second message."
+    },
+    {
+      "name": "same-id-other-body",
+      "status": 409,
+      "keyed": true,
+      "kinds": [
+        "text",
+        "file",
+        "request"
+      ],
+      "urgency": "interrupt",
+      "seen": [
+        {
+          "id": "wa4kBwptT-3S6if3mYeIJA",
+          "kind": "text",
+          "urgency": "interrupt",
+          "sealed": {
+            "type": "sealed",
+            "head": "X25519-HKDF-SHA256-AES-128-GCM",
+            "to": [
+              {
+                "kid": "sha256:duI0lT3DM_CIWQt7-Y4bTXFpSQdTk_gdD1e8NfmQQZg",
+                "enc": "fC6J0vGSGkBH4pE1tGtdKZHPuowhiA6KYxsmf5cg1Ds",
+                "key": "ulPUbRLzNv1aUWZCBlzsn9Ds93g7kDZX1gndFe4gwuQ"
+              },
+              {
+                "kid": "sha256:W3uuV8UDDGRW38DD6uMXCXch1rPFFs4nbhBgjYb3sW8",
+                "enc": "4XZtRIT93XB4gpjjiYCTJoey4O-nAaqb1pJrUU5w-m4",
+                "key": "QD3VpV11De51IFd-74RogVo6CAOPtucSLDHOlI2VgTs"
+              },
+              {
+                "kid": "sha256:0Canoz01TJ_rOZhYNlp7AftmuF18euV70HH9CqqZlbU",
+                "enc": "h1zNZcP73-kG0oIEmkBmWlS6zRSddR5NGWJPj6VUT1Q",
+                "key": "UoTxfrSEjPgPNMHRMdYydbrDJe6hy7zpSs52ZqyuTLc"
+              }
+            ],
+            "iv": "WLAowfczwTDRnJDt",
+            "ct": "zSIcoiEFSaCps6hk4lvPIfI2H4J1l8c1hzD-A0Ri4iMD0qhQxbBPbJSHP_1CR_rw_IJpzhtPSPFLhIPLkzM9lMuds4kijjGDt6viHZkA2UxHgLkqwRyn_jfh_9gFFK51nO2tpIzHkaxhv__2cfEV2QQFjk5hwkb3L_foR3VVA1tljyiOs1f1--6iMi2TjntxWym0_FPH9APSdsRGV92f3GGtlIgtdAZyh7QLFVaNFNlAXoNrpaqSKOJ6kMlGgaM8bfDK8sQb-A4kYOIkmgYCiDWtceL4wmLE3yjHYUCfAQV4sI-txxsAdKMKudrmgKVptTP0nO3GiHO5rhtKrzM7UtUDnzbAbqMyZTamKooQwaL9LPvEgH0llAOgMoODZ0cqCdHbXEOs1X_00_JWxCPbmStit0U0nl9FLq6dkfHUdeRUnamw-rwe1xRRlxOPpBZoCfCiPpLEJu-K1DlG5QdyMAbwgLi-VgNSM66Qqh1UfDHmCP2nPfble2CN3aYR_i27LynBY_nh3JT2jMGyE3-rpeUK81VBGNtEU1C9o7vQc0BMkyruLI3p54HaXF_j9c5lLmAm6XXhF71O2Zh64siehiqJyFtgXyuU_chykdpSJYKl0UBsHAyb_tf_wq5wlXyP-ueOETKc0NDN4hF2L2dDXehWwYfHvu8-pfto_X0BsV8IoknyWOsET8RCsBns9v3NwDv-aAYgXSGv9OQjGujqZaZR882rwNDCpzKUpgDl"
+          }
+        }
+      ],
+      "body": {
+        "id": "wa4kBwptT-3S6if3mYeIJA",
+        "kind": "text",
+        "urgency": "interrupt",
+        "sealed": {
+          "type": "sealed",
+          "head": "X25519-HKDF-SHA256-AES-128-GCM",
+          "to": [
+            {
+              "kid": "sha256:duI0lT3DM_CIWQt7-Y4bTXFpSQdTk_gdD1e8NfmQQZg",
+              "enc": "D6Pmr0kuW9Off34vJf-LijRX8opdMNZH79Wre8zYEwA",
+              "key": "3aWS7nrsO3HLX8a3uX69GxFj4gMLzxudgYE0sEAiUxQ"
+            },
+            {
+              "kid": "sha256:W3uuV8UDDGRW38DD6uMXCXch1rPFFs4nbhBgjYb3sW8",
+              "enc": "xw9s7XGiX93jTZVwYYjYmYgVWmC5t1CPj08vu8pfNH0",
+              "key": "lAkJfEUoB9jNRZ2D8JTLG2NnkYpLRqMskAOWDT6NWj8"
+            },
+            {
+              "kid": "sha256:0Canoz01TJ_rOZhYNlp7AftmuF18euV70HH9CqqZlbU",
+              "enc": "lmGRf2p2c-HdH0dh_fh1VRuAHOyEDpT00PQ3n_wFoSQ",
+              "key": "aaCP2mVyoDaAde19NQCryfYOeVNchG7p0H4sCmSABIQ"
+            }
+          ],
+          "iv": "_d0AnAVAO6d5cDUx",
+          "ct": "0eCFG4olAZGEWl2dVICjifiv_3IPmFx2Ry8g7n3F3wmWKuWl1FA_K8nQL8xgCArXbLCuA6daS1-iW65Yjekxjl1O0BrhAC8vyqfH7JLck9HgXwofA9d_-zzg3BOnmPJ77HHo5vLfKS-AAT1WsTM4yeuZiIOd1L2WThhSTT2DFHfXlnzenEiJaeo4yRXmvcShQ4T_SNcGuqaK4IkdK_cg8vyre7SNF6y4tB9wwO9D7DBKb_jNHa9yzsu0KnOTP8AoLL6bhWekVpt1MscCxvKPmOkV4JZwoOUpvkPsztzoBSOb-_xGsBGOLxcoZ2x2a4wDm8G1kkQEqUasrMvXTkg7u_ea4XzRPilrt51Qi1H0Z_m8RGHdms-kKxtMFt8FAJ182LknBpuPAe5iOVbEhqUSpvVZhUGmvT3-y6aDObcmmWMB2cv2vMY6tYChKYmdOuOzb2yIyGJ8GCIh9OqyxVLCRoVUoVFy52nKsrA_KLVd9vTrCe-Ns9BdcwhUnYECxYRY9kq1dr--oMtMZhNLnIQMXS4xP2E7SSI92t3f7tAo0PteX9WSGHHkcU60ZI6OWXGnnS4GT7oEWM3bmlXt27dQp5DSjEbXEXT8crdK1AF34y2Tczoq_v9hrev57YxrXmcdTW0_E_W--7ro48-rzJQkQXjElOtPDmgwEF-MlxlbX_WTCGC1OGhX0yrkxNNpbrWUlK4xttBNN5TsZLL9DH3ehSb09ceWQHBMddYtxw_I"
+        }
+      },
+      "note": "An id already taken, with another body."
+    },
+    {
+      "name": "plaintext-to-keyed",
+      "status": 422,
+      "keyed": true,
+      "kinds": [
+        "text",
+        "file",
+        "request"
+      ],
+      "urgency": "interrupt",
+      "body": {
+        "id": "yCex7MpQLJO1hlc1FfqEVQ",
+        "kind": "text",
+        "urgency": "interrupt",
+        "text": "Is the engineer still coming on Tuesday?"
+      },
+      "note": "Both sides are keyed; a plain text is refused."
+    },
+    {
+      "name": "text-beside-sealed",
+      "status": 422,
+      "keyed": true,
+      "kinds": [
+        "text",
+        "file",
+        "request"
+      ],
+      "urgency": "interrupt",
+      "body": {
+        "id": "wa4kBwptT-3S6if3mYeIJA",
+        "kind": "text",
+        "urgency": "interrupt",
+        "sealed": {
+          "type": "sealed",
+          "head": "X25519-HKDF-SHA256-AES-128-GCM",
+          "to": [
+            {
+              "kid": "sha256:duI0lT3DM_CIWQt7-Y4bTXFpSQdTk_gdD1e8NfmQQZg",
+              "enc": "fC6J0vGSGkBH4pE1tGtdKZHPuowhiA6KYxsmf5cg1Ds",
+              "key": "ulPUbRLzNv1aUWZCBlzsn9Ds93g7kDZX1gndFe4gwuQ"
+            },
+            {
+              "kid": "sha256:W3uuV8UDDGRW38DD6uMXCXch1rPFFs4nbhBgjYb3sW8",
+              "enc": "4XZtRIT93XB4gpjjiYCTJoey4O-nAaqb1pJrUU5w-m4",
+              "key": "QD3VpV11De51IFd-74RogVo6CAOPtucSLDHOlI2VgTs"
+            },
+            {
+              "kid": "sha256:0Canoz01TJ_rOZhYNlp7AftmuF18euV70HH9CqqZlbU",
+              "enc": "h1zNZcP73-kG0oIEmkBmWlS6zRSddR5NGWJPj6VUT1Q",
+              "key": "UoTxfrSEjPgPNMHRMdYydbrDJe6hy7zpSs52ZqyuTLc"
+            }
+          ],
+          "iv": "WLAowfczwTDRnJDt",
+          "ct": "zSIcoiEFSaCps6hk4lvPIfI2H4J1l8c1hzD-A0Ri4iMD0qhQxbBPbJSHP_1CR_rw_IJpzhtPSPFLhIPLkzM9lMuds4kijjGDt6viHZkA2UxHgLkqwRyn_jfh_9gFFK51nO2tpIzHkaxhv__2cfEV2QQFjk5hwkb3L_foR3VVA1tljyiOs1f1--6iMi2TjntxWym0_FPH9APSdsRGV92f3GGtlIgtdAZyh7QLFVaNFNlAXoNrpaqSKOJ6kMlGgaM8bfDK8sQb-A4kYOIkmgYCiDWtceL4wmLE3yjHYUCfAQV4sI-txxsAdKMKudrmgKVptTP0nO3GiHO5rhtKrzM7UtUDnzbAbqMyZTamKooQwaL9LPvEgH0llAOgMoODZ0cqCdHbXEOs1X_00_JWxCPbmStit0U0nl9FLq6dkfHUdeRUnamw-rwe1xRRlxOPpBZoCfCiPpLEJu-K1DlG5QdyMAbwgLi-VgNSM66Qqh1UfDHmCP2nPfble2CN3aYR_i27LynBY_nh3JT2jMGyE3-rpeUK81VBGNtEU1C9o7vQc0BMkyruLI3p54HaXF_j9c5lLmAm6XXhF71O2Zh64siehiqJyFtgXyuU_chykdpSJYKl0UBsHAyb_tf_wq5wlXyP-ueOETKc0NDN4hF2L2dDXehWwYfHvu8-pfto_X0BsV8IoknyWOsET8RCsBns9v3NwDv-aAYgXSGv9OQjGujqZaZR882rwNDCpzKUpgDl"
+        },
+        "text": "hello"
+      },
+      "note": "A sealed message with text outside the seal too."
+    },
+    {
+      "name": "sealed-to-unkeyed",
+      "status": 422,
+      "keyed": false,
+      "kinds": [
+        "text",
+        "request"
+      ],
+      "urgency": "digest",
+      "body": {
+        "id": "wa4kBwptT-3S6if3mYeIJA",
+        "kind": "text",
+        "urgency": "digest",
+        "sealed": {
+          "type": "sealed",
+          "head": "X25519-HKDF-SHA256-AES-128-GCM",
+          "to": [
+            {
+              "kid": "sha256:duI0lT3DM_CIWQt7-Y4bTXFpSQdTk_gdD1e8NfmQQZg",
+              "enc": "fC6J0vGSGkBH4pE1tGtdKZHPuowhiA6KYxsmf5cg1Ds",
+              "key": "ulPUbRLzNv1aUWZCBlzsn9Ds93g7kDZX1gndFe4gwuQ"
+            },
+            {
+              "kid": "sha256:W3uuV8UDDGRW38DD6uMXCXch1rPFFs4nbhBgjYb3sW8",
+              "enc": "4XZtRIT93XB4gpjjiYCTJoey4O-nAaqb1pJrUU5w-m4",
+              "key": "QD3VpV11De51IFd-74RogVo6CAOPtucSLDHOlI2VgTs"
+            },
+            {
+              "kid": "sha256:0Canoz01TJ_rOZhYNlp7AftmuF18euV70HH9CqqZlbU",
+              "enc": "h1zNZcP73-kG0oIEmkBmWlS6zRSddR5NGWJPj6VUT1Q",
+              "key": "UoTxfrSEjPgPNMHRMdYydbrDJe6hy7zpSs52ZqyuTLc"
+            }
+          ],
+          "iv": "WLAowfczwTDRnJDt",
+          "ct": "zSIcoiEFSaCps6hk4lvPIfI2H4J1l8c1hzD-A0Ri4iMD0qhQxbBPbJSHP_1CR_rw_IJpzhtPSPFLhIPLkzM9lMuds4kijjGDt6viHZkA2UxHgLkqwRyn_jfh_9gFFK51nO2tpIzHkaxhv__2cfEV2QQFjk5hwkb3L_foR3VVA1tljyiOs1f1--6iMi2TjntxWym0_FPH9APSdsRGV92f3GGtlIgtdAZyh7QLFVaNFNlAXoNrpaqSKOJ6kMlGgaM8bfDK8sQb-A4kYOIkmgYCiDWtceL4wmLE3yjHYUCfAQV4sI-txxsAdKMKudrmgKVptTP0nO3GiHO5rhtKrzM7UtUDnzbAbqMyZTamKooQwaL9LPvEgH0llAOgMoODZ0cqCdHbXEOs1X_00_JWxCPbmStit0U0nl9FLq6dkfHUdeRUnamw-rwe1xRRlxOPpBZoCfCiPpLEJu-K1DlG5QdyMAbwgLi-VgNSM66Qqh1UfDHmCP2nPfble2CN3aYR_i27LynBY_nh3JT2jMGyE3-rpeUK81VBGNtEU1C9o7vQc0BMkyruLI3p54HaXF_j9c5lLmAm6XXhF71O2Zh64siehiqJyFtgXyuU_chykdpSJYKl0UBsHAyb_tf_wq5wlXyP-ueOETKc0NDN4hF2L2dDXehWwYfHvu8-pfto_X0BsV8IoknyWOsET8RCsBns9v3NwDv-aAYgXSGv9OQjGujqZaZR882rwNDCpzKUpgDl"
+        }
+      },
+      "note": "Sealed, where the connection is not keyed."
+    },
+    {
+      "name": "kind-not-allowed",
+      "status": 422,
+      "keyed": true,
+      "kinds": [
+        "text"
+      ],
+      "urgency": "interrupt",
+      "body": {
+        "id": "orE5W6eY3gCkCU3hpWxU_A",
+        "kind": "file",
+        "urgency": "digest",
+        "sealed": {
+          "type": "sealed",
+          "head": "X25519-HKDF-SHA256-AES-128-GCM",
+          "to": [
+            {
+              "kid": "sha256:duI0lT3DM_CIWQt7-Y4bTXFpSQdTk_gdD1e8NfmQQZg",
+              "enc": "tezWS9daVBhCE428MJbXepbqTNGy9Kus8_uhYcrq_V4",
+              "key": "cxny9XxQcdZgTb8tXiooGWBMaxQKAjhkvN_80IZlNFo"
+            },
+            {
+              "kid": "sha256:W3uuV8UDDGRW38DD6uMXCXch1rPFFs4nbhBgjYb3sW8",
+              "enc": "KB4FOoM7JOCdlpiyX2jqQOPR3ckmB5A3LOsG69o38UU",
+              "key": "v9gboeodHQfh8XNvasIX3J4t2LVivfiphdQPstcPHTw"
+            },
+            {
+              "kid": "sha256:0Canoz01TJ_rOZhYNlp7AftmuF18euV70HH9CqqZlbU",
+              "enc": "MjYCMopX5VNoM75SIRqpIfeAdhRJSbhv7FYhj18I4w8",
+              "key": "JEgxAhuKq-jgXaMWPOUcuO83_E1ZTFMcWk31Q7RsojA"
+            }
+          ],
+          "iv": "NZrsH3SCHKJtrIx0",
+          "ct": "sVQ1823TV7xfutmtF0Cl45AKeyOh7QCJES_cTsrrH92DQV3j3hzDzc_bJwwRy3y5fejrX-cHsZhctUp_rp9QvJ4BewElhREkcaFu0FNIp_h3mFCVcjopMfOW1O40S5kc4-TbZXTuZaBUZGfkQmH_zJ9FkC_QSzccoBlmlJChkI1hHKRiSNiH2teHBT3dDDvw10-4I5f_fJZlpPMucf-lady0JahXjqj_RgUUgc3SETmYJIN2frh0cLYyhSjWSSvAJWEAiTjO5zznTC268EA3mu-K4k7dB6N09N-Y-PWSk68sEKdnhX9bYLgG1Kf1eJGwv6AXOSwvLMxnIVZZGpW8SfQvHg-nwWzuQyoKsL4wmSEq_vFLNedn1j8jHtA_j_V1BR2_qf6D2OYmRiSKkaoh8p2alJ85OQFUwhhkH7jaR3iFQx9NxatRmJ1KZfzoBcoEHxEAEbReNA3ar4FY9LwGWaz98HOal9_R4gSfAyF1KDtvVkKYFYSqJAMldWAdzLT-DV5bF7gz67pUhk1vp1GdsadADAoffjTpqSaG6IVc1nWGq_rRdvv7Z8I-C1Cbmq0F7ses0eAkXlh_ARCy21TPjWeXIwYG3htyX1UqOE_HDol5EQgcdWIA6dQf5MmtAdDgbnyinYopaN6pwSPzvIC2Eymm5xKypiwPSAxg3FVBRvUmbC6mEGryTnO794PmeEvWRDXWIQyYOeUxqjtG97lU2ddwfbOWII0S7bZslF0SesDdxTYmlg5hgx0e1PPKS3H4RQOjWhN168Zs5SCg1cCm3LNNxZJRysdNB3sF_2hGbCRiVZ1HtC1jh6cNnV6P_iPI21Bdv6q5a12eHzblWwoiw_5MzOJypMiT_60KxriKd20upyPvgbEZFoqxw9FQHsGJid-aUxk9C326ZE4qH-eSPL6wUF7zAaw8QcpjmOEI9V7ChhyVAQiXJ7Of0HXP08-5U0nDXtrZaWAkoyyjvNBayTVT2yL6TDkFW4Swu3ji"
+        },
+        "file": {
+          "iv": "OewoJfuziuwa9-Ci",
+          "ct": "4qjyAEaa6YTrWTHWLxMnOzZEhemLKzcNAmcHrTnScPkxxNbuk_jGC4sHnIr0lmLFNPWP0ji1RjBiz6IFd2OSakl0Hn3MYZwtdL2KC5phLm3rZyAyGi4YrivwsEZD38kSTF1DdLLtH34Yv-2vZwc"
+        }
+      },
+      "note": "A file, where only text is allowed."
+    },
+    {
+      "name": "urgency-above",
+      "status": 422,
+      "keyed": true,
+      "kinds": [
+        "text",
+        "file",
+        "request"
+      ],
+      "urgency": "digest",
+      "body": {
+        "id": "wa4kBwptT-3S6if3mYeIJA",
+        "kind": "text",
+        "urgency": "interrupt",
+        "sealed": {
+          "type": "sealed",
+          "head": "X25519-HKDF-SHA256-AES-128-GCM",
+          "to": [
+            {
+              "kid": "sha256:duI0lT3DM_CIWQt7-Y4bTXFpSQdTk_gdD1e8NfmQQZg",
+              "enc": "fC6J0vGSGkBH4pE1tGtdKZHPuowhiA6KYxsmf5cg1Ds",
+              "key": "ulPUbRLzNv1aUWZCBlzsn9Ds93g7kDZX1gndFe4gwuQ"
+            },
+            {
+              "kid": "sha256:W3uuV8UDDGRW38DD6uMXCXch1rPFFs4nbhBgjYb3sW8",
+              "enc": "4XZtRIT93XB4gpjjiYCTJoey4O-nAaqb1pJrUU5w-m4",
+              "key": "QD3VpV11De51IFd-74RogVo6CAOPtucSLDHOlI2VgTs"
+            },
+            {
+              "kid": "sha256:0Canoz01TJ_rOZhYNlp7AftmuF18euV70HH9CqqZlbU",
+              "enc": "h1zNZcP73-kG0oIEmkBmWlS6zRSddR5NGWJPj6VUT1Q",
+              "key": "UoTxfrSEjPgPNMHRMdYydbrDJe6hy7zpSs52ZqyuTLc"
+            }
+          ],
+          "iv": "WLAowfczwTDRnJDt",
+          "ct": "zSIcoiEFSaCps6hk4lvPIfI2H4J1l8c1hzD-A0Ri4iMD0qhQxbBPbJSHP_1CR_rw_IJpzhtPSPFLhIPLkzM9lMuds4kijjGDt6viHZkA2UxHgLkqwRyn_jfh_9gFFK51nO2tpIzHkaxhv__2cfEV2QQFjk5hwkb3L_foR3VVA1tljyiOs1f1--6iMi2TjntxWym0_FPH9APSdsRGV92f3GGtlIgtdAZyh7QLFVaNFNlAXoNrpaqSKOJ6kMlGgaM8bfDK8sQb-A4kYOIkmgYCiDWtceL4wmLE3yjHYUCfAQV4sI-txxsAdKMKudrmgKVptTP0nO3GiHO5rhtKrzM7UtUDnzbAbqMyZTamKooQwaL9LPvEgH0llAOgMoODZ0cqCdHbXEOs1X_00_JWxCPbmStit0U0nl9FLq6dkfHUdeRUnamw-rwe1xRRlxOPpBZoCfCiPpLEJu-K1DlG5QdyMAbwgLi-VgNSM66Qqh1UfDHmCP2nPfble2CN3aYR_i27LynBY_nh3JT2jMGyE3-rpeUK81VBGNtEU1C9o7vQc0BMkyruLI3p54HaXF_j9c5lLmAm6XXhF71O2Zh64siehiqJyFtgXyuU_chykdpSJYKl0UBsHAyb_tf_wq5wlXyP-ueOETKc0NDN4hF2L2dDXehWwYfHvu8-pfto_X0BsV8IoknyWOsET8RCsBns9v3NwDv-aAYgXSGv9OQjGujqZaZR882rwNDCpzKUpgDl"
+        }
+      },
+      "note": "interrupt, where digest is the most allowed."
+    },
+    {
+      "name": "signal",
+      "status": 422,
+      "keyed": true,
+      "kinds": [
+        "text",
+        "file",
+        "request"
+      ],
+      "urgency": "interrupt",
+      "body": {
+        "id": "wa4kBwptT-3S6if3mYeIJA",
+        "kind": "signal",
+        "urgency": "interrupt",
+        "sealed": {
+          "type": "sealed",
+          "head": "X25519-HKDF-SHA256-AES-128-GCM",
+          "to": [
+            {
+              "kid": "sha256:duI0lT3DM_CIWQt7-Y4bTXFpSQdTk_gdD1e8NfmQQZg",
+              "enc": "fC6J0vGSGkBH4pE1tGtdKZHPuowhiA6KYxsmf5cg1Ds",
+              "key": "ulPUbRLzNv1aUWZCBlzsn9Ds93g7kDZX1gndFe4gwuQ"
+            },
+            {
+              "kid": "sha256:W3uuV8UDDGRW38DD6uMXCXch1rPFFs4nbhBgjYb3sW8",
+              "enc": "4XZtRIT93XB4gpjjiYCTJoey4O-nAaqb1pJrUU5w-m4",
+              "key": "QD3VpV11De51IFd-74RogVo6CAOPtucSLDHOlI2VgTs"
+            },
+            {
+              "kid": "sha256:0Canoz01TJ_rOZhYNlp7AftmuF18euV70HH9CqqZlbU",
+              "enc": "h1zNZcP73-kG0oIEmkBmWlS6zRSddR5NGWJPj6VUT1Q",
+              "key": "UoTxfrSEjPgPNMHRMdYydbrDJe6hy7zpSs52ZqyuTLc"
+            }
+          ],
+          "iv": "WLAowfczwTDRnJDt",
+          "ct": "zSIcoiEFSaCps6hk4lvPIfI2H4J1l8c1hzD-A0Ri4iMD0qhQxbBPbJSHP_1CR_rw_IJpzhtPSPFLhIPLkzM9lMuds4kijjGDt6viHZkA2UxHgLkqwRyn_jfh_9gFFK51nO2tpIzHkaxhv__2cfEV2QQFjk5hwkb3L_foR3VVA1tljyiOs1f1--6iMi2TjntxWym0_FPH9APSdsRGV92f3GGtlIgtdAZyh7QLFVaNFNlAXoNrpaqSKOJ6kMlGgaM8bfDK8sQb-A4kYOIkmgYCiDWtceL4wmLE3yjHYUCfAQV4sI-txxsAdKMKudrmgKVptTP0nO3GiHO5rhtKrzM7UtUDnzbAbqMyZTamKooQwaL9LPvEgH0llAOgMoODZ0cqCdHbXEOs1X_00_JWxCPbmStit0U0nl9FLq6dkfHUdeRUnamw-rwe1xRRlxOPpBZoCfCiPpLEJu-K1DlG5QdyMAbwgLi-VgNSM66Qqh1UfDHmCP2nPfble2CN3aYR_i27LynBY_nh3JT2jMGyE3-rpeUK81VBGNtEU1C9o7vQc0BMkyruLI3p54HaXF_j9c5lLmAm6XXhF71O2Zh64siehiqJyFtgXyuU_chykdpSJYKl0UBsHAyb_tf_wq5wlXyP-ueOETKc0NDN4hF2L2dDXehWwYfHvu8-pfto_X0BsV8IoknyWOsET8RCsBns9v3NwDv-aAYgXSGv9OQjGujqZaZR882rwNDCpzKUpgDl"
+        }
+      },
+      "note": "signal is kept for level 4."
+    },
+    {
+      "name": "file-missing",
+      "status": 422,
+      "keyed": true,
+      "kinds": [
+        "text",
+        "file",
+        "request"
+      ],
+      "urgency": "interrupt",
+      "body": {
+        "id": "orE5W6eY3gCkCU3hpWxU_A",
+        "kind": "file",
+        "urgency": "digest",
+        "sealed": {
+          "type": "sealed",
+          "head": "X25519-HKDF-SHA256-AES-128-GCM",
+          "to": [
+            {
+              "kid": "sha256:duI0lT3DM_CIWQt7-Y4bTXFpSQdTk_gdD1e8NfmQQZg",
+              "enc": "tezWS9daVBhCE428MJbXepbqTNGy9Kus8_uhYcrq_V4",
+              "key": "cxny9XxQcdZgTb8tXiooGWBMaxQKAjhkvN_80IZlNFo"
+            },
+            {
+              "kid": "sha256:W3uuV8UDDGRW38DD6uMXCXch1rPFFs4nbhBgjYb3sW8",
+              "enc": "KB4FOoM7JOCdlpiyX2jqQOPR3ckmB5A3LOsG69o38UU",
+              "key": "v9gboeodHQfh8XNvasIX3J4t2LVivfiphdQPstcPHTw"
+            },
+            {
+              "kid": "sha256:0Canoz01TJ_rOZhYNlp7AftmuF18euV70HH9CqqZlbU",
+              "enc": "MjYCMopX5VNoM75SIRqpIfeAdhRJSbhv7FYhj18I4w8",
+              "key": "JEgxAhuKq-jgXaMWPOUcuO83_E1ZTFMcWk31Q7RsojA"
+            }
+          ],
+          "iv": "NZrsH3SCHKJtrIx0",
+          "ct": "sVQ1823TV7xfutmtF0Cl45AKeyOh7QCJES_cTsrrH92DQV3j3hzDzc_bJwwRy3y5fejrX-cHsZhctUp_rp9QvJ4BewElhREkcaFu0FNIp_h3mFCVcjopMfOW1O40S5kc4-TbZXTuZaBUZGfkQmH_zJ9FkC_QSzccoBlmlJChkI1hHKRiSNiH2teHBT3dDDvw10-4I5f_fJZlpPMucf-lady0JahXjqj_RgUUgc3SETmYJIN2frh0cLYyhSjWSSvAJWEAiTjO5zznTC268EA3mu-K4k7dB6N09N-Y-PWSk68sEKdnhX9bYLgG1Kf1eJGwv6AXOSwvLMxnIVZZGpW8SfQvHg-nwWzuQyoKsL4wmSEq_vFLNedn1j8jHtA_j_V1BR2_qf6D2OYmRiSKkaoh8p2alJ85OQFUwhhkH7jaR3iFQx9NxatRmJ1KZfzoBcoEHxEAEbReNA3ar4FY9LwGWaz98HOal9_R4gSfAyF1KDtvVkKYFYSqJAMldWAdzLT-DV5bF7gz67pUhk1vp1GdsadADAoffjTpqSaG6IVc1nWGq_rRdvv7Z8I-C1Cbmq0F7ses0eAkXlh_ARCy21TPjWeXIwYG3htyX1UqOE_HDol5EQgcdWIA6dQf5MmtAdDgbnyinYopaN6pwSPzvIC2Eymm5xKypiwPSAxg3FVBRvUmbC6mEGryTnO794PmeEvWRDXWIQyYOeUxqjtG97lU2ddwfbOWII0S7bZslF0SesDdxTYmlg5hgx0e1PPKS3H4RQOjWhN168Zs5SCg1cCm3LNNxZJRysdNB3sF_2hGbCRiVZ1HtC1jh6cNnV6P_iPI21Bdv6q5a12eHzblWwoiw_5MzOJypMiT_60KxriKd20upyPvgbEZFoqxw9FQHsGJid-aUxk9C326ZE4qH-eSPL6wUF7zAaw8QcpjmOEI9V7ChhyVAQiXJ7Of0HXP08-5U0nDXtrZaWAkoyyjvNBayTVT2yL6TDkFW4Swu3ji"
+        }
+      },
+      "note": "kind file with no file member."
+    },
+    {
+      "name": "file-on-text",
+      "status": 422,
+      "keyed": true,
+      "kinds": [
+        "text",
+        "file",
+        "request"
+      ],
+      "urgency": "interrupt",
+      "body": {
+        "id": "wa4kBwptT-3S6if3mYeIJA",
+        "kind": "text",
+        "urgency": "interrupt",
+        "sealed": {
+          "type": "sealed",
+          "head": "X25519-HKDF-SHA256-AES-128-GCM",
+          "to": [
+            {
+              "kid": "sha256:duI0lT3DM_CIWQt7-Y4bTXFpSQdTk_gdD1e8NfmQQZg",
+              "enc": "fC6J0vGSGkBH4pE1tGtdKZHPuowhiA6KYxsmf5cg1Ds",
+              "key": "ulPUbRLzNv1aUWZCBlzsn9Ds93g7kDZX1gndFe4gwuQ"
+            },
+            {
+              "kid": "sha256:W3uuV8UDDGRW38DD6uMXCXch1rPFFs4nbhBgjYb3sW8",
+              "enc": "4XZtRIT93XB4gpjjiYCTJoey4O-nAaqb1pJrUU5w-m4",
+              "key": "QD3VpV11De51IFd-74RogVo6CAOPtucSLDHOlI2VgTs"
+            },
+            {
+              "kid": "sha256:0Canoz01TJ_rOZhYNlp7AftmuF18euV70HH9CqqZlbU",
+              "enc": "h1zNZcP73-kG0oIEmkBmWlS6zRSddR5NGWJPj6VUT1Q",
+              "key": "UoTxfrSEjPgPNMHRMdYydbrDJe6hy7zpSs52ZqyuTLc"
+            }
+          ],
+          "iv": "WLAowfczwTDRnJDt",
+          "ct": "zSIcoiEFSaCps6hk4lvPIfI2H4J1l8c1hzD-A0Ri4iMD0qhQxbBPbJSHP_1CR_rw_IJpzhtPSPFLhIPLkzM9lMuds4kijjGDt6viHZkA2UxHgLkqwRyn_jfh_9gFFK51nO2tpIzHkaxhv__2cfEV2QQFjk5hwkb3L_foR3VVA1tljyiOs1f1--6iMi2TjntxWym0_FPH9APSdsRGV92f3GGtlIgtdAZyh7QLFVaNFNlAXoNrpaqSKOJ6kMlGgaM8bfDK8sQb-A4kYOIkmgYCiDWtceL4wmLE3yjHYUCfAQV4sI-txxsAdKMKudrmgKVptTP0nO3GiHO5rhtKrzM7UtUDnzbAbqMyZTamKooQwaL9LPvEgH0llAOgMoODZ0cqCdHbXEOs1X_00_JWxCPbmStit0U0nl9FLq6dkfHUdeRUnamw-rwe1xRRlxOPpBZoCfCiPpLEJu-K1DlG5QdyMAbwgLi-VgNSM66Qqh1UfDHmCP2nPfble2CN3aYR_i27LynBY_nh3JT2jMGyE3-rpeUK81VBGNtEU1C9o7vQc0BMkyruLI3p54HaXF_j9c5lLmAm6XXhF71O2Zh64siehiqJyFtgXyuU_chykdpSJYKl0UBsHAyb_tf_wq5wlXyP-ueOETKc0NDN4hF2L2dDXehWwYfHvu8-pfto_X0BsV8IoknyWOsET8RCsBns9v3NwDv-aAYgXSGv9OQjGujqZaZR882rwNDCpzKUpgDl"
+        },
+        "file": {
+          "iv": "OewoJfuziuwa9-Ci",
+          "ct": "4qjyAEaa6YTrWTHWLxMnOzZEhemLKzcNAmcHrTnScPkxxNbuk_jGC4sHnIr0lmLFNPWP0ji1RjBiz6IFd2OSakl0Hn3MYZwtdL2KC5phLm3rZyAyGi4YrivwsEZD38kSTF1DdLLtH34Yv-2vZwc"
+        }
+      },
+      "note": "A file member on a text message."
+    },
+    {
+      "name": "short-id",
+      "status": 422,
+      "keyed": true,
+      "kinds": [
+        "text",
+        "file",
+        "request"
+      ],
+      "urgency": "interrupt",
+      "body": {
+        "id": "abc",
+        "kind": "text",
+        "urgency": "interrupt",
+        "sealed": {
+          "type": "sealed",
+          "head": "X25519-HKDF-SHA256-AES-128-GCM",
+          "to": [
+            {
+              "kid": "sha256:duI0lT3DM_CIWQt7-Y4bTXFpSQdTk_gdD1e8NfmQQZg",
+              "enc": "fC6J0vGSGkBH4pE1tGtdKZHPuowhiA6KYxsmf5cg1Ds",
+              "key": "ulPUbRLzNv1aUWZCBlzsn9Ds93g7kDZX1gndFe4gwuQ"
+            },
+            {
+              "kid": "sha256:W3uuV8UDDGRW38DD6uMXCXch1rPFFs4nbhBgjYb3sW8",
+              "enc": "4XZtRIT93XB4gpjjiYCTJoey4O-nAaqb1pJrUU5w-m4",
+              "key": "QD3VpV11De51IFd-74RogVo6CAOPtucSLDHOlI2VgTs"
+            },
+            {
+              "kid": "sha256:0Canoz01TJ_rOZhYNlp7AftmuF18euV70HH9CqqZlbU",
+              "enc": "h1zNZcP73-kG0oIEmkBmWlS6zRSddR5NGWJPj6VUT1Q",
+              "key": "UoTxfrSEjPgPNMHRMdYydbrDJe6hy7zpSs52ZqyuTLc"
+            }
+          ],
+          "iv": "WLAowfczwTDRnJDt",
+          "ct": "zSIcoiEFSaCps6hk4lvPIfI2H4J1l8c1hzD-A0Ri4iMD0qhQxbBPbJSHP_1CR_rw_IJpzhtPSPFLhIPLkzM9lMuds4kijjGDt6viHZkA2UxHgLkqwRyn_jfh_9gFFK51nO2tpIzHkaxhv__2cfEV2QQFjk5hwkb3L_foR3VVA1tljyiOs1f1--6iMi2TjntxWym0_FPH9APSdsRGV92f3GGtlIgtdAZyh7QLFVaNFNlAXoNrpaqSKOJ6kMlGgaM8bfDK8sQb-A4kYOIkmgYCiDWtceL4wmLE3yjHYUCfAQV4sI-txxsAdKMKudrmgKVptTP0nO3GiHO5rhtKrzM7UtUDnzbAbqMyZTamKooQwaL9LPvEgH0llAOgMoODZ0cqCdHbXEOs1X_00_JWxCPbmStit0U0nl9FLq6dkfHUdeRUnamw-rwe1xRRlxOPpBZoCfCiPpLEJu-K1DlG5QdyMAbwgLi-VgNSM66Qqh1UfDHmCP2nPfble2CN3aYR_i27LynBY_nh3JT2jMGyE3-rpeUK81VBGNtEU1C9o7vQc0BMkyruLI3p54HaXF_j9c5lLmAm6XXhF71O2Zh64siehiqJyFtgXyuU_chykdpSJYKl0UBsHAyb_tf_wq5wlXyP-ueOETKc0NDN4hF2L2dDXehWwYfHvu8-pfto_X0BsV8IoknyWOsET8RCsBns9v3NwDv-aAYgXSGv9OQjGujqZaZR882rwNDCpzKUpgDl"
+        }
+      },
+      "note": "An id of 3 characters."
+    },
+    {
+      "name": "no-device-of-mine",
+      "status": 422,
+      "keyed": true,
+      "kinds": [
+        "text",
+        "file",
+        "request"
+      ],
+      "urgency": "interrupt",
+      "body": {
+        "id": "wa4kBwptT-3S6if3mYeIJA",
+        "kind": "text",
+        "urgency": "interrupt",
+        "sealed": {
+          "type": "sealed",
+          "head": "X25519-HKDF-SHA256-AES-128-GCM",
+          "to": [
+            {
+              "kid": "sha256:YlBGB5PLdafvfEKJJeGNsJD_LNLFiQnYUnI2Hz2YHzw",
+              "enc": "aODn9ocghXjTgEDI_LXBW1woIet5bBklbeE8uXjHQx0",
+              "key": "LQPbmcBbJHXxvxyNUjAfRG8FxuH37Dqx_4Z5ipm6tu0"
+            },
+            {
+              "kid": "sha256:0Canoz01TJ_rOZhYNlp7AftmuF18euV70HH9CqqZlbU",
+              "enc": "XWn1G2NH1-Ju-sPX6R_VMkX-Wr97xFWwwFekiUzH7QI",
+              "key": "8ySmJWx13SQA5AnkgN3GpOYVD4PhlUCl-qA04xYEpHk"
+            }
+          ],
+          "iv": "mZBqn0rn7OSzQ2ze",
+          "ct": "iYNaCX15BAkU7ArZBGF2pdVzdXaweJHwvLBFWcQx8RvYFFe2q3btoTkDnWArCIcuWxnukeodCJnaOXf98kPnso0yN3WeFSQNQAQzT2aeeKG2ERFl1Df_tz_fhoojVHLbJ_UHiXYr8P_AzwK3SwLuObyToeEFxrp4vYA2QzL7vMc1gWx_U_tZ5nJWSSEHmFnduAaiW8NuMm5AAQIVRZ4QYj_zp7hH8yZeEbjFtC1N0cByPHhQ2dUZTykid50ntsdzcRuw1SjCJqp4hQmGsYbJSXdribFLBDBQlo8NJocz7kjSu5tVzHiTTIvtSDwNhdTHwLYM8t6d_iMTwBOOdwM4Gzr02nRJVRKELfpmLEdD_ze7jbQj5Jk5xYqslzIOFNyvDPeAm_7gtfBtUUlVmTRbR8VUwikcID-zCHJyx0UzCxPcYHBs-FMFt_S4fsZYqgZxvIMLKkShh58s-qO0eUIqa9rNJcwYr7fvqGQ0WR2y8FWHO25yAid1fLN3XQB8qX0lEiqPVAfyTxG4ENDExC0IIkJsUu0Nge-P78-Nld4DSfK6nEsQrHiFtvruCDP9QwifTlyMg7cQOYNPf1GL3l0ONgurB8SFRj9VbNBtLpZyjsqJsUnbEhBUKm7LAM9Xd1lb6mS2M0fDTc2AmTQAEdZphFUC8d-r_PjvSc3bvBxj_DEIfMUK6kN3QeJn1ihPREVWMRDxkEAvM8ky6itfMeJ_cTvNbPCHEwIP3nSiWdK2"
+        }
+      },
+      "note": "Sealed to Alice's revoked phone and Bob's phone: no device in Alice's key set 2 can open it."
+    }
+  ],
+  "client": [
+    {
+      "name": "id-differs",
+      "reason": "id",
+      "post": {
+        "id": "bDef7NLdGGLy4q67ag4svg",
+        "kind": "text",
+        "urgency": "interrupt",
+        "sealed": {
+          "type": "sealed",
+          "head": "X25519-HKDF-SHA256-AES-128-GCM",
+          "to": [
+            {
+              "kid": "sha256:duI0lT3DM_CIWQt7-Y4bTXFpSQdTk_gdD1e8NfmQQZg",
+              "enc": "fC6J0vGSGkBH4pE1tGtdKZHPuowhiA6KYxsmf5cg1Ds",
+              "key": "ulPUbRLzNv1aUWZCBlzsn9Ds93g7kDZX1gndFe4gwuQ"
+            },
+            {
+              "kid": "sha256:W3uuV8UDDGRW38DD6uMXCXch1rPFFs4nbhBgjYb3sW8",
+              "enc": "4XZtRIT93XB4gpjjiYCTJoey4O-nAaqb1pJrUU5w-m4",
+              "key": "QD3VpV11De51IFd-74RogVo6CAOPtucSLDHOlI2VgTs"
+            },
+            {
+              "kid": "sha256:0Canoz01TJ_rOZhYNlp7AftmuF18euV70HH9CqqZlbU",
+              "enc": "h1zNZcP73-kG0oIEmkBmWlS6zRSddR5NGWJPj6VUT1Q",
+              "key": "UoTxfrSEjPgPNMHRMdYydbrDJe6hy7zpSs52ZqyuTLc"
+            }
+          ],
+          "iv": "WLAowfczwTDRnJDt",
+          "ct": "zSIcoiEFSaCps6hk4lvPIfI2H4J1l8c1hzD-A0Ri4iMD0qhQxbBPbJSHP_1CR_rw_IJpzhtPSPFLhIPLkzM9lMuds4kijjGDt6viHZkA2UxHgLkqwRyn_jfh_9gFFK51nO2tpIzHkaxhv__2cfEV2QQFjk5hwkb3L_foR3VVA1tljyiOs1f1--6iMi2TjntxWym0_FPH9APSdsRGV92f3GGtlIgtdAZyh7QLFVaNFNlAXoNrpaqSKOJ6kMlGgaM8bfDK8sQb-A4kYOIkmgYCiDWtceL4wmLE3yjHYUCfAQV4sI-txxsAdKMKudrmgKVptTP0nO3GiHO5rhtKrzM7UtUDnzbAbqMyZTamKooQwaL9LPvEgH0llAOgMoODZ0cqCdHbXEOs1X_00_JWxCPbmStit0U0nl9FLq6dkfHUdeRUnamw-rwe1xRRlxOPpBZoCfCiPpLEJu-K1DlG5QdyMAbwgLi-VgNSM66Qqh1UfDHmCP2nPfble2CN3aYR_i27LynBY_nh3JT2jMGyE3-rpeUK81VBGNtEU1C9o7vQc0BMkyruLI3p54HaXF_j9c5lLmAm6XXhF71O2Zh64siehiqJyFtgXyuU_chykdpSJYKl0UBsHAyb_tf_wq5wlXyP-ueOETKc0NDN4hF2L2dDXehWwYfHvu8-pfto_X0BsV8IoknyWOsET8RCsBns9v3NwDv-aAYgXSGv9OQjGujqZaZR882rwNDCpzKUpgDl"
+        }
+      },
+      "kid": "sha256:duI0lT3DM_CIWQt7-Y4bTXFpSQdTk_gdD1e8NfmQQZg",
+      "seal-private": "630ddb3f30978a328b602e2846d2b05871627951eb2ebd418238e3668363121d",
+      "root": "sha256:cx7t08OAwTJQQkZMCOr9pBMrh0KWoxuCZg_2hidYpuc",
+      "note": "The id outside the seal is not the id signed inside it."
+    },
+    {
+      "name": "kind-differs",
+      "reason": "kind",
+      "post": {
+        "id": "wa4kBwptT-3S6if3mYeIJA",
+        "kind": "request",
+        "urgency": "interrupt",
+        "sealed": {
+          "type": "sealed",
+          "head": "X25519-HKDF-SHA256-AES-128-GCM",
+          "to": [
+            {
+              "kid": "sha256:duI0lT3DM_CIWQt7-Y4bTXFpSQdTk_gdD1e8NfmQQZg",
+              "enc": "fC6J0vGSGkBH4pE1tGtdKZHPuowhiA6KYxsmf5cg1Ds",
+              "key": "ulPUbRLzNv1aUWZCBlzsn9Ds93g7kDZX1gndFe4gwuQ"
+            },
+            {
+              "kid": "sha256:W3uuV8UDDGRW38DD6uMXCXch1rPFFs4nbhBgjYb3sW8",
+              "enc": "4XZtRIT93XB4gpjjiYCTJoey4O-nAaqb1pJrUU5w-m4",
+              "key": "QD3VpV11De51IFd-74RogVo6CAOPtucSLDHOlI2VgTs"
+            },
+            {
+              "kid": "sha256:0Canoz01TJ_rOZhYNlp7AftmuF18euV70HH9CqqZlbU",
+              "enc": "h1zNZcP73-kG0oIEmkBmWlS6zRSddR5NGWJPj6VUT1Q",
+              "key": "UoTxfrSEjPgPNMHRMdYydbrDJe6hy7zpSs52ZqyuTLc"
+            }
+          ],
+          "iv": "WLAowfczwTDRnJDt",
+          "ct": "zSIcoiEFSaCps6hk4lvPIfI2H4J1l8c1hzD-A0Ri4iMD0qhQxbBPbJSHP_1CR_rw_IJpzhtPSPFLhIPLkzM9lMuds4kijjGDt6viHZkA2UxHgLkqwRyn_jfh_9gFFK51nO2tpIzHkaxhv__2cfEV2QQFjk5hwkb3L_foR3VVA1tljyiOs1f1--6iMi2TjntxWym0_FPH9APSdsRGV92f3GGtlIgtdAZyh7QLFVaNFNlAXoNrpaqSKOJ6kMlGgaM8bfDK8sQb-A4kYOIkmgYCiDWtceL4wmLE3yjHYUCfAQV4sI-txxsAdKMKudrmgKVptTP0nO3GiHO5rhtKrzM7UtUDnzbAbqMyZTamKooQwaL9LPvEgH0llAOgMoODZ0cqCdHbXEOs1X_00_JWxCPbmStit0U0nl9FLq6dkfHUdeRUnamw-rwe1xRRlxOPpBZoCfCiPpLEJu-K1DlG5QdyMAbwgLi-VgNSM66Qqh1UfDHmCP2nPfble2CN3aYR_i27LynBY_nh3JT2jMGyE3-rpeUK81VBGNtEU1C9o7vQc0BMkyruLI3p54HaXF_j9c5lLmAm6XXhF71O2Zh64siehiqJyFtgXyuU_chykdpSJYKl0UBsHAyb_tf_wq5wlXyP-ueOETKc0NDN4hF2L2dDXehWwYfHvu8-pfto_X0BsV8IoknyWOsET8RCsBns9v3NwDv-aAYgXSGv9OQjGujqZaZR882rwNDCpzKUpgDl"
+        }
+      },
+      "kid": "sha256:duI0lT3DM_CIWQt7-Y4bTXFpSQdTk_gdD1e8NfmQQZg",
+      "seal-private": "630ddb3f30978a328b602e2846d2b05871627951eb2ebd418238e3668363121d",
+      "root": "sha256:cx7t08OAwTJQQkZMCOr9pBMrh0KWoxuCZg_2hidYpuc",
+      "note": "The kind outside the seal is not the kind signed inside it."
+    },
+    {
+      "name": "file-changed",
+      "reason": "file",
+      "post": {
+        "id": "orE5W6eY3gCkCU3hpWxU_A",
+        "kind": "file",
+        "urgency": "digest",
+        "sealed": {
+          "type": "sealed",
+          "head": "X25519-HKDF-SHA256-AES-128-GCM",
+          "to": [
+            {
+              "kid": "sha256:duI0lT3DM_CIWQt7-Y4bTXFpSQdTk_gdD1e8NfmQQZg",
+              "enc": "tezWS9daVBhCE428MJbXepbqTNGy9Kus8_uhYcrq_V4",
+              "key": "cxny9XxQcdZgTb8tXiooGWBMaxQKAjhkvN_80IZlNFo"
+            },
+            {
+              "kid": "sha256:W3uuV8UDDGRW38DD6uMXCXch1rPFFs4nbhBgjYb3sW8",
+              "enc": "KB4FOoM7JOCdlpiyX2jqQOPR3ckmB5A3LOsG69o38UU",
+              "key": "v9gboeodHQfh8XNvasIX3J4t2LVivfiphdQPstcPHTw"
+            },
+            {
+              "kid": "sha256:0Canoz01TJ_rOZhYNlp7AftmuF18euV70HH9CqqZlbU",
+              "enc": "MjYCMopX5VNoM75SIRqpIfeAdhRJSbhv7FYhj18I4w8",
+              "key": "JEgxAhuKq-jgXaMWPOUcuO83_E1ZTFMcWk31Q7RsojA"
+            }
+          ],
+          "iv": "NZrsH3SCHKJtrIx0",
+          "ct": "sVQ1823TV7xfutmtF0Cl45AKeyOh7QCJES_cTsrrH92DQV3j3hzDzc_bJwwRy3y5fejrX-cHsZhctUp_rp9QvJ4BewElhREkcaFu0FNIp_h3mFCVcjopMfOW1O40S5kc4-TbZXTuZaBUZGfkQmH_zJ9FkC_QSzccoBlmlJChkI1hHKRiSNiH2teHBT3dDDvw10-4I5f_fJZlpPMucf-lady0JahXjqj_RgUUgc3SETmYJIN2frh0cLYyhSjWSSvAJWEAiTjO5zznTC268EA3mu-K4k7dB6N09N-Y-PWSk68sEKdnhX9bYLgG1Kf1eJGwv6AXOSwvLMxnIVZZGpW8SfQvHg-nwWzuQyoKsL4wmSEq_vFLNedn1j8jHtA_j_V1BR2_qf6D2OYmRiSKkaoh8p2alJ85OQFUwhhkH7jaR3iFQx9NxatRmJ1KZfzoBcoEHxEAEbReNA3ar4FY9LwGWaz98HOal9_R4gSfAyF1KDtvVkKYFYSqJAMldWAdzLT-DV5bF7gz67pUhk1vp1GdsadADAoffjTpqSaG6IVc1nWGq_rRdvv7Z8I-C1Cbmq0F7ses0eAkXlh_ARCy21TPjWeXIwYG3htyX1UqOE_HDol5EQgcdWIA6dQf5MmtAdDgbnyinYopaN6pwSPzvIC2Eymm5xKypiwPSAxg3FVBRvUmbC6mEGryTnO794PmeEvWRDXWIQyYOeUxqjtG97lU2ddwfbOWII0S7bZslF0SesDdxTYmlg5hgx0e1PPKS3H4RQOjWhN168Zs5SCg1cCm3LNNxZJRysdNB3sF_2hGbCRiVZ1HtC1jh6cNnV6P_iPI21Bdv6q5a12eHzblWwoiw_5MzOJypMiT_60KxriKd20upyPvgbEZFoqxw9FQHsGJid-aUxk9C326ZE4qH-eSPL6wUF7zAaw8QcpjmOEI9V7ChhyVAQiXJ7Of0HXP08-5U0nDXtrZaWAkoyyjvNBayTVT2yL6TDkFW4Swu3ji"
+        },
+        "file": {
+          "iv": "OewoJfuziuwa9-Ci",
+          "ct": "46jyAEaa6YTrWTHWLxMnOzZEhemLKzcNAmcHrTnScPkxxNbuk_jGC4sHnIr0lmLFNPWP0ji1RjBiz6IFd2OSakl0Hn3MYZwtdL2KC5phLm3rZyAyGi4YrivwsEZD38kSTF1DdLLtH34Yv-2vZwc"
+        }
+      },
+      "kid": "sha256:duI0lT3DM_CIWQt7-Y4bTXFpSQdTk_gdD1e8NfmQQZg",
+      "seal-private": "630ddb3f30978a328b602e2846d2b05871627951eb2ebd418238e3668363121d",
+      "root": "sha256:cx7t08OAwTJQQkZMCOr9pBMrh0KWoxuCZg_2hidYpuc",
+      "note": "One bit of the file's ct flipped."
+    },
+    {
+      "name": "not-the-peer",
+      "reason": "device",
+      "post": {
+        "id": "gVI8ZIDDJ7oAvfgAmlly7w",
+        "kind": "text",
+        "urgency": "interrupt",
+        "sealed": {
+          "type": "sealed",
+          "head": "X25519-HKDF-SHA256-AES-128-GCM",
+          "to": [
+            {
+              "kid": "sha256:duI0lT3DM_CIWQt7-Y4bTXFpSQdTk_gdD1e8NfmQQZg",
+              "enc": "TXfRahvf0KrMTaF4zOlb4sbAeKTqgCxlaXLqDLa-KVk",
+              "key": "qhh8CU5k_yszk_0MLK8thGCPCTCN2NBOEeCxeZaAN3k"
+            }
+          ],
+          "iv": "4ViwbVn4iAa-0yWD",
+          "ct": "2z9LQQE6csIEAN20a76FRyG8PSwqqYs_Uh_Z-AWz4YC-AyWtVRr0LfSWf51m9FQ_6sAy-5oDV6K-BBnsbb-c-zy95t_imG8q8IEA6t60FGFx3TIpyMMSlHZyTvsTO0twJfHgEGaM2jP1jjRMnx_a9_TTVAf5BUkX6faDO4n8wlffoZPcdwM2gq_JcYULHRReI4Y9-V_icxyE1W8Vvr_Um1U5Wu7IBpdm-7E6V4uS3L1eG-5Tc1E051w1YjsRy-yeq54kcgDwQgsCUKfvZbw8OPmXdh2r_a8rWelq5fuudgcObRbxjO8mHkpSAhYwnkZVlQ4VjvwAYidKsdbaSkc6QIlbbQWBiLi7RbRAxQ5eiMS12pFoI7FYRPeiV8EsRI5lzErx7BGPry4JF6616JkdjG6HdNuGBtVKeAk2I3hBbSzOMAgBpdkpJgg5Omc_06c0-marAsmq_0VuWFL2IaKAr9OLH9BMO9xAf80KQo3To47XkqQHbbONxGP4RIuSIxQiSdzKWw0oJXV_MdYC-upnHCekp7N4Ea2HzMTrrLwuQtgmB02lep0BbskmK2g7AXYmzk6iCTOgia519UnIONocxN726qofh5-x3pyDgwpC_pS9-FB5a70HlWXtooVQGH75xEKFq9RByZ2uk_ex1ZpA5WycmwDzgq3LSSodFUm7qlcCA_GL1R5m4Ux4EqMK40o"
+        }
+      },
+      "kid": "sha256:duI0lT3DM_CIWQt7-Y4bTXFpSQdTk_gdD1e8NfmQQZg",
+      "seal-private": "630ddb3f30978a328b602e2846d2b05871627951eb2ebd418238e3668363121d",
+      "root": "sha256:cx7t08OAwTJQQkZMCOr9pBMrh0KWoxuCZg_2hidYpuc",
+      "note": "Carol's signed message, posted on Bob's connection: Bob's key set does not list her phone."
+    },
+    {
+      "name": "forwarded",
+      "reason": "to",
+      "post": {
+        "id": "wa4kBwptT-3S6if3mYeIJA",
+        "kind": "text",
+        "urgency": "interrupt",
+        "sealed": {
+          "type": "sealed",
+          "head": "X25519-HKDF-SHA256-AES-128-GCM",
+          "to": [
+            {
+              "kid": "sha256:pudE-sMulRqVWOyEO3FOkgKLChv_yDpiGwAi2R7TOxU",
+              "enc": "gBlvC1Ye2kjMo5SdqUuo5C5EO-iZMf7WpXZgplFf7VQ",
+              "key": "-WjywM8NEZf7ESESiJzVnY9sE9G0Gs82XoSMxQ3xQ5s"
+            }
+          ],
+          "iv": "1_w7o3-sq6H99rYX",
+          "ct": "80AcTHqf6_XT91fUy6I5i1yvG6dJSmpwf-WJ4jFyV-CsLB0WF56y_gtgqC3jjgmqu0pxUzd0Oq-0YyO3HBA7QTzyDLYj75HWmFP7aQkDOozOpJUGX_PuB3QOmmGJx82tsGKhJPUA5b1a6110U8R_-fMxKIpQ_PBZtXAtE4Ch_cdFiWglag_rIDGgVguW8pm5QsF-RZbFYxT4BSXCfAS-8GOZYGdfS6h955bDLL9uA4rzgg_qSY_g92P8J-uTWykwGCUVLDdimAIOjUpIQx_kQiJg9jL5fQ-MWeo9G_CtCCKh6dxrJH6yXMPNFSdnHRuqst1D5cCvTlofvb4T4SLkCya91yGjQIuKDu2ZpjV5FObvXd7GjJdi4t_kaPLBzLCvYB0JWrMURHMuF1n-3XZOVGjvz9U-mU7Zc8wvJOiKqwO0vBwmFUCdo53W0cVxyM1pX8d0tNEeZVr_p0roRdTGpeLsmp4qYGdYVt-CfP83iOFoJMk8Sg9qUflxUx_TNS62ZYjTijWFx-48vPUDUZyNHp9JOPwIe3X2TjgdRUa5lhLx8zXCIjAH2_Wm7g08009AZxY4GuZ-TbwoNLsjr7LOYiWL6dVjXsqzkPbNfzyXzDzJ--2u9l5KQNSShr6G-y5D_9yEzS0q7RGM1QLOAxQi14m8OMBUB9eiHrBuyM3rqQ8_c3kkmv4ihf6YpBSuKYDhP54K77Wy5_m5fYHsDqu7TjB922YCm3xYyR4RS8iT"
+        }
+      },
+      "kid": "sha256:pudE-sMulRqVWOyEO3FOkgKLChv_yDpiGwAi2R7TOxU",
+      "seal-private": "1cbe11f045756032d8af914ae852a35f7ec5f9c4dc2602478c3165f94a1f761c",
+      "root": "sha256:G1JfpwwW66IgUnk0meGfOX8HZ00U08Q9eXYMVgzcTyo",
+      "held": "bob",
+      "note": "Bob's message to Alice, sealed again to Carol. Her root is not in to."
+    }
+  ]
+}

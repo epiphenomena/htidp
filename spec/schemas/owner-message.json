@@ -1,0 +1,34 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "owner-message",
+  "description": "One message on a connection, as the owner's host holds it (12 §12, 30 §6). The host cannot read a sealed one; the owner's client opens it.",
+  "type": "object",
+  "required": ["type", "id", "seq", "direction", "kind", "urgency", "at", "links", "actions"],
+  "properties": {
+    "type": { "const": "owner-message" },
+    "id": { "$ref": "message.json#/$defs/id" },
+    "seq": { "type": "integer", "minimum": 1, "maximum": 9007199254740991 },
+    "direction": { "enum": ["in", "out"] },
+    "kind": { "$ref": "message.json#/$defs/kind" },
+    "urgency": { "$ref": "message.json#/$defs/urgency" },
+    "at": { "$ref": "key-set.json#/$defs/time" },
+    "delivery": {
+      "description": "On an outgoing message only: sent (this host has it), delivered (the peer's host answered 202) or failed (refused, or 7 days of retries).",
+      "enum": ["sent", "delivered", "failed"]
+    },
+    "reason": {
+      "description": "Why delivery failed: the peer's status, or timeout.",
+      "type": "string", "maxLength": 200
+    },
+    "sealed": { "$ref": "sealed.json" },
+    "text": { "type": "string", "minLength": 1, "maxLength": 2000 },
+    "fields": { "$ref": "message.json#/$defs/fields" },
+    "retracts": { "$ref": "message.json#/$defs/id" },
+    "links": { "allOf": [{ "$ref": "links.json" }, { "required": ["self", "connection"] }] },
+    "actions": { "$ref": "actions.json" }
+  },
+  "allOf": [
+    { "if": { "properties": { "direction": { "const": "out" } } }, "then": { "required": ["delivery"] }, "else": { "not": { "required": ["delivery"] } } },
+    { "if": { "required": ["sealed"] }, "then": { "not": { "anyOf": [{ "required": ["text"] }, { "required": ["fields"] }, { "required": ["retracts"] }] } } }
+  ]
+}

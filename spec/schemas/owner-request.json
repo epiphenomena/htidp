@@ -1,0 +1,19 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "owner-request",
+  "description": "One note from the contact form (31 §5). The host shows what the stranger typed and nothing it checked: the name, number and address are their word only.",
+  "type": "object",
+  "required": ["type", "id", "name", "message", "received", "links", "actions"],
+  "properties": {
+    "type": { "const": "owner-request" },
+    "id": { "type": "string", "pattern": "^[A-Za-z0-9_-]{1,64}$" },
+    "name": { "type": "string", "minLength": 1, "maxLength": 80 },
+    "tel": { "type": "string", "minLength": 1, "maxLength": 32 },
+    "email": { "type": "string", "minLength": 3, "maxLength": 254 },
+    "message": { "type": "string", "minLength": 1, "maxLength": 2000 },
+    "received": { "$ref": "key-set.json#/$defs/time" },
+    "links": { "allOf": [{ "$ref": "links.json" }, { "required": ["self"] }] },
+    "actions": { "allOf": [{ "$ref": "actions.json" }, { "required": ["invite", "delete"] }] }
+  },
+  "anyOf": [{ "required": ["tel"] }, { "required": ["email"] }]
+}

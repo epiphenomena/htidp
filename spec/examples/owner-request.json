@@ -1,0 +1,32 @@
+{
+  "type": "owner-request",
+  "id": "r7",
+  "name": "Carol Sample",
+  "email": "carol@c.example",
+  "message": "We met at the bike swap. You said you had a spare 700c wheel.",
+  "received": "2026-12-09T15:02:00Z",
+  "links": {
+    "self": { "href": "https://a.example/me/requests/r7" },
+    "requests": { "href": "https://a.example/me/requests" }
+  },
+  "actions": {
+    "invite": {
+      "href": "https://a.example/me/requests/r7/invite",
+      "fields": {
+        "view": {
+          "type": "text",
+          "required": true,
+          "options": [
+            { "value": "v1", "label": "Everyone" },
+            { "value": "v2", "label": "Friends" },
+            { "value": "v3", "label": "Work" }
+          ]
+        }
+      }
+    },
+    "delete": {
+      "href": "https://a.example/me/requests/r7/delete",
+      "fields": {}
+    }
+  }
+}

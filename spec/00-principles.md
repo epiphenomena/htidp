@@ -286,6 +286,7 @@ The status codes, and the one meaning each has here:
 |-------|----------------------------------------------------------------------------------------|
 | `200` | Here is the resource.                                                                  |
 | `201` | The action made a resource; `Location` is its URL and the body is the resource.        |
+| `202` | Level 3: a message was taken and stored for the owner (30, section 5).                 |
 | `204` | Done; nothing to show.                                                                 |
 | `303` | Done; an HTML client goes to `Location`.                                               |
 | `304` | Not changed since the `ETag` in `If-None-Match`.                                       |

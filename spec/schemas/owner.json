@@ -7,6 +7,8 @@
   "properties": {
     "type": { "const": "owner" },
     "name": { "type": "string", "minLength": 1, "maxLength": 80 },
+    "digest-times": { "$ref": "#/$defs/digest-times" },
+    "zone": { "$ref": "#/$defs/zone" },
     "links": {
       "allOf": [
         { "$ref": "links.json" },
@@ -14,5 +16,16 @@
       ]
     },
     "actions": { "allOf": [{ "$ref": "actions.json" }, { "required": ["update"] }] }
+  },
+  "$defs": {
+    "digest-times": {
+      "description": "Level 3 (32 §3): the hours, in the owner's zone, at which digest messages are pushed. At most 4.",
+      "type": "array", "minItems": 1, "maxItems": 4, "uniqueItems": true,
+      "items": { "type": "string", "pattern": "^([01][0-9]|2[0-3]):00$" }
+    },
+    "zone": {
+      "description": "Level 3 (32 §3): an IANA time zone name, such as America/Chicago.",
+      "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[A-Za-z0-9_+/-]+$"
+    }
   }
 }

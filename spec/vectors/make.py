@@ -733,6 +733,266 @@ def seal_refused() -> list[dict]:
     ]
 
 
+# --- 30: messages ------------------------------------------------------------------------------------
+
+INBOX = ALICE_SIDE + "/inbox"
+MSG_CAPS = {"text": 2000, "wraps": 32, "file": 1048576, "inbox": 1500000, "d1-value": 2000000, "page": 50}
+FILE_AAD = b"htidp file"
+RECEIPT = ("Receipt 4471\n\nRouter replaced at 1 Main Street, Springfield, on 2026-12-08.\n"
+           "Paid: 120.00 USD.\n").encode("utf-8")
+
+
+def message_id(label: str) -> str:
+    return b64u(seed(label + " message id")[:16])
+
+
+def message(label: str, kind: str, signed: str, by: dict = bob_phone, signer: Person = bob, to: Person = alice,
+            **content) -> dict:
+    payload = {"type": "message", "signer": signer.kid, "to": [to.kid], "id": message_id(label), "kind": kind,
+               "signed": signed, **content}
+    return {"payload": payload, "jws": jws(device_header(by), payload, device_seed(by))["jws"]}
+
+
+def seal_file(data: bytes, label: str) -> tuple[dict, dict]:
+    key, iv = seed(label + " file key")[:16], seed(label + " file iv")[:12]
+    ct = AESGCM(key).encrypt(iv, data, FILE_AAD)
+    meta = {"name": "receipt-4471.txt", "media-type": "text/plain; charset=utf-8", "size": len(data),
+            "sha256": b64u(hashlib.sha256(data).digest()), "key": b64u(key)}
+    return meta, {"iv": b64u(iv), "ct": b64u(ct)}
+
+
+ALICE_AND_BOB = [laptop, new_phone, bob_phone]  # Alice's devices in key set 2, and Bob's own phone
+m_text = message("text", "text", "2026-12-08T08:55:00Z", text="Running ten minutes late. Here at 09:10.")
+file_meta, file_box = seal_file(RECEIPT, "receipt")
+m_file = message("file", "file", "2026-12-08T11:30:00Z", text="The receipt.", file=file_meta)
+m_request = message("request", "request", "2026-12-07T15:00:00Z", fields=["adr", "tel"],
+                    text="Where should the engineer go, and what number should he call?")
+m_retract = message("retract", "retract", "2026-12-08T08:57:00Z", retracts=m_text["payload"]["id"])
+
+
+def post_of(m: dict, urgency: str, label: str, recipients=None, extra: dict | None = None) -> dict:
+    sealed = seal(m["jws"].encode("ascii"), recipients or ALICE_AND_BOB, "message " + label)["sealed"]
+    body = {"id": m["payload"]["id"], "kind": m["payload"]["kind"], "urgency": urgency, "sealed": sealed}
+    return dict(body, **(extra or {}))
+
+
+posts = {
+    "text": post_of(m_text, "interrupt", "text"),
+    "file": post_of(m_file, "digest", "file", extra={"file": file_box}),
+    "request": post_of(m_request, "hold", "request"),
+    "retract": post_of(m_retract, "hold", "retract"),
+}
+plain_post = {"id": message_id("plain"), "kind": "text", "urgency": "digest",
+              "text": "Is the engineer still coming on Tuesday?"}
+inbox_signed = signed_request("inbox", "POST", INBOX, compact(posts["text"]), bob_host,
+                              int(datetime(2026, 12, 8, 8, 55, 1, tzinfo=timezone.utc).timestamp()))
+
+
+def message_size() -> dict:
+    """30 §7: the largest sealed message and the largest inbox body, counted from the caps."""
+    full_kid = "sha256:" + b64u(bytes(32))
+    ct_len = len(b64u(bytes(MAX_JWS + 16)))
+    wrap = {"kid": full_kid, "enc": b64u(bytes(32)), "key": b64u(bytes(32))}
+    sealed = {"type": "sealed", "head": HEAD, "to": [wrap] * MSG_CAPS["wraps"], "iv": b64u(bytes(12)), "ct": "A" * ct_len}
+    box = {"iv": b64u(bytes(12)), "ct": "A" * len(b64u(bytes(MSG_CAPS["file"] + 16)))}
+    body = {"id": "A" * 64, "kind": "file", "urgency": "interrupt", "sealed": sealed, "file": box}
+    out = {"caps": MSG_CAPS, "max-jws": MAX_JWS, "sealed-at-the-caps": len(compact(sealed)),
+           "file-at-the-caps": len(compact(box)), "inbox-at-the-caps": len(compact(body)),
+           "page-of-sealed-at-the-caps": MSG_CAPS["page"] * len(compact(sealed)),
+           "how": "A JWS of 16,382 bytes sealed to 32 devices, a file of 1 MiB, an id of 64 characters."}
+    assert out["inbox-at-the-caps"] <= MSG_CAPS["inbox"] <= MSG_CAPS["d1-value"]
+    assert out["sealed-at-the-caps"] <= 65536
+    return out
+
+
+def opener_of(d: dict, root: Person) -> dict:
+    return {"kid": d["entry"]["kid"], "seal-private": d["inputs"]["seal-private"], "root": root.kid}
+
+
+def message_vectors() -> dict:
+    def outcome(m, extra=None):
+        p = m["payload"]
+        out = {"signer": bob.kid, "device": "Bob's phone", "id": p["id"], "kind": p["kind"]}
+        for k in ("text", "fields", "retracts"):
+            if k in p:
+                out[k] = p[k]
+        return dict(out, **(extra or {}))
+
+    cases = []
+    for name, m in [("text", m_text), ("file", m_file), ("request", m_request), ("retract", m_retract)]:
+        extra = {"file": {"name": file_meta["name"], "size": file_meta["size"], "bytes": RECEIPT.decode("utf-8")}} \
+            if name == "file" else None
+        for who, root in [("alice-laptop", alice), ("alice-new-phone", alice), ("bob-phone", bob)]:
+            d = {"alice-laptop": laptop, "alice-new-phone": new_phone, "bob-phone": bob_phone}[who]
+            if name != "text" and who == "alice-new-phone":
+                continue
+            cases.append({"name": f"{name}-{who}", "post": name, **opener_of(d, root), "outcome": outcome(m, extra)})
+    return {
+        "inbox": INBOX,
+        "held": {"alice": alice_2["jws"], "bob": bob_1["jws"]},
+        "file-aad": FILE_AAD.decode("ascii"),
+        "payloads": {"text": m_text["payload"], "file": m_file["payload"], "request": m_request["payload"],
+                     "retract": m_retract["payload"]},
+        "posts": posts,
+        "plain": plain_post,
+        "signed-request": inbox_signed,
+        "cases": cases,
+        "size": message_size(),
+    }
+
+
+def message_refused() -> dict:
+    """Two lists: what Alice's host answers at the inbox (30 §5), and what her client refuses (30 §6)."""
+    keyed = {"keyed": True, "kinds": ["text", "file", "request"], "urgency": "interrupt"}
+    plain = {"keyed": False, "kinds": ["text", "request"], "urgency": "digest"}
+    text = posts["text"]
+    stale = post_of(m_text, "interrupt", "stale", recipients=[phone, bob_phone])
+    changed = json.loads(json.dumps(text))
+    changed["sealed"] = post_of(m_text, "interrupt", "again")["sealed"]
+    host = [
+        {"name": "text", "status": 202, **keyed, "body": text, "note": "A sealed text: taken."},
+        {"name": "file", "status": 202, **keyed, "body": posts["file"], "note": "A sealed file: taken."},
+        {"name": "retract", "status": 202, **keyed, "body": posts["retract"], "note": "retract needs no kind in policy."},
+        {"name": "plain", "status": 202, **plain, "body": plain_post, "note": "Plain text where neither side is keyed."},
+        {"name": "again", "status": 202, **keyed, "seen": [text], "body": text,
+         "note": "The same id and the same body again: a retry. 202, and no second message."},
+        {"name": "same-id-other-body", "status": 409, **keyed, "seen": [text], "body": changed,
+         "note": "An id already taken, with another body."},
+        {"name": "plaintext-to-keyed", "status": 422, **keyed,
+         "body": dict(plain_post, urgency="interrupt"), "note": "Both sides are keyed; a plain text is refused."},
+        {"name": "text-beside-sealed", "status": 422, **keyed, "body": dict(text, text="hello"),
+         "note": "A sealed message with text outside the seal too."},
+        {"name": "sealed-to-unkeyed", "status": 422, **plain, "body": dict(text, urgency="digest"),
+         "note": "Sealed, where the connection is not keyed."},
+        {"name": "kind-not-allowed", "status": 422, **dict(keyed, kinds=["text"]), "body": posts["file"],
+         "note": "A file, where only text is allowed."},
+        {"name": "urgency-above", "status": 422, **dict(keyed, urgency="digest"), "body": text,
+         "note": "interrupt, where digest is the most allowed."},
+        {"name": "signal", "status": 422, **keyed, "body": dict(text, kind="signal"),
+         "note": "signal is kept for level 4."},
+        {"name": "file-missing", "status": 422, **keyed, "body": {k: v for k, v in posts["file"].items() if k != "file"},
+         "note": "kind file with no file member."},
+        {"name": "file-on-text", "status": 422, **keyed, "body": dict(text, file=file_box),
+         "note": "A file member on a text message."},
+        {"name": "short-id", "status": 422, **keyed, "body": dict(text, id="abc"), "note": "An id of 3 characters."},
+        {"name": "no-device-of-mine", "status": 422, **keyed, "body": stale,
+         "note": "Sealed to Alice's revoked phone and Bob's phone: no device in Alice's key set 2 can open it."},
+    ]
+    file_bad = json.loads(json.dumps(posts["file"]))
+    raw = bytearray(b64u_decode_strict(file_bad["file"]["ct"]))
+    raw[0] ^= 0x01
+    file_bad["file"]["ct"] = b64u(bytes(raw))
+    carol_msg = message("carol", "text", "2026-12-08T09:00:00Z", by=carol_phone, signer=carol, text="Hello from Carol.")
+    forwarded = post_of(dict(m_text), "interrupt", "forwarded", recipients=[carol_phone])
+    lo = opener_of(laptop, alice)
+    client = [
+        {"name": "id-differs", "reason": "id", "post": dict(text, id=message_id("other")), **lo,
+         "note": "The id outside the seal is not the id signed inside it."},
+        {"name": "kind-differs", "reason": "kind", "post": dict(text, kind="request"), **lo,
+         "note": "The kind outside the seal is not the kind signed inside it."},
+        {"name": "file-changed", "reason": "file", "post": file_bad, **lo, "note": "One bit of the file's ct flipped."},
+        {"name": "not-the-peer", "reason": "device",
+         "post": post_of(carol_msg, "interrupt", "carol", recipients=[laptop]), **lo,
+         "note": "Carol's signed message, posted on Bob's connection: Bob's key set does not list her phone."},
+        {"name": "forwarded", "reason": "to", "post": forwarded, **opener_of(carol_phone, carol), "held": "bob",
+         "note": "Bob's message to Alice, sealed again to Carol. Her root is not in to."},
+    ]
+    return {"carol-keys": carol_10["jws"], "host": host, "client": client}
+
+
+# --- 32: Web Push (RFC 8291) ---------------------------------------------------------------------------
+
+P256_N = 0xFFFFFFFF00000000FFFFFFFFFFFFFFFFBCE6FAADA7179E84F3B9CAC2FC632551
+
+
+def p256_private(label: str):
+    from cryptography.hazmat.primitives.asymmetric import ec
+    d = int.from_bytes(seed(label + " p-256"), "big") % (P256_N - 1) + 1
+    return ec.derive_private_key(d, ec.SECP256R1())
+
+
+def p256_raw(key) -> tuple[bytes, bytes]:
+    pub = key.public_key().public_bytes(serialization.Encoding.X962, serialization.PublicFormat.UncompressedPoint)
+    return key.private_numbers().private_value.to_bytes(32, "big"), pub
+
+
+def webpush_encrypt(plaintext: bytes, ua_public: bytes, auth: bytes, as_key, salt: bytes, rs: int = 4096) -> dict:
+    """RFC 8291 §3.4 and RFC 8188 §2, one record, with the library's ECDH and HKDF."""
+    from cryptography.hazmat.primitives.asymmetric import ec
+    _, as_public = p256_raw(as_key)
+    ecdh = as_key.exchange(ec.ECDH(), ec.EllipticCurvePublicKey.from_encoded_point(ec.SECP256R1(), ua_public))
+    ikm = HKDF(algorithm=hashes.SHA256(), length=32, salt=auth,
+               info=b"WebPush: info\x00" + ua_public + as_public).derive(ecdh)
+    cek = HKDF(algorithm=hashes.SHA256(), length=16, salt=salt, info=b"Content-Encoding: aes128gcm\x00").derive(ikm)
+    nonce = HKDF(algorithm=hashes.SHA256(), length=12, salt=salt, info=b"Content-Encoding: nonce\x00").derive(ikm)
+    ct = AESGCM(cek).encrypt(nonce, plaintext + b"\x02", None)
+    header = salt + rs.to_bytes(4, "big") + bytes([len(as_public)]) + as_public
+    return {"ecdh": ecdh, "ikm": ikm, "cek": cek, "nonce": nonce, "header": header, "body": header + ct}
+
+
+def rfc8291_example() -> dict:
+    """RFC 8291 §5 and appendix A, copied from the RFC's text with the line breaks and spaces taken out."""
+    want = {
+        "plaintext": "V2hlbiBJIGdyb3cgdXAsIEkgd2FudCB0byBiZSBhIHdhdGVybWVsb24",
+        "as_public": "BP4z9KsN6nGRTbVYI_c7VJSPQTBtkgcy27mlmlMoZIIgDll6e3vCYLocInmYWAmS6TlzAC8wEqKK6PBru3jl7A8",
+        "as_private": "yfWPiYE-n46HLnH0KqZOF1fJJU3MYrct3AELtAQ-oRw",
+        "ua_public": "BCVxsr7N_eNgVRqvHtD0zTZsEc6-VV-JvLexhqUzORcxaOzi6-AYWXvTBHm4bjyPjs7Vd8pZGH6SRpkNtoIAiw4",
+        "ua_private": "q1dXpw3UpT5VOmu_cf_v6ih07Aems3njxI-JWgLcM94",
+        "salt": "DGv6ra1nlYgDCS1FRnbzlw",
+        "auth_secret": "BTBZMqHH6r4Tts7J_aSIgg",
+        "ecdh_secret": "kyrL1jIIOHEzg3sM2ZWRHDRB62YACZhhSlknJ672kSs",
+        "PRK_key": "Snr3JMxaHVDXHWJn5wdC52WjpCtd2EIEGBykDcZW32k",
+        "key_info": "V2ViUHVzaDogaW5mbwAEJXGyvs3942BVGq8e0PTNNmwRzr5VX4m8t7GGpTM5FzFo7OLr4BhZe9MEebhuPI-OztV3"
+                    "ylkYfpJGmQ22ggCLDgT-M_SrDepxkU21WCP3O1SUj0EwbZIHMtu5pZpTKGSCIA5Zent7wmC6HCJ5mFgJkuk5cwAvMBKiiujwa7t45ewP",
+        "IKM": "S4lYMb_L0FxCeq0WhDx813KgSYqU26kOyzWUdsXYyrg",
+        "PRK": "09_eUZGrsvxChDCGRCdkLiDXrReGOEVeSCdCcPBSJSc",
+        "cek_info": "Q29udGVudC1FbmNvZGluZzogYWVzMTI4Z2NtAA",
+        "CEK": "oIhVW04MRdy2XN9CiKLxTg",
+        "nonce_info": "Q29udGVudC1FbmNvZGluZzogbm9uY2UA",
+        "NONCE": "4h_95klXJ5E_qnoN",
+        "header": "DGv6ra1nlYgDCS1FRnbzlwAAEABBBP4z9KsN6nGRTbVYI_c7VJSPQTBtkgcy27mlmlMoZIIgDll6e3vCYLocInmYWAmS6TlzAC8wEqKK6PBru3jl7A8",
+        "padded": "V2hlbiBJIGdyb3cgdXAsIEkgd2FudCB0byBiZSBhIHdhdGVybWVsb24C",
+        "ciphertext": "8pfeW0KbunFT06SuDKoJH9Ql87S1QUrdirN6GcG7sFz1y1sqLgVi1VhjVkHsUoEsbI_0LpXMuGvnzQ",
+        "body": "DGv6ra1nlYgDCS1FRnbzlwAAEABBBP4z9KsN6nGRTbVYI_c7VJSPQTBtkgcy27ml"
+                "mlMoZIIgDll6e3vCYLocInmYWAmS6TlzAC8wEqKK6PBru3jl7A_yl95bQpu6cVPT"
+                "pK4Mqgkf1CXztLVBSt2Ks3oZwbuwXPXLWyouBWLVWGNWQexSgSxsj_Qulcy4a-fN",
+    }
+    from cryptography.hazmat.primitives.asymmetric import ec
+    raw = {k: b64u_decode_strict(v) for k, v in want.items()}
+    as_key = ec.derive_private_key(int.from_bytes(raw["as_private"], "big"), ec.SECP256R1())
+    assert p256_raw(as_key)[1] == raw["as_public"]
+    got = webpush_encrypt(raw["plaintext"], raw["ua_public"], raw["auth_secret"], as_key, raw["salt"])
+    for name, value in [("ecdh_secret", got["ecdh"]), ("IKM", got["ikm"]), ("CEK", got["cek"]), ("NONCE", got["nonce"]),
+                        ("header", got["header"]), ("body", got["body"])]:
+        assert value == raw[name], f"RFC 8291 {name} differs"
+    assert len(raw["body"]) == 86 + len(raw["plaintext"]) + 1 + 16  # header, plaintext, delimiter, tag: 144
+    return {"source": "RFC 8291 section 5 and appendix A", "record-size": 4096, **want}
+
+
+def push_vectors() -> dict:
+    ua = p256_private("alice laptop push subscription")
+    ua_private, ua_public = p256_raw(ua)
+    auth = seed("alice laptop push auth")[:16]
+    as_key = p256_private("a.example push message 1")
+    salt = seed("a.example push salt 1")[:16]
+    notice = compact({"type": "notice", "connection": "k1", "urgency": "interrupt", "seq": 41,
+                      "at": "2026-12-08T08:55:02Z"})
+    got = webpush_encrypt(notice, ua_public, auth, as_key, salt)
+    vapid = p256_private("a.example vapid")
+    return {
+        "rfc8291": rfc8291_example(),
+        "cases": [{
+            "name": "interrupt", "plaintext": notice.decode("utf-8"),
+            "ua-private": b64u(ua_private), "ua-public": b64u(ua_public), "auth": b64u(auth),
+            "as-private": b64u(p256_raw(as_key)[0]), "as-public": b64u(p256_raw(as_key)[1]), "salt": b64u(salt),
+            "record-size": 4096, "body": b64u(got["body"]),
+            "headers": {"Content-Encoding": "aes128gcm", "TTL": "86400", "Urgency": "high"},
+            "note": "A notice to Alice's laptop: a message on connection k1 at interrupt. Nothing of the message.",
+        }],
+        "vapid-public": b64u(p256_raw(vapid)[1]),
+    }
+
+
 # --- write ------------------------------------------------------------------------------------------
 
 
@@ -822,6 +1082,9 @@ def main() -> None:
     write("sign-refused.json", {"cases": sign_refused()})
     write("seal.json", seal_vectors())
     write("seal-refused.json", {"carol-keys": carol_10["jws"], "cases": seal_refused()})
+    write("message.json", message_vectors())
+    write("message-refused.json", message_refused())
+    write("push.json", push_vectors())
 
 
 if __name__ == "__main__":

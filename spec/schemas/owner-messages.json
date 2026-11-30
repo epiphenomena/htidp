@@ -1,0 +1,13 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "owner-messages",
+  "description": "The conversation on one connection, a page at a time, oldest first (12 §12). Items are whole messages, since the client must open each one.",
+  "type": "object",
+  "required": ["type", "messages", "links", "actions"],
+  "properties": {
+    "type": { "const": "owner-messages" },
+    "messages": { "type": "array", "maxItems": 50, "items": { "$ref": "owner-message.json" } },
+    "links": { "allOf": [{ "$ref": "links.json" }, { "required": ["self", "connection"] }] },
+    "actions": { "$ref": "actions.json" }
+  }
+}

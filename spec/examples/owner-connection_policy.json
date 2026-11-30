@@ -1,0 +1,5 @@
+{
+  "may-send": true,
+  "kinds": ["text", "file"],
+  "urgency": "interrupt"
+}

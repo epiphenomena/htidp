@@ -1,0 +1,9 @@
+{
+  "type": "contact-sent",
+  "name": "Alice",
+  "links": {
+    "self": { "href": "https://a.example/f/Tq3vB8nW2xKd5LmP9sRc4h/sent" },
+    "form": { "href": "https://a.example/f/Tq3vB8nW2xKd5LmP9sRc4h" }
+  },
+  "actions": {}
+}

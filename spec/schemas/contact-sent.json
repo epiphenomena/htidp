@@ -1,0 +1,13 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "contact-sent",
+  "description": "The page a browser lands on after sending a contact form (31 §4). It says nothing of whether the owner will answer.",
+  "type": "object",
+  "required": ["type", "name", "links", "actions"],
+  "properties": {
+    "type": { "const": "contact-sent" },
+    "name": { "type": "string", "minLength": 1, "maxLength": 80 },
+    "links": { "allOf": [{ "$ref": "links.json" }, { "required": ["self", "form"] }] },
+    "actions": { "$ref": "actions.json" }
+  }
+}

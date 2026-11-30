@@ -3,7 +3,8 @@
 This document is level 2, part two, second of three. It lets a person's device sign a document
 ("I confirm this order") or a short statement ("I approve service order 4471"), and lets anyone
 who holds that person's key set check it, offline. It builds on 20 (keys) and 21 (vouches). 23
-seals a signed statement for the people it is meant for, and level 3 messages carry them.
+seals a signed statement for the people it is meant for. Level 3 signs and seals messages the
+same way (30).
 
 Nothing here changes what any host does. Signing and checking happen in clients; a signature
 travels as a file or, from level 3, inside a message.
@@ -38,7 +39,7 @@ Both payloads are JSON objects with these members:
 
 | member   | type        | meaning                                                            |
 |----------|-------------|--------------------------------------------------------------------|
-| `type`   | string      | `document` or `statement`. A reader that expects one refuses the other. |
+| `type`   | string      | `document` or `statement`; at level 3 also `message` (30, section 4.2). A reader that expects one refuses the others. |
 | `signer` | kid         | The signer's root kid. The device that signs MUST be listed in a key set of this root. |
 | `signed` | time        | When the device signed it, by its own clock.                       |
 | `to`     | list of kids | Optional: 1 to 16 root kids it is meant for. Required inside a sealed payload (23). |
@@ -115,15 +116,17 @@ The JWS is made as in section 4.3. A statement with `about` naming a document's 
 second person approves a document someone else signed: Alice's statement "I approve service
 order 4471." names the hash of Bob's order.
 
-This is the authorised message of level 3: a message whose sender can show it came from their
-device. Level 3 seals it (23) and says how messages carry it.
+A statement is what a person signs to be shown later. Level 3 messages are signed the same way
+but have a type of their own, `message` (30, section 4.2), so that neither can be passed off as
+the other.
 
 Schema: [schemas/statement.json](schemas/statement.json). Example:
 [examples/statement.json](examples/statement.json).
 
 ## 6. Reading a signed payload
 
-A reader is given the JWS, the kind it expects (`document` or `statement`), a key set it holds
+A reader is given the JWS, the kind it expects (`document` or `statement`, or at level 3
+`message`), a key set it holds
 for the signer, and, for a document, the document's bytes. It checks in this order and refuses
 at the first that fails:
 
@@ -132,7 +135,7 @@ at the first that fails:
 | 1     | `too-long`  | It is longer than 16,382 bytes.                                   |
 | 2     | `form`      | As 20, section 7.3: not three base64url parts, not JSON objects, a member named twice. |
 | 3     | `header`    | `alg` is not `EdDSA`, `kid` is not a kid, or there is `crit`.     |
-| 4     | `payload`   | `type` is not the kind expected; a member of section 3, 4.2 or 5 is missing, has the wrong type or breaks its limit; or `to` is absent where it is required (23). |
+| 4     | `payload`   | `type` is not the kind expected; a member of section 3, 4.2 or 5 (or of 30, section 4.2, for a message) is missing, has the wrong type or breaks its limit; or `to` is absent where it is required (23). |
 | 5     | `device`    | The root of the key set held is not `signer`, or the header `kid` is not the kid of a device the key set lists. |
 | 6     | `signature` | The signature does not verify with that device's `sign` key.     |
 | 7     | `document`  | A document's bytes are not `size` long, or their SHA-256 is not `sha256`. |

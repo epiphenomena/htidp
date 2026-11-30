@@ -1,0 +1,65 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "message",
+  "description": "The payload of a signed message (30 §4): a JWS under the rules of 22, sealed (23) when both sides are keyed. A reader expecting a statement refuses it, and a reader expecting a message refuses a statement.",
+  "type": "object",
+  "required": ["type", "signer", "signed", "to", "id", "kind"],
+  "properties": {
+    "type": { "const": "message" },
+    "signer": { "$ref": "key-set.json#/$defs/kid" },
+    "signed": { "$ref": "key-set.json#/$defs/time" },
+    "to": { "type": "array", "minItems": 1, "maxItems": 16, "uniqueItems": true, "items": { "$ref": "key-set.json#/$defs/kid" } },
+    "id": { "$ref": "#/$defs/id" },
+    "kind": { "$ref": "#/$defs/kind" },
+    "text": { "type": "string", "minLength": 1, "maxLength": 2000 },
+    "file": {
+      "type": "object",
+      "required": ["name", "media-type", "size", "sha256", "key"],
+      "properties": {
+        "name": { "type": "string", "minLength": 1, "maxLength": 255 },
+        "media-type": { "type": "string", "minLength": 1, "maxLength": 255, "pattern": "^[\\x20-\\x7e]+$" },
+        "size": { "type": "integer", "minimum": 0, "maximum": 1048576 },
+        "sha256": { "type": "string", "pattern": "^[A-Za-z0-9_-]{43}$" },
+        "key": { "type": "string", "pattern": "^[A-Za-z0-9_-]{22}$" }
+      }
+    },
+    "fields": { "$ref": "#/$defs/fields" },
+    "retracts": { "$ref": "#/$defs/id" }
+  },
+  "allOf": [
+    { "if": { "properties": { "kind": { "const": "text" } } }, "then": { "required": ["text"] } },
+    { "if": { "properties": { "kind": { "const": "file" } } }, "then": { "required": ["file"] } },
+    { "if": { "properties": { "kind": { "const": "request" } } }, "then": { "required": ["fields"] } },
+    { "if": { "properties": { "kind": { "const": "retract" } } }, "then": { "required": ["retracts"] } }
+  ],
+  "$defs": {
+    "id": {
+      "description": "Made by the sender's client: at least 16 random bytes in base64url.",
+      "type": "string", "pattern": "^[A-Za-z0-9_-]{22,64}$"
+    },
+    "kind": {
+      "description": "text, file, request or retract; signal is kept for level 4. A reader shows an unknown kind as a message it cannot show.",
+      "type": "string", "pattern": "^[a-z][a-z0-9-]{0,31}$"
+    },
+    "urgency": { "enum": ["interrupt", "digest", "hold"] },
+    "kinds": {
+      "description": "The kinds a policy allows. text is always in it; retract is always allowed and never listed.",
+      "type": "array", "minItems": 1, "uniqueItems": true, "contains": { "const": "text" },
+      "items": { "enum": ["text", "file", "request"] }
+    },
+    "fields": {
+      "description": "The card properties a request asks for (11 §2).",
+      "type": "array", "minItems": 1, "maxItems": 12, "uniqueItems": true,
+      "items": { "enum": ["name", "nickname", "photo", "tel", "email", "url", "adr", "org", "job-title", "bday", "note", "impp"] }
+    },
+    "file-box": {
+      "description": "A file's bytes, sealed with AES-128-GCM under the key in the signed message, with the AAD \"htidp file\" (30 §4.3).",
+      "type": "object",
+      "required": ["iv", "ct"],
+      "properties": {
+        "iv": { "type": "string", "pattern": "^[A-Za-z0-9_-]{16}$" },
+        "ct": { "type": "string", "pattern": "^[A-Za-z0-9_-]{22,}$", "maxLength": 1398123 }
+      }
+    }
+  }
+}

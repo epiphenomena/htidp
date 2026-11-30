@@ -1,0 +1,10 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "owner-request_invite",
+  "description": "Request body of the invite action of a request (31 §5): make a one-use invite for the stranger and remove the request.",
+  "type": "object",
+  "required": ["view"],
+  "properties": {
+    "view": { "type": "string", "pattern": "^[A-Za-z0-9_-]{1,64}$" }
+  }
+}

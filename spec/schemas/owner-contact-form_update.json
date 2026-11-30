@@ -1,0 +1,10 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "owner-contact-form_update",
+  "description": "Request body of the update action of the contact form (31 §2). renew true gives the form a new URL; the old one then answers 410.",
+  "type": "object",
+  "properties": {
+    "on": { "type": "boolean" },
+    "renew": { "type": "boolean" }
+  }
+}

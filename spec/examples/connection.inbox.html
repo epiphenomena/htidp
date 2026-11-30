@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Alice</title>
+<link rel="self" href="https://a.example/c/p7Qm2VxK9sJd4LwT8nRb6g">
+</head>
+<body data-type="connection">
+
+<h1 data-member="name">Alice</h1>
+<p>Connection: <span data-member="state">active</span></p>
+<p>Peer digest: <data data-member="peer" value="sha256:ZYI8sYxqDcggYR1-O6cTO82vAL7acHSRD2rWaG8mpok"><code>sha256:ZYI8sYxqDcggYR1-O6cTO82vAL7acHSRD2rWaG8mpok</code></data></p>
+
+<section class="h-card" data-member="card">
+  <p class="p-name">Alice Example</p>
+  <p><a class="p-tel" href="tel:+15555550100">+15555550100</a></p>
+  <p><a class="p-email" href="mailto:alice@a.example">alice@a.example</a></p>
+</section>
+
+<p><a rel="vcard" href="https://a.example/c/p7Qm2VxK9sJd4LwT8nRb6g/card.vcf" type="text/vcard" download>Save to contacts</a></p>
+<p><a rel="keys" href="https://a.example/c/p7Qm2VxK9sJd4LwT8nRb6g/keys">Keys</a> · <a rel="inbox" href="https://a.example/c/p7Qm2VxK9sJd4LwT8nRb6g/inbox">Inbox</a></p>
+
+<form method="post" action="https://a.example/c/p7Qm2VxK9sJd4LwT8nRb6g/changed" data-action="changed">
+  <p><button>Tell Alice your details changed</button></p>
+</form>
+
+<form method="post" action="https://a.example/c/p7Qm2VxK9sJd4LwT8nRb6g/moved" data-action="moved">
+  <p><label>Your new side <input name="side" type="url" required maxlength="2048"></label></p>
+  <p><button>Tell Alice you moved</button></p>
+</form>
+
+<form method="post" action="https://a.example/c/p7Qm2VxK9sJd4LwT8nRb6g/end" data-action="end">
+  <p><button>End this connection</button></p>
+</form>
+
+</body>
+</html>

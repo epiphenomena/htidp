@@ -1,0 +1,31 @@
+{
+  "type": "owner-requests",
+  "requests": [
+    {
+      "type": "owner-request-summary",
+      "id": "r7",
+      "name": "Carol Sample",
+      "received": "2026-12-09T15:02:00Z",
+      "links": {
+        "self": { "href": "https://a.example/me/requests/r7" }
+      },
+      "actions": {}
+    },
+    {
+      "type": "owner-request-summary",
+      "id": "r6",
+      "name": "Dan",
+      "received": "2026-12-07T21:40:00Z",
+      "links": {
+        "self": { "href": "https://a.example/me/requests/r6" }
+      },
+      "actions": {}
+    }
+  ],
+  "links": {
+    "self": { "href": "https://a.example/me/requests" },
+    "owner": { "href": "https://a.example/me" },
+    "contact-form": { "href": "https://a.example/me/contact-form" }
+  },
+  "actions": {}
+}
