@@ -1,0 +1,16 @@
+{
+  "type": "message",
+  "signer": "sha256:4WKkeQMZpjJltEtGaMUQSQXeNJC4JCTq1CPfHTNfi3s",
+  "to": [
+    "sha256:cx7t08OAwTJQQkZMCOr9pBMrh0KWoxuCZg_2hidYpuc"
+  ],
+  "id": "cV-Rdn1dI34WmfU9Ndou4w",
+  "kind": "file",
+  "signed": "2026-12-08T18:01:40Z",
+  "file": {
+    "name": "router-4471.bin",
+    "media-type": "application/octet-stream",
+    "size": 20000,
+    "sha256": "TKAk5TRmT0hezt3lqu-lXx9WIQyX4_lhDB2V-4OqfGI"
+  }
+}

@@ -1,8 +1,9 @@
-# Test vectors for levels 2 and 3
+# Test vectors for levels 2 to 4
 
 The vectors of [20-keys.md](../20-keys.md), [21-vouch.md](../21-vouch.md),
-[22-sign.md](../22-sign.md), [23-seal.md](../23-seal.md), [30-messages.md](../30-messages.md) and
-[32-delivery.md](../32-delivery.md). They come from code, never from typing:
+[22-sign.md](../22-sign.md), [23-seal.md](../23-seal.md), [30-messages.md](../30-messages.md),
+[32-delivery.md](../32-delivery.md), [40-calls.md](../40-calls.md) and
+[41-data.md](../41-data.md). They come from code, never from typing:
 `make.py` writes every `.json` file here, and `../check.py` reads each one again by other code.
 
 ```sh
@@ -14,7 +15,10 @@ uv run --script spec/check.py          # checks them, with the examples
 base64url, JWS reader, seq rule, RFC 9421 signature base, safety number and size count, written
 from the text of 20 and not from `make.py`. For 21 to 23 it adds its own chain reader, signed
 payload reader, bundle reader and HPKE, built from X25519, HMAC-SHA256 and AES-128-GCM and
-checked against RFC 9180's vector A.1. Ed25519 is deterministic, so every signature is exact.
+checked against RFC 9180's vector A.1. For 40 and 41 it adds its own SDP check, signal and
+reply readers, data channel frame reader, and relay credential (HMAC-SHA1). Ed25519 is
+deterministic, so every signature is exact. The SDP in `call.json` is fixed text in the form a
+browser writes; no browser made it.
 
 ## Where the inputs come from
 
@@ -63,6 +67,14 @@ Level 3:
 | `message.json`          | Alice's inbox for Bob; a text, a file (with its box), a request for card details and a retract, signed by Bob's phone and sealed to three devices; the inbox posts and a signed post; a plain message; what each device opens; the sizes at the caps. | 30 |
 | `message-refused.json`  | Sixteen inbox posts a host takes or refuses, with the status of 30 §5, and five messages a client refuses after the seal opens, with the reason of 30 §6. | 30 §5, §6 |
 | `push.json`             | RFC 8291's appendix example, every value; the notice of `examples/notice.json` pushed at `interrupt` with its headers; the VAPID public key. | 32 §2.1 |
+
+Level 4:
+
+| file                    | what it holds                                                       | §       |
+|-------------------------|---------------------------------------------------------------------|---------|
+| `call.json`             | Two calls with fixed browser SDP: Bob's phone calls Alice (audio, video, data; offer sealed to three devices, answer, hangup) and Alice's laptop calls Bob in companion mode; what each device does on opening each signal; Alice's `reply` to the request of `message.json`; the retry times, the SDP room, a glare pair, and a relay credential from a fixed secret. | 40, 41 §5 |
+| `call-refused.json`     | Eight inbox posts a level 4 host takes or refuses (calls not allowed, plain, unkeyed; replies with and without keys), and six signals and replies a client refuses after the seal opens. | 40 §5, §10; 41 §5 |
+| `data.json`             | Frames on the data channel of call 1: a text, a file in two chunks, a reply, a repeat, a signal, Carol's text, a text at the cap and one a byte over it, a changed chunk, a file header with a key; what the receiver does with each. `check.py` also checks every text frame's payload against `schemas/channel-message.json`. | 41 |
 
 ## The word list
 

@@ -11,7 +11,8 @@
     "connection": { "type": "string", "pattern": "^[A-Za-z0-9_-]{1,64}$" },
     "seq": { "type": "integer", "minimum": 1 },
     "count": { "type": "integer", "minimum": 1 },
-    "requests": { "type": "integer", "minimum": 1 }
+    "requests": { "type": "integer", "minimum": 1 },
+    "kind": { "description": "Level 4: the message's kind, on a one-message notice (32 §2).", "$ref": "message.json#/$defs/kind" }
   },
   "oneOf": [
     {
@@ -23,13 +24,13 @@
       "description": "A digest: how many messages came since the last one. Pushed at the owner's digest times.",
       "required": ["count"],
       "properties": { "urgency": { "const": "digest" } },
-      "not": { "anyOf": [{ "required": ["connection"] }, { "required": ["seq"] }] }
+      "not": { "anyOf": [{ "required": ["connection"] }, { "required": ["seq"] }, { "required": ["kind"] }] }
     },
     {
       "description": "A note in the stream that the requests list grew. Never pushed.",
       "required": ["requests"],
       "properties": { "urgency": { "const": "hold" } },
-      "not": { "anyOf": [{ "required": ["connection"] }, { "required": ["seq"] }, { "required": ["count"] }] }
+      "not": { "anyOf": [{ "required": ["connection"] }, { "required": ["seq"] }, { "required": ["count"] }, { "required": ["kind"] }] }
     }
   ]
 }

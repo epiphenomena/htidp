@@ -844,6 +844,132 @@ Decided while writing:
      nothing changes until the owner changes something. Blocking is "May send" off, with no
      word to the peer. (30 §2.1; 12 §7)
 
+### 2026-11-30 Step 13: level 4 calls and data
+
+189. **A signal is a `message` of kind `signal`, with `call`, `step`, and `sdp`, `media` or
+     `seconds` as the step needs.** *Why:* a new payload type would need a new reader in every
+     client; as a kind it rides on 30's seal, inbox, delivery and conversation unchanged, and a
+     level 3 client already shows an unknown kind as one it cannot show. (40 §3)
+190. **Each signal has its own `id`, and `to` holds exactly one root.** *Why:* the id is what
+     makes a retry the same message at the host (30 §5); the call id ties a call's signals
+     together. A call is between two people, so one root. (40 §3)
+191. **Five steps: `offer`, `answer`, `hangup`, `decline`, `busy`. `media` is a list from
+     `audio`, `video` and `data`, always with `data`, and must match the offer's `m=` lines.**
+     *Why:* the five are what a phone shows; there is no "ringing" step, since sending one would
+     double the traffic through two hosts to say what the caller can assume. `data` always,
+     because 41 needs the channel in every call. The match stops an offer that says "data only"
+     from opening a camera stream. (40 §3, §4)
+192. **The SDP is printable ASCII with CR LF line ends, no `"` or `\`, starts `v=0`, is at most
+     8,192 characters, and has an `a=fingerprint:sha-256` line; it goes to the browser
+     unchanged.** *Why:* this is what every browser writes. Without quotes and backslashes the
+     only JSON escapes are CR and LF, so the worst case is computed: 11,468 bytes, inside the
+     11,755 an offer at the caps leaves under 16,382 (vectors `size`). The fingerprint is the
+     whole point of signing. (40 §4)
+193. **No trickle ICE: gather until it ends or 3 seconds pass, then send one offer.** *Why:* the
+     brief's "few messages"; each trickled candidate would be a sealed message through two hosts
+     and perhaps a push. 3 seconds covers STUN on any network that will work at all. (40 §4)
+194. **The offer goes at `interrupt` when offered, else the highest offered; every other step at
+     `hold`.** *Why:* only the offer needs to wake anyone. The devices that care about an answer
+     or hangup are awake with a stream open (32 §4). (40 §6)
+195. **A client rings only for an offer at `interrupt`, fresh, while not in a call; otherwise it
+     shows a missed call.** *Why:* the brief's rule that ringing needs `interrupt`, and a ringing
+     phone for a call a minute old helps no one. (40 §8)
+196. **Fresh is within 60 seconds of `signed`, either way, by the device's clock; a stale offer
+     is a missed call, not a refusal.** *Why:* the host cannot read `signed`, so staleness can
+     only be the client's call; and a late offer is still a true record that someone called. (40
+     §8)
+197. **The sender's host tries a signal for 60 seconds from storing it (tries at 0, 5, 15, 35
+     seconds by decision 180's gaps), then marks it `failed`, `timeout`.** *Why:* a call that
+     cannot be set up in a minute is not worth setting up late; 30 §8's 7 days would ring a phone
+     tomorrow. (40 §6)
+198. **A level 4 host adds `kind` to a one-message notice; a signal's push has `TTL` 60.**
+     *Why:* a phone woken by a push must know it is a call before the app opens, to ring; the
+     kind is outside the seal already, so the push service learns nothing the host did not
+     already know. TTL 60 so that a phone that was off is not woken for a call long over. (32 §2,
+     §2.1)
+199. **A host posts a connection's signals one at a time in `seq` order (MUST, where 30 §8 says
+     SHOULD for messages); the first answer, decline or busy by `seq` wins.** *Why:* an answer
+     must not overtake its offer, nor a hangup its answer. `seq` at the caller's host is the one
+     order both of the caller's devices agree on. (40 §6, §7)
+200. **A device acts on an answer only when the offer's JWS header `kid` is its own.** *Why:* the
+     caller's other devices hold the same conversation and see the answer too; only the device
+     that holds the matching `RTCPeerConnection` can use it. (40 §7)
+201. **Glare: the lower `call` id wins, comparing the strings in ASCII order. The loser hangs up
+     its own call with `seconds` 0 and answers the other without ringing.** *Why:* both sides
+     can decide alone and agree, with no extra message. Strings, not decoded bytes, so no reader
+     must decode to compare; the vectors hold a pair where the two orders differ. (40 §7)
+202. **A device already in a call SHOULD answer a new offer with `busy`.** *Why:* the caller
+     learns at once instead of after 60 seconds. SHOULD, because a client may choose to offer
+     call waiting. (40 §7)
+203. **`seconds` is whole seconds connected, 0 to 2^53 − 1, required on a hangup; the call log
+     is built by the client from the signals, and the host adds no member.** *Why:* the host
+     cannot read the steps. A length the client reports is the brief's "as the clients report
+     it". 2^53 − 1 is the largest integer every JSON reader holds exactly. (40 §3, §11)
+204. **Companion mode is `media` `["data"]`.** *Why:* the brief's "same setup, same permission";
+     one member says it, and the callee sees before answering that no camera will open. (40 §8)
+205. **No group calls.** *Why:* a call is two devices; group media needs a server that mixes or
+     forwards, which no host here runs. (40 §1)
+206. **`reply` has `replies` (the request's id) and `properties`, shaped as a card's properties,
+     holding only what the request asked: 1 to 12 properties of 1 to 10 values each, and an
+     optional `text`. A reply to an unknown request, or with a property not asked, is refused
+     `reply`. No empty reply.** *Why:* the shapes of 11 already have readers in every client.
+     Limiting to what was asked keeps a reply from becoming a way to push a card at someone;
+     `share` does that. An empty reply says nothing a text could not. (41 §5)
+207. **`reply` needs no policy entry: a level 4 inbox takes it on every keyed connection and
+     offers it there. Not keyed, there is no reply.** *Why:* as `retract`, whoever may send may
+     answer what they were asked. Unkeyed, the values would cross two hosts in clear; the level 3
+     answer (`share` or a text) stays. (40 §5; 41 §5)
+208. **`signal` joins the `kinds` options on a level 4 host, and the inbox offers it only on a
+     keyed connection. Step 2 of the host's `422` checks becomes: not in `kinds`, not `retract`,
+     not `reply` on a keyed connection; or `signal` or `reply` on one that is not keyed.**
+     *Why:* the brief's permission rule. A plain signal on a keyed connection still passes step 2
+     and fails step 4, as any plain message does there. (30 §5; 40 §5)
+209. **`ice-servers` is an owner resource of type `owner-ice-servers`: a list of `{urls,
+     username, credential}` and an `expires` time, with links `self` and `owner`, no actions,
+     and `Cache-Control: no-store`.** *Why:* the members are the browser's `RTCIceServer`, so the
+     client passes the list on untouched. No caching, because it holds a live credential. (40 §9;
+     12 §2)
+210. **The username is `<unix expiry>:<id>`; the credential is padded standard base64 of
+     HMAC-SHA1 keyed with the secret's UTF-8 bytes over the username's ASCII bytes; the id is
+     an opaque `[A-Za-z0-9_-]{1,64}` per account.** *Why:* that is the scheme of
+     draft-uberti-behave-turn-rest-00 §2.2 and coturn's `use-auth-secret` (both fetched
+     2026-11-30). An opaque id so the relay's logs name no person. (40 §9)
+211. **Credentials live 86,400 seconds; the client fetches them at each call.** *Why:* the
+     draft's suggested lifetime, and the one Cloudflare's example uses. Fetching per call means
+     no client keeps a stale one. (40 §9)
+212. **Nothing configured: an empty list and no `expires`. On Cloudflare the host calls its
+     `generate-ice-servers` API with `ttl` 86400 and drops the port 53 URLs.** *Why:* the brief's
+     "no third-party requests unless configured". Cloudflare does not document the shared-secret
+     scheme (change 23), and its docs say browsers block port 53. (40 §9)
+213. **The data channel is labelled `htidp`, ordered and reliable, made by the caller before the
+     offer, not pre-negotiated. Other channels are closed.** *Why:* made before the offer so the
+     offer's SDP has the application section; one channel so a file's chunks stay in order with
+     its header. (41 §2)
+214. **A text frame is one compact JWS of at most 16,382 bytes; a binary frame is a file chunk of
+     at most 16,384 bytes.** *Why:* a JWS is already a string with its own framing, and is the
+     very bytes the inbox seals, so nothing wraps it. 16 KiB is the message size every browser
+     carries without splitting. (41 §2)
+215. **A channel payload is the same signed message as in the inbox, not sealed, and read by 22
+     §6 with the opener's root in `to`; an id already shown is ignored.** *Why:* the brief's
+     "either path carries the same bytes". DTLS already gives the secrecy, and the signed SDPs
+     tie it to the device. A first draft added a `call` member to bind each frame to its call;
+     that made channel bytes differ from inbox bytes, and the `to` check plus DTLS already keep
+     a frame to the two people in the call. (41 §3)
+216. **A channel file has no `key`, may be up to 64 MiB, and is followed by ceil(size / 16,384)
+     binary frames, checked by size and hash; one file at a time, texts may come between.**
+     *Why:* there is no box to open, so no key; the host's row limit that capped inbox files at
+     1 MiB does not apply. One at a time so chunks need no file id. (41 §4)
+217. **On the channel only `text`, `file`, `request` and `reply` are read; `signal` and `retract`
+     are ignored.** *Why:* signals must go through the inbox where the other devices see them;
+     a retract cannot take back what was on a screen. (41 §3)
+218. **The channel has no version.** *Why:* a client knows its peer is level 4 from the inbox's
+     options, and new kinds are ignored by old readers. (41 §2)
+219. **A channel payload has its own schema, `channel-message.json`; `message.json` is unchanged.**
+     The channel schema refers to `message.json` for every member but `file`, whose `key` is
+     forbidden and whose `size` may be up to 67,108,864. *Why:* a level 3 host validating against
+     `message.json` must still refuse an inbox file without a key. A first draft loosened
+     `message.json` to cover both, which let a keyless inbox file through the schema. (41 §4)
+
 ## Where the brief was changed, and why
 
 The brief is `bearings/steps/01-spec-level-1.md`. In six places the specification does not do
@@ -923,6 +1049,22 @@ Step 10 (`bearings/steps/10-spec-messages.md`) is changed in seven places:
 The stream is one format, SSE that may end early, rather than SSE with a separate long poll;
 the brief allowed either as long as all three hosts can serve it. (171; 32 §4)
 
+Step 13 (`bearings/steps/13-spec-calls.md`) is changed in four places:
+
+23. **Cloudflare's relay takes its API, not the shared secret.** The brief says coturn and
+    Cloudflare both accept the shared-secret scheme. Cloudflare's documentation (fetched
+    2026-11-30) gives credentials only through its `generate-ice-servers` API and says only that
+    its format is "similar to" the draft's. The host calls the API there. (212; 40 §9)
+24. **A frame is a compact JWS, not a JSON object.** The brief asks for "one JSON message per
+    signed payload". A JSON wrapper around the JWS would add nothing the payload's `kind` does
+    not say, and would make the channel's bytes differ from the inbox's. (214; 41 §2)
+25. **The offer vector is sealed to three devices, not two.** The brief asks for an offer to two
+    devices. The caller's own device is a recipient too, as decided item 4 says, so the vector
+    shows Alice's laptop, her new phone and Bob's phone. (40 §14)
+26. **A stale offer is not refused.** The brief lists "stale" among refused signals. The host
+    cannot read `signed`, and the client keeps a stale offer as a missed call. The vector is a
+    client outcome, `missed`, beside the host's refusals. (196; 40 §8)
+
 ## Known to be thin
 
 - A leaked side URL lets its holder read the card, end the connection, and take it over with
@@ -998,5 +1140,20 @@ the brief allowed either as long as all three hosts can serve it. (171; 32 §4)
   helps it. (171)
 - The VAPID JWT has no vector: ES256 signatures are random. The push vector covers the RFC 8291
   encryption only.
-- The request flow is left to 13; at level 3 a request is shown and answered by hand. (151)
+- At level 3 a request is shown and answered by hand; level 4 adds `reply` (206). A level 3
+  client under a level 4 host shows `signal` and `reply` as messages it cannot show, and a level
+  3 host passes the `signal` and `reply` inbox options through to its client, which must leave
+  out kinds it does not know. (40 §12)
+- A push cannot be taken back: a phone whose app is closed may ring after another device
+  answered, until it opens. (40 §8)
+- A device clock more than 60 seconds off shows every call as missed. (196)
+- How an operator configures a relay, a shared secret or Cloudflare's key is left to the hosts
+  (step 14). The Cloudflare path has no vector: its credentials come from its API.
+- Signals have no forward secrecy: a stolen device key reads old SDPs and addresses. The callee
+  learns the caller's addresses unless a relay is forced; the relay sees both addresses and the
+  volume. (40 §13)
+- The binding of media to person holds only when the client hands the signed SDP to the browser
+  unchanged; nothing outside the client can check that. (40 §4)
+- The suite does not test level 4 yet; 40 and 41 are checked by vectors only. The SDPs are
+  written by hand in the shape Chrome gives, not taken from a browser.
 - Export carries no messages, policies, requests or push subscriptions. (172)

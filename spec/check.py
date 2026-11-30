@@ -35,7 +35,10 @@ Rules (also stated in spec/README.md):
    primitives and checked against RFC 9180 appendix A.1; it is not a library's HPKE. The
    vectors of 30-messages.md and 32-delivery.md are read the same way; the P-256 of Web Push
    (RFC 8291) is written out here in plain integers and checked against RFC 8291 appendix A,
-   step by step. Every key
+   step by step. The vectors of 40-calls.md and 41-data.md are read by this file's own SDP
+   check, signal and reply readers, level 4 inbox answer, data channel frame reader, and a
+   SHA-1 and HMAC-SHA1 written out here and checked against FIPS 180's "abc" and RFC 2202,
+   for the relay credential. Every key
    set in the examples must pass the reader, and the examples that repeat a vector must agree
    with it.
 
@@ -79,11 +82,13 @@ LISTS_ALWAYS = {
     "owner-messages": {"messages"},
     "owner-requests": {"requests"},
     "owner-pushes": {"pushes"},
+    "owner-ice-servers": {"ice-servers"},
 }
 # Lists inside an object member, by (resource type, member): a single item is still a list.
 LISTS_NESTED = {
     ("owner-connection", "theirs"): {"vouches"},
     ("owner-message", "sealed"): {"to"},
+    ("owner-ice-servers", "ice-servers"): {"urls"},
 }
 LISTS_MAYBE = {
     "owner": {"digest-times"},
@@ -1062,8 +1067,10 @@ def split_chains(vouches: list, root_kid: str) -> list[list[str]]:
 # --- 22: signed documents and statements -------------------------------------------------------------
 
 
-def read_signed(token, kind: str, held: str, document: bytes | None = None, opener_root: str | None = None) -> dict:
-    """22 section 6, in its order. opener_root is given when the JWS came out of a sealed payload."""
+def read_signed(token, kind: str, held: str, document: bytes | None = None, opener_root: str | None = None,
+                channel: bool = False) -> dict:
+    """22 section 6, in its order. opener_root is given when the JWS came out of a sealed payload,
+    or off a data channel (41 section 3), which sets channel."""
     import hashlib
 
     signing_input, signature, header, p = read_compact(token, MAX_JWS)
@@ -1087,7 +1094,7 @@ def read_signed(token, kind: str, held: str, document: bytes | None = None, open
                 and is_key(p.get("sha256")) and ("statement" not in p or is_text(p["statement"], 1000))):
             bad("a document member has the wrong form")
     elif kind == "message":
-        read_message_members(p, bad)
+        read_message_members(p, bad, channel)
     else:
         about = p.get("about")
         if not is_text(p.get("text"), 2000) or ("about" in p and not is_text(about, 2048)):
@@ -1113,11 +1120,24 @@ MESSAGE_ID_RE = re.compile(r"^[A-Za-z0-9_-]{22,64}$")
 KIND_RE = re.compile(r"^[a-z][a-z0-9-]{0,31}$")
 CARD_FIELDS = {"name", "nickname", "photo", "tel", "email", "url", "adr", "org", "job-title", "bday", "note", "impp"}
 MAX_FILE = 1048576
+MAX_CHANNEL_FILE = 67108864
 
 
-def read_message_members(p: dict, bad) -> None:
+def read_message_members(p: dict, bad, channel: bool = False) -> None:
     """30 section 4: the members of a signed message, by kind. An unknown kind passes; the client
-    shows it as a message it cannot show."""
+    shows it as a message it cannot show. On a data channel a file has no key and may be up to
+    64 MiB (41 section 4)."""
+    if channel and p.get("kind") == "file":
+        f = p.get("file")
+        if not isinstance(f, dict) or "key" in f:
+            raise Refused("file", "a file on the channel has no key")
+        if not (is_text(f.get("name"), 255) and isinstance(f.get("media-type"), str)
+                and 1 <= len(f["media-type"]) <= 255 and f["media-type"].isascii()
+                and isinstance(f.get("size"), int) and not isinstance(f["size"], bool)
+                and 0 <= f["size"] <= MAX_CHANNEL_FILE and is_key(f.get("sha256"))):
+            raise Refused("file")
+        # Checked here; the rest of this function reads it as a kind it does not know.
+        p = {k: v for k, v in p.items() if k != "kind"} | {"kind": "file-on-the-channel"}
     if not (isinstance(p.get("id"), str) and MESSAGE_ID_RE.match(p["id"])):
         bad("id")
     kind = p.get("kind")
@@ -2104,6 +2124,516 @@ def check_vectors_3() -> None:
         vok("examples/owner-message.json, owner-messages.json and owner-pushes.json: as the vectors")
 
 
+# --- 40 and 41: calls, the data channel, replies ---------------------------------------------------
+
+SDP_CAP = 8192
+FRESH = 60
+CHUNK = 16384
+STEPS = {"offer": {"sdp", "media"}, "answer": {"sdp"}, "hangup": {"seconds"}, "decline": set(), "busy": set()}
+M_LINE_KIND = {"audio": "audio", "video": "video", "application": "data"}
+MOST_PROPERTIES, MOST_VALUES = 12, 10
+
+
+def sha1(data: bytes) -> bytes:
+    """FIPS 180-4 section 6.1, written out; only for the relay credential (40 section 9)."""
+    mask = 0xFFFFFFFF
+
+    def rol(x: int, n: int) -> int:
+        return ((x << n) | (x >> (32 - n))) & mask
+
+    h = [0x67452301, 0xEFCDAB89, 0x98BADCFE, 0x10325476, 0xC3D2E1F0]
+    data = data + b"\x80" + b"\x00" * ((55 - len(data)) % 64) + (8 * len(data)).to_bytes(8, "big")
+    for i in range(0, len(data), 64):
+        w = [int.from_bytes(data[i + 4 * j:i + 4 * j + 4], "big") for j in range(16)]
+        for j in range(16, 80):
+            w.append(rol(w[j - 3] ^ w[j - 8] ^ w[j - 14] ^ w[j - 16], 1))
+        a, b, c, d, e = h
+        for j in range(80):
+            if j < 20:
+                f, k = (b & c) | (~b & d), 0x5A827999
+            elif j < 40:
+                f, k = b ^ c ^ d, 0x6ED9EBA1
+            elif j < 60:
+                f, k = (b & c) | (b & d) | (c & d), 0x8F1BBCDC
+            else:
+                f, k = b ^ c ^ d, 0xCA62C1D6
+            a, b, c, d, e = (rol(a, 5) + f + e + k + w[j]) & mask, a, rol(b, 30), c, d
+        h = [(x + y) & mask for x, y in zip(h, (a, b, c, d, e))]
+    return b"".join(x.to_bytes(4, "big") for x in h)
+
+
+def hmac_sha1(key: bytes, data: bytes) -> bytes:
+    """RFC 2104, on the sha1 above."""
+    if len(key) > 64:
+        key = sha1(key)
+    key = key.ljust(64, b"\x00")
+    return sha1(bytes(k ^ 0x5C for k in key) + sha1(bytes(k ^ 0x36 for k in key) + data))
+
+
+def sdp_problem(sdp) -> str | None:
+    """40 section 4: what is wrong with an SDP, or None."""
+    if not isinstance(sdp, str) or not 1 <= len(sdp) <= SDP_CAP:
+        return "length"
+    if any(not (0x20 <= ord(ch) <= 0x7E or ch in "\r\n") or ch in '"\\' for ch in sdp):
+        return "a character outside printable ASCII, CR and LF, or a quote or backslash"
+    if not sdp.startswith("v=0\r\n") or not sdp.endswith("\r\n"):
+        return "does not start with v=0, or does not end in CR LF"
+    lines = sdp[:-2].split("\r\n")
+    if any("\r" in line or "\n" in line for line in lines):
+        return "a line not ended by CR LF"
+    if not any(line.startswith("a=fingerprint:sha-256 ") for line in lines):
+        return "no a=fingerprint:sha-256 line"
+    return None
+
+
+def sdp_media(sdp: str) -> set:
+    """The kinds the m= lines name, as members of media (40 section 4)."""
+    return {M_LINE_KIND.get(line[2:].split(" ")[0], line) for line in sdp.split("\r\n") if line.startswith("m=")}
+
+
+def read_signal(p: dict) -> None:
+    """40 section 10: refuse a signal `signal`."""
+
+    def bad(why: str):
+        raise Refused("signal", why)
+
+    step = p.get("step")
+    if step not in STEPS:
+        bad("step")
+    if not (isinstance(p.get("call"), str) and MESSAGE_ID_RE.match(p["call"])):
+        bad("call")
+    if not (isinstance(p.get("to"), list) and len(p["to"]) == 1):
+        bad("to holds other than one root")
+    for m in ("text", "file", "fields", "retracts"):
+        if m in p:
+            bad(f"{m} on a signal")
+    for m in ("sdp", "media", "seconds"):
+        if (m in p) != (m in STEPS[step]):
+            bad(f"{m} on {step}" if m in p else f"{step} without {m}")
+    if "sdp" in p and (why := sdp_problem(p["sdp"])):
+        bad(f"sdp: {why}")
+    if "media" in p:
+        media = p["media"]
+        if not (isinstance(media, list) and all(m in ("audio", "video", "data") for m in media)
+                and len(set(media)) == len(media) and "data" in media):
+            bad("media")
+        if sdp_media(p["sdp"]) != set(media):
+            bad(f"the m= lines name {sorted(sdp_media(p['sdp']))}, media {sorted(media)}")
+    if "seconds" in p and not (isinstance(p["seconds"], int) and not isinstance(p["seconds"], bool)
+                               and 0 <= p["seconds"] <= MAX_SEQ):
+        bad("seconds")
+
+
+def card_value_ok(name: str, v) -> bool:
+    """11 sections 1, 3 and 4, as 41 section 5 narrows them."""
+    if isinstance(v, str):
+        return len(v) <= 1024
+    if not (isinstance(v, dict) and isinstance(v.get("type"), list) and isinstance(v.get("properties"), dict)
+            and isinstance(v.get("value", ""), str)):
+        return False
+    props = v["properties"]
+    if v["type"] == ["h-adr"]:
+        return name == "adr" and all(isinstance(x, list) and all(isinstance(s, str) and len(s) <= 1024 for s in x)
+                                     for x in props.values())
+    if v["type"] == ["h-x-labeled"]:
+        label, value = props.get("label"), props.get("value")
+        return (isinstance(label, list) and label and all(is_text(s, 40) for s in label)
+                and isinstance(value, list) and len(value) == 1 and card_value_ok(name, value[0]))
+    return False
+
+
+def read_reply(p: dict, requests: dict) -> None:
+    """41 section 5. requests: the id of each request this device's owner sent on the connection,
+    and the fields it asked for."""
+    props = p.get("properties")
+    if not (isinstance(p.get("replies"), str) and MESSAGE_ID_RE.match(p["replies"]) and isinstance(props, dict)
+            and 1 <= len(props) <= MOST_PROPERTIES
+            and all(isinstance(vs, list) and 1 <= len(vs) <= MOST_VALUES and all(card_value_ok(n, v) for v in vs)
+                    for n, vs in props.items())):
+        raise Refused("form", "a reply of the wrong shape")
+    if p["replies"] not in requests:
+        raise Refused("reply", "replies names no request of ours")
+    if not set(props) <= set(requests[p["replies"]]):
+        raise Refused("reply", f"not asked: {sorted(set(props) - set(requests[p['replies']]))}")
+
+
+def open_level4(post: dict, kid: str, seal_private: bytes, root: str, held: str, requests: dict | None = None) -> dict:
+    """30 section 6, then 40 section 10 for a signal and 41 section 5 for a reply."""
+    got = open_sealed(post.get("sealed"), kid, seal_private, root, held, kind="message")
+    p = got["payload"]
+    if post.get("id") != p["id"]:
+        raise Refused("id")
+    if post.get("kind") != p["kind"]:
+        raise Refused("kind")
+    if p["kind"] == "signal":
+        read_signal(p)
+    if p["kind"] == "reply":
+        read_reply(p, requests or {})
+    return got
+
+
+def inbox_answer_4(policy: dict, body, seen: list, my_devices: set) -> int:
+    """40 section 5: 30 section 5 with step 2 changed."""
+    if isinstance(body, dict) and body.get("kind") in ("signal", "reply"):
+        if not policy["keyed"]:
+            return 422
+        if body["kind"] == "reply":
+            policy = policy | {"kinds": policy["kinds"] + ["reply"]}
+    return inbox_answer(policy, body, seen, my_devices)
+
+
+def what_the_device_does(step: str, signer_is_owner: bool, made_offer: bool, urgency: str, signed: str, now: str,
+                         busy: bool) -> str:
+    """40 sections 7, 8 and 10: the device's own judgement once a signal opens."""
+    if step == "offer":
+        if signer_is_owner:
+            return "ignore"
+        if busy:
+            return "busy"
+        if urgency != "interrupt" or abs(seconds(now) - seconds(signed)) > FRESH:
+            return "missed"
+        return "ring"
+    if step == "hangup":
+        return "ended"
+    if made_offer:
+        return "connect" if step == "answer" else "ended"
+    return "stop-ringing" if signer_is_owner else "ignore"
+
+
+def read_frames(frames: list, root: str, held: str, requests: dict) -> list:
+    """41 sections 3 and 4: what a device does with each frame, in order."""
+    import hashlib
+
+    out, seen, pending = [], set(), None
+    for frame in frames:
+        if isinstance(frame, dict):  # a binary frame, carried in the vector as base64url
+            chunk = b64u_decode(frame["binary"])
+            if pending is None or len(chunk) > CHUNK:
+                out.append({"refuse": "file"})
+                pending = None
+                continue
+            pending["bytes"] += chunk
+            f = pending["payload"]["file"]
+            if len(pending["bytes"]) < f["size"]:
+                continue
+            good = (len(pending["bytes"]) == f["size"]
+                    and b64u_encode(hashlib.sha256(pending["bytes"]).digest()) == f["sha256"])
+            out.append({"show": pending["show"]} if good else {"refuse": "file"})
+            if good:
+                seen.add(pending["payload"]["id"])
+            pending = None
+            continue
+        if not isinstance(frame, str) or len(frame.encode("utf-8")) > MAX_JWS or frame.count(".") != 2:
+            out.append({"refuse": "form"})
+            continue
+        try:
+            got = read_signed(frame, "message", held, opener_root=root, channel=True)
+        except Refused as exc:
+            out.append({"refuse": exc.reason})
+            continue
+        p = got["payload"]
+        if p["kind"] not in ("text", "file", "request", "reply"):
+            out.append({"ignore": "kind"})
+            continue
+        if p["id"] in seen:
+            out.append({"ignore": "seen"})
+            continue
+        show = {"signer": got["signer"], "device": got["device"], "id": p["id"], "kind": p["kind"]}
+        for k in ("text", "fields", "replies", "properties"):
+            if k in p:
+                show[k] = p[k]
+        if p["kind"] == "file":
+            if pending is not None:
+                out.append({"refuse": "file"})
+            show["file"] = {k: p["file"][k] for k in ("name", "size", "sha256")}
+            pending = {"payload": p, "show": show, "bytes": b""}
+            if p["file"]["size"] == 0:
+                out.append({"show": show})
+                seen.add(p["id"])
+                pending = None
+            continue
+        if p["kind"] == "reply":
+            try:
+                read_reply(p, requests)
+            except Refused as exc:
+                out.append({"refuse": exc.reason})
+                continue
+        seen.add(p["id"])
+        out.append({"show": show})
+    return out
+
+
+def check_vectors_4() -> None:
+    """The vectors of 40 and 41."""
+    import base64
+
+    def load(name: str):
+        return json.loads((VECTORS / name).read_text(encoding="utf-8"))
+
+    def expect(where: str, got, want) -> bool:
+        if got != want:
+            fail(where, f"got {str(got)[:160]!r}, want {str(want)[:160]!r}")
+            return False
+        return True
+
+    c = load("call.json")
+    held = c["held"]
+    root_of = {kid_of(b64u_decode(read_key_set(ks)["root"])): name for name, ks in held.items()}
+    devices_of = {name: {d["kid"]: d["name"] for d in read_key_set(ks)["devices"]} for name, ks in held.items()}
+
+    # Each signal payload on its own.
+    for name, p in c["payloads"].items():
+        if p["kind"] != "signal":
+            continue
+        try:
+            read_signal(p)
+            vok(f"vectors/call.json payloads.{name}: a {p['step']} signal, {len(p.get('sdp', ''))} characters of SDP")
+        except Refused as exc:
+            fail(f"vectors/call.json payloads.{name}", str(exc))
+
+    # Each post at the inbox it went to, by a level 4 host: signal listed, keyed.
+    policy = {"keyed": True, "kinds": ["text", "signal"], "urgency": "interrupt"}
+    for name, post in c["posts"].items():
+        mine = set(devices_of[c["posted-to"][name]])
+        if expect(f"vectors/call.json posts.{name} at {c['posted-to'][name]}'s inbox",
+                  inbox_answer_4(policy, post, [], mine), 202):
+            vok(f"vectors/call.json posts.{name}: 202 at {c['posted-to'][name]}'s inbox")
+
+    # Each case: open the post, then decide as the device would.
+    def opened_by(post_name: str, kid: str, sk: bytes, root: str):
+        name = root_of[c["payloads"][post_name]["signer"]]
+        return open_level4(c["posts"][post_name], kid, sk, root, held[name])
+
+    for case in c["cases"]:
+        where = f"vectors/call.json {case['name']}"
+        sk = bytes.fromhex(case["seal-private"])
+        owner = root_of[case["root"]]
+        try:
+            got = open_level4(c["posts"][case["post"]], case["kid"], sk, case["root"], held[case["held"]])
+        except Refused as exc:
+            fail(where, f"refused: {exc}")
+            continue
+        p = got["payload"]
+        mine = case["kid"] in devices_of[owner]
+        signer_is_owner = got["signer"] == case["root"]
+        # Did this device make the offer? Find the call's offer among the posts this device opens.
+        made = False
+        for other in c["posts"]:
+            try:
+                o = opened_by(other, case["kid"], sk, case["root"])
+            except Refused:
+                continue
+            q = o["payload"]
+            if q["kind"] == "signal" and q["step"] == "offer" and q["call"] == p["call"]:
+                made = o["signer"] == case["root"] and o["device"] == devices_of[owner].get(case["kid"])
+        does = what_the_device_does(p["step"], signer_is_owner, made, c["posts"][case["post"]]["urgency"], p["signed"],
+                                    case["now"], case.get("busy", False))
+        if all([
+            expect(where + " a device of the owner", mine, True),
+            expect(where + " payload", p, c["payloads"][case["post"]]),
+            expect(where + " direction", "out" if signer_is_owner else "in", case["direction"]),
+            expect(where + " made the offer", made, case.get("signed-offer", False)),
+            expect(where + " outcome", does, case["outcome"]),
+        ]):
+            vok(f"{where}: {p['step']} opened by {devices_of[owner][case['kid']]}, {does}")
+
+    for case in c["replies"]:
+        where = f"vectors/call.json {case['name']}"
+        try:
+            got = open_level4(c["posts"][case["post"]], case["kid"], bytes.fromhex(case["seal-private"]), case["root"],
+                              held[case["held"]], case["requests"])
+        except Refused as exc:
+            fail(where, f"refused: {exc}")
+            continue
+        p = got["payload"]
+        if expect(where, {"replies": p["replies"], "properties": p["properties"]}, case["outcome"]):
+            vok(f"{where}: opened, answers {p['replies']} with {sorted(p['properties'])}")
+
+    # The reply answers the request of message.json, and the reply JWS is the reply payload.
+    m = load("message.json")
+    _, _, header, reply_payload = read_compact(c["jws"]["reply"], MAX_JWS)
+    if all([
+        expect("vectors/call.json payloads.request", c["payloads"]["request"], m["payloads"]["request"]),
+        expect("vectors/call.json replies the request", c["payloads"]["reply"]["replies"], m["payloads"]["request"]["id"]),
+        expect("vectors/call.json jws.reply payload", reply_payload, c["payloads"]["reply"]),
+        expect("vectors/call.json jws.reply signed by a device of Alice",
+               header["kid"] in devices_of[root_of[reply_payload["signer"]]], True),
+    ]):
+        vok("vectors/call.json reply: answers the request of message.json; the JWS holds the payload")
+
+    # Refused: the host's answers, then the client's.
+    r = load("call-refused.json")
+    for case in r["host"]:
+        where = f"vectors/call-refused.json host {case['name']}"
+        body = case["body"]
+        name = next((c["posted-to"][n] for n, post in c["posts"].items() if post.get("sealed") == body.get("sealed")),
+                    "alice")
+        pol = {k: case[k] for k in ("keyed", "kinds", "urgency")}
+        if expect(where, inbox_answer_4(pol, body, case.get("seen", []), set(devices_of[name])), case["status"]):
+            vok(f"{where}: {case['status']}")
+    for case in r["client"]:
+        where = f"vectors/call-refused.json client {case['name']}"
+        try:
+            open_level4(case["post"], case["kid"], bytes.fromhex(case["seal-private"]), case["root"],
+                        held[case["held"]], case.get("requests"))
+            fail(where, f"opened; want {case['reason']}")
+        except Refused as exc:
+            if expect(where, exc.reason, case["reason"]):
+                vok(f"{where}: refused, {exc}")
+
+    # Tries: decision 180's gaps (5 seconds, doubling) cut off at 60 seconds.
+    t, gap, tries = 0, 5, [0]
+    while t + gap <= FRESH:
+        t, gap = t + gap, gap * 2
+        tries.append(t)
+    if expect("vectors/call.json tries", c["tries"], {"tries": tries, "stop": FRESH,
+                                                      "then": {"delivery": "failed", "reason": "timeout"}}):
+        vok(f"vectors/call.json tries: {tries}, then failed")
+
+    # Size: counted member by member, as message_size does.
+    def b64u_len(n: int) -> int:
+        return (4 * n + 2) // 3
+
+    def string(n: int) -> int:
+        return n + 2
+
+    def obj(members: list[tuple[str, int]]) -> int:
+        return 2 + sum(string(len(k)) + 1 + v for k, v in members) + len(members) - 1
+
+    header_b64 = b64u_len(len('{"alg":"EdDSA","kid":"sha256:') + 43 + 2)
+    room = (MAX_JWS - header_b64 - 2 - b64u_len(64)) * 3 // 4
+    media = 2 + sum(string(len(x)) for x in ("audio", "video", "data")) + 2
+    without = obj([("type", string(7)), ("signer", string(50)), ("to", 2 + string(50)), ("id", string(64)),
+                   ("kind", string(6)), ("signed", string(20)), ("call", string(64)), ("step", string(5)),
+                   ("media", media), ("sdp", string(0))])
+    lines = SDP_CAP // len("a=x\r\n")
+    worst = SDP_CAP + 2 * lines  # JSON writes CR and LF as two characters each
+    size = c["size"]
+    if all([expect(f"vectors/call.json size {k}", size[k], v) for k, v in [
+        ("header-b64", header_b64), ("payload-room", room), ("payload-without-sdp", without),
+        ("sdp-room", room - without), ("sdp-cap", SDP_CAP), ("sdp-worst-escaped", worst)]]
+           + [expect("vectors/call.json the worst SDP fits", worst <= room - without, True)]
+           + [expect(f"vectors/call.json jws {n} within the cap",
+                     len(c["posts"][n]["sealed"]["ct"]) > 0 and len(json.dumps(c["payloads"][n])) <= room, True)
+              for n in c["payloads"] if n != "request"]):
+        vok(f"vectors/call.json size: {room - without} bytes of room for an SDP, {worst} at worst")
+
+    # Glare: the lower id as a string wins, though the bytes sort the other way.
+    g = c["glare"]
+    win = min(g["alice-call"], g["bob-call"])
+    if all([
+        expect("vectors/call.json glare winner", g["winner"], win),
+        expect("vectors/call.json glare loser", g["loser"], max(g["alice-call"], g["bob-call"])),
+        expect("vectors/call.json glare ids", all(MESSAGE_ID_RE.match(x) for x in (g["alice-call"], g["bob-call"])), True),
+        expect("vectors/call.json glare bytes sort the other way",
+               b64u_decode(g["winner"]) > b64u_decode(g["loser"]), True),
+    ]):
+        vok(f"vectors/call.json glare: {win} wins")
+
+    # The relay credential, by this file's own SHA-1 and HMAC, checked first against FIPS and RFC 2202.
+    tu = c["turn"]
+    known = [
+        expect("SHA-1 of abc (FIPS 180 example)", sha1(b"abc").hex(), "a9993e364706816aba3e25717850c26c9cd0d89d"),
+        expect("HMAC-SHA1 RFC 2202 case 1", hmac_sha1(b"\x0b" * 20, b"Hi There").hex(),
+               "b617318655057264e28bc0b6fb378c8ef146be00"),
+        expect("HMAC-SHA1 RFC 2202 case 2", hmac_sha1(b"Jefe", b"what do ya want for nothing?").hex(),
+               "effcdf6ae5eb2fa2d27416d5f184df9c259a7c79"),
+    ]
+    if all(known):
+        vok("SHA-1 and HMAC-SHA1: FIPS 180's abc and RFC 2202 cases 1 and 2")
+    until = seconds(tu["now"]) + tu["ttl"]
+    username = f"{until}:{tu['id']}"
+    credential = base64.b64encode(hmac_sha1(tu["secret"].encode("utf-8"), username.encode("ascii"))).decode("ascii")
+    from datetime import datetime, timezone
+
+    expires = datetime.fromtimestamp(until, timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    relays = [s for s in tu["ice-servers"] if "username" in s]
+    if all([
+        expect("vectors/turn now-unix", tu["now-unix"], seconds(tu["now"])),
+        expect("vectors/turn ttl", tu["ttl"], 86400),
+        expect("vectors/turn id", bool(re.fullmatch(r"[A-Za-z0-9_-]{1,64}", tu["id"])), True),
+        expect("vectors/turn username", tu["username"], username),
+        expect("vectors/turn credential", tu["credential"], credential),
+        expect("vectors/turn expires", tu["expires"], expires),
+        expect("vectors/turn relays carry it", [(s["username"], s["credential"]) for s in relays],
+               [(username, credential)] * len(relays)),
+        expect("vectors/turn urls", all(u.split(":", 1)[0] in ("stun", "turn", "turns")
+                                        for s in tu["ice-servers"] for u in s["urls"]), True),
+    ]):
+        vok(f"vectors/call.json turn: {username}, {credential}")
+
+    # The data channel.
+    d = load("data.json")
+    dheld = d["held"]
+    if all([
+        expect("vectors/data.json label", d["label"], "htidp"),
+        expect("vectors/data.json caps", d["caps"], {"frame": MAX_JWS, "chunk": CHUNK, "file": MAX_CHANNEL_FILE}),
+    ]):
+        vok("vectors/data.json: label htidp; frames of 16,382 and 16,384 bytes; files to 64 MiB")
+    for case in d["cases"]:
+        where = f"vectors/data.json {case['name']}"
+        try:
+            got = read_frames(case["frames"], case["root"], dheld[case["held"]], case.get("requests", {}))
+        except Exception as exc:
+            fail(where, f"{type(exc).__name__}: {exc}")
+            continue
+        if expect(where, got, case["outcome"]):
+            vok(f"{where}: {len(case['frames'])} frames, {', '.join(next(iter(e)) for e in got)}")
+    by = {case["name"]: case for case in d["cases"]}
+    chunks = b"".join(b64u_decode(f["binary"]) for f in by["file"]["frames"][1:])
+    if all([
+        expect("vectors/data.json file-bytes", chunks, b64u_decode(d["file-bytes"])),
+        expect("vectors/data.json chunks", [len(b64u_decode(f["binary"])) for f in by["file"]["frames"][1:]],
+               [CHUNK] * (len(chunks) // CHUNK) + ([len(chunks) % CHUNK] if len(chunks) % CHUNK else [])),
+        expect("vectors/data.json reply is the inbox reply's JWS", by["reply"]["frames"][0], c["jws"]["reply"]),
+        expect("vectors/data.json at-the-cap", len(by["at-the-cap"]["frames"][0].encode("utf-8")), MAX_JWS),
+        expect("vectors/data.json too-long", len(by["too-long"]["frames"][0].encode("utf-8")), MAX_JWS + 1),
+        expect("vectors/data.json too-long is a JWS", by["too-long"]["frames"][0].count("."), 2),
+    ]):
+        vok(f"vectors/data.json: a file of {len(chunks)} bytes in {len(by['file']['frames']) - 1} chunks; "
+            "the reply frame is the inbox reply")
+
+    # Every text frame's payload against schemas/channel-message.json. A file header with a key
+    # is the one it refuses; message.json, the inbox's schema, refuses the keyless header instead.
+    schemas, registry = load_schemas()
+
+    def passes(schema: str, instance) -> bool:
+        return Draft202012Validator(schemas[schema], registry=registry).is_valid(instance)
+
+    def payload_of(frame: str) -> dict:
+        return json.loads(b64u_decode(frame.split(".")[1]))
+
+    texts = [(case["name"], i, payload_of(f)) for case in d["cases"]
+             for i, f in enumerate(case["frames"]) if isinstance(f, str)]
+    keyed_header = payload_of(by["file-with-key"]["frames"][0])
+    keyless_header = payload_of(by["file"]["frames"][0])
+    if all([
+        *[expect(f"vectors/data.json {name} frame {i} -> schemas/channel-message.json",
+                 passes("channel-message", p), (name, i) != ("file-with-key", 0)) for name, i, p in texts],
+        expect("vectors/data.json file-with-key header -> schemas/message.json", passes("message", keyed_header), True),
+        expect("vectors/data.json file header -> schemas/message.json", passes("message", keyless_header), False),
+        expect("examples/channel-message.file.json", json.loads((EXAMPLES / "channel-message.file.json").read_text(encoding="utf-8")), keyless_header),
+    ]):
+        vok(f"vectors/data.json: {len(texts)} text frames against schemas/channel-message.json; "
+            "a keyed file passes only message.json, a keyless one only channel-message.json")
+
+    # The examples repeat the vectors.
+    def ex(name: str):
+        return json.loads((EXAMPLES / name).read_text(encoding="utf-8"))
+
+    ice = ex("owner-ice-servers.json")
+    notice = ex("notice.call.json")
+    if all([
+        expect("examples/message.signal.json", ex("message.signal.json"), c["payloads"]["offer"]),
+        expect("examples/message.reply.json", ex("message.reply.json"), c["payloads"]["reply"]),
+        expect("examples/owner-ice-servers.json ice-servers", ice["ice-servers"], tu["ice-servers"]),
+        expect("examples/owner-ice-servers.json expires", ice["expires"], tu["expires"]),
+        expect("examples/notice.call.json", (notice["kind"], notice["urgency"]),
+               (c["posts"]["offer"]["kind"], c["posts"]["offer"]["urgency"])),
+    ]):
+        vok("examples/message.signal.json, message.reply.json, owner-ice-servers.json and notice.call.json: as the vectors")
+
+
 def main() -> int:
     schemas, registry = load_schemas()
     used: set[str] = set()
@@ -2159,7 +2689,7 @@ def main() -> int:
     for name in sorted(set(schemas) - used):
         fail(f"schemas/{name}.json", "no example")
 
-    for run in (check_vectors, check_vectors_2, check_vectors_3):
+    for run in (check_vectors, check_vectors_2, check_vectors_3, check_vectors_4):
         try:
             run()
         except Exception as exc:  # a vector or example file that cannot be read at all

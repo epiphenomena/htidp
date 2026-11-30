@@ -1,0 +1,8 @@
+{
+  "type": "notice",
+  "connection": "k1",
+  "urgency": "interrupt",
+  "kind": "signal",
+  "seq": 57,
+  "at": "2026-12-08T18:00:01Z"
+}

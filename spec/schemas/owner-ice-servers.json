@@ -1,0 +1,31 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "owner-ice-servers",
+  "description": "The STUN and TURN servers the host is configured with, and short-lived relay credentials (40 §9). Level 4. The members of each server are the browser's RTCIceServer, so a client passes the list on as it is. Served with Cache-Control: no-store.",
+  "type": "object",
+  "required": ["type", "ice-servers", "links", "actions"],
+  "properties": {
+    "type": { "const": "owner-ice-servers" },
+    "ice-servers": {
+      "description": "Empty when the host has none configured.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["urls"],
+        "properties": {
+          "urls": {
+            "type": "array",
+            "minItems": 1,
+            "items": { "type": "string", "pattern": "^(stun|turns?):[^\\s]{1,2040}$" }
+          },
+          "username": { "description": "<unix expiry>:<id>, for the shared-secret scheme; as the relay's API gave it otherwise.", "type": "string", "minLength": 1, "maxLength": 512 },
+          "credential": { "description": "base64 of HMAC-SHA1(secret, username), for the shared-secret scheme.", "type": "string", "minLength": 1, "maxLength": 512 }
+        },
+        "dependentRequired": { "username": ["credential"], "credential": ["username"] }
+      }
+    },
+    "expires": { "description": "When the credentials stop working. Absent when no server has any.", "$ref": "key-set.json#/$defs/time" },
+    "links": { "allOf": [{ "$ref": "links.json" }, { "required": ["self", "owner"] }] },
+    "actions": { "$ref": "actions.json", "maxProperties": 0 }
+  }
+}

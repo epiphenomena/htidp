@@ -2,8 +2,7 @@
 # requires-python = ">=3.11"
 # dependencies = ["cryptography>=50"]
 # ///
-"""Write the test vectors of 20-keys.md, 21-vouch.md, 22-sign.md and 23-seal.md into
-spec/vectors/.
+"""Write the test vectors of levels 2 to 4 (20 to 23, 30 to 32, 40 and 41) into spec/vectors/.
 
 Run:  uv run --script spec/vectors/make.py
 
@@ -993,6 +992,456 @@ def push_vectors() -> dict:
     }
 
 
+# --- 40, 41: calls, replies, relay credentials and the data channel ----------------------------------
+
+CALL_CAPS = {"sdp": 8192, "fresh": 60, "frame": MAX_JWS, "chunk": 16384, "channel-file": 67108864,
+             "properties": 12, "values": 10, "turn-ttl": 86400}
+FINGERPRINT_BOB = "E6:55:9D:62:43:2A:17:56:AF:9D:C5:07:CF:33:76:8D:33:A8:36:0B:CD:E1:6A:99:94:52:29:A6:88:D3:23:7B"
+FINGERPRINT_ALICE = "85:3A:C4:0F:F1:FE:CB:90:82:6E:A6:E3:E0:60:35:31:5A:15:FE:12:8F:68:D2:20:52:18:99:F8:3A:BF:81:19"
+
+
+def sdp(text: str) -> str:
+    """Fixed SDP text, one line per source line, with CRLF line ends as browsers write them."""
+    return "".join(line.strip() + "\r\n" for line in text.strip().split("\n"))
+
+
+RTCP_FB = """a=rtcp-fb:{pt} goog-remb
+a=rtcp-fb:{pt} transport-cc
+a=rtcp-fb:{pt} ccm fir
+a=rtcp-fb:{pt} nack
+a=rtcp-fb:{pt} nack pli"""
+
+
+def av_sdp(o: str, setup: str, ufrag: str, pwd: str, fp: str, mdns: str, ip: str, port: int, stream: str,
+           audio: str, video: str, ssrc: list[int], cname: str) -> str:
+    """A browser's offer or answer for audio, video and the data channel, after gathering ended:
+    shaped as Chrome writes it, with codecs trimmed by setCodecPreferences."""
+    ice = f"""a=ice-ufrag:{ufrag}
+a=ice-pwd:{pwd}
+a=ice-options:trickle
+a=fingerprint:sha-256 {fp}
+a=setup:{setup}"""
+    return sdp(f"""v=0
+o=- {o} 2 IN IP4 127.0.0.1
+s=-
+t=0 0
+a=group:BUNDLE 0 1 2
+a=extmap-allow-mixed
+a=msid-semantic: WMS {stream}
+m=audio {port} UDP/TLS/RTP/SAVPF 111 63 9 0 8 13 110 126
+c=IN IP4 {ip}
+a=rtcp:9 IN IP4 0.0.0.0
+a=candidate:1467250027 1 udp 2122260223 {mdns}.local {port} typ host generation 0 network-id 1 network-cost 10
+a=candidate:842163049 1 udp 1686052607 {ip} {port} typ srflx raddr 0.0.0.0 rport 0 generation 0 network-id 1 network-cost 10
+a=end-of-candidates
+{ice}
+a=mid:0
+a=extmap:1 urn:ietf:params:rtp-hdrext:ssrc-audio-level
+a=extmap:2 http://www.webrtc.org/experiments/rtp-hdrext/abs-send-time
+a=extmap:3 http://www.ietf.org/id/draft-holmer-rmcat-transport-wide-cc-extensions-01
+a=extmap:4 urn:ietf:params:rtp-hdrext:sdes:mid
+a=sendrecv
+a=msid:{stream} {audio}
+a=rtcp-mux
+a=rtcp-rsize
+a=rtpmap:111 opus/48000/2
+a=rtcp-fb:111 transport-cc
+a=fmtp:111 minptime=10;useinbandfec=1
+a=rtpmap:63 red/48000/2
+a=fmtp:63 111/111
+a=rtpmap:9 G722/8000
+a=rtpmap:0 PCMU/8000
+a=rtpmap:8 PCMA/8000
+a=rtpmap:13 CN/8000
+a=rtpmap:110 telephone-event/48000
+a=rtpmap:126 telephone-event/8000
+a=ssrc:{ssrc[0]} cname:{cname}
+a=ssrc:{ssrc[0]} msid:{stream} {audio}
+m=video {port} UDP/TLS/RTP/SAVPF 96 97 98 99 45 46
+c=IN IP4 {ip}
+a=rtcp:9 IN IP4 0.0.0.0
+{ice}
+a=mid:1
+a=extmap:14 urn:ietf:params:rtp-hdrext:toffset
+a=extmap:2 http://www.webrtc.org/experiments/rtp-hdrext/abs-send-time
+a=extmap:13 urn:3gpp:video-orientation
+a=extmap:3 http://www.ietf.org/id/draft-holmer-rmcat-transport-wide-cc-extensions-01
+a=extmap:4 urn:ietf:params:rtp-hdrext:sdes:mid
+a=sendrecv
+a=msid:{stream} {video}
+a=rtcp-mux
+a=rtcp-rsize
+a=rtpmap:96 VP8/90000
+{RTCP_FB.format(pt=96)}
+a=rtpmap:97 rtx/90000
+a=fmtp:97 apt=96
+a=rtpmap:98 VP9/90000
+{RTCP_FB.format(pt=98)}
+a=fmtp:98 profile-id=0
+a=rtpmap:99 rtx/90000
+a=fmtp:99 apt=98
+a=rtpmap:45 AV1/90000
+{RTCP_FB.format(pt=45)}
+a=fmtp:45 level-idx=5;profile=0;tier=0
+a=rtpmap:46 rtx/90000
+a=fmtp:46 apt=45
+a=ssrc-group:FID {ssrc[1]} {ssrc[2]}
+a=ssrc:{ssrc[1]} cname:{cname}
+a=ssrc:{ssrc[1]} msid:{stream} {video}
+a=ssrc:{ssrc[2]} cname:{cname}
+a=ssrc:{ssrc[2]} msid:{stream} {video}
+m=application {port} UDP/DTLS/SCTP webrtc-datachannel
+c=IN IP4 {ip}
+{ice}
+a=mid:2
+a=sctp-port:5000
+a=max-message-size:262144
+""")
+
+
+def data_sdp(o: str, setup: str, ufrag: str, pwd: str, fp: str, mdns: str, ip: str, port: int) -> str:
+    """Companion mode: the data channel and no media (40 §8)."""
+    return sdp(f"""v=0
+o=- {o} 2 IN IP4 127.0.0.1
+s=-
+t=0 0
+a=group:BUNDLE 0
+a=extmap-allow-mixed
+a=msid-semantic: WMS
+m=application {port} UDP/DTLS/SCTP webrtc-datachannel
+c=IN IP4 {ip}
+a=candidate:2779465311 1 udp 2122260223 {mdns}.local {port} typ host generation 0 network-id 1 network-cost 10
+a=candidate:3346012453 1 udp 1686052607 {ip} {port} typ srflx raddr 0.0.0.0 rport 0 generation 0 network-id 1 network-cost 10
+a=end-of-candidates
+a=ice-ufrag:{ufrag}
+a=ice-pwd:{pwd}
+a=ice-options:trickle
+a=fingerprint:sha-256 {fp}
+a=setup:{setup}
+a=mid:0
+a=sctp-port:5000
+a=max-message-size:262144
+""")
+
+
+# Call 1: Bob's phone calls Alice with audio and video; her laptop answers; Bob hangs up.
+SDP_OFFER = av_sdp("4192575890392856673", "actpass", "2Ojb", "2OjbYobPWxHS37iyfVhxHPgC", FINGERPRINT_BOB,
+                   "29c1b289-e752-4195-b362-e44f54e05470", "203.0.113.7", 54321,
+                   "ca0df2c9-5aa1-44c1-90ff-2ff3c8f967fd", "153812ae-5fea-4b73-a011-bf28bd7cea93",
+                   "2396a125-6ac4-41c6-849c-931ddb8018bd", [3871799395, 3617537542, 3816080402], "NOwjyuESBD34rNfe")
+SDP_ANSWER = av_sdp("3120046838619974858", "active", "BmxQ", "hgEZ3CJaW4nqAOo6qArH8skJ", FINGERPRINT_ALICE,
+                    "b5f2031e-b62e-47c6-9382-87b38f83afea", "198.51.100.23", 61002,
+                    "e341fcc4-8893-4e25-b895-6254b5b7de15", "91855ace-33ec-4bbb-8db6-73546dd7be3c",
+                    "51cc8534-e74a-4cc7-91b9-4c3ae969b5c8", [410491717, 2864434397, 4022250974], "BXrHRZLzUHGX0KHt")
+# Call 2, companion mode: Alice's laptop calls Bob's phone with the data channel only.
+SDP_DATA_OFFER = data_sdp("1173481169112907445", "actpass", "WVMc", "trysCVIp6iZdq6Noe2cVSNjc", FINGERPRINT_ALICE,
+                          "600f3662-5f55-454b-89f1-df7a5d4382e4", "198.51.100.23", 61010)
+SDP_DATA_ANSWER = data_sdp("1648599307860449979", "active", "TvdF", "kb5W7OUP2gatkgishp0Dcbey", FINGERPRINT_BOB,
+                           "3f86ed92-8a78-41ed-884c-1051b81f6bd5", "203.0.113.7", 54330)
+
+
+def call_id(label: str) -> str:
+    return b64u(seed(label + " call id")[:16])
+
+
+CALL_1, CALL_2 = call_id("call 1"), call_id("call 2")
+
+
+def signal(label: str, step: str, call: str, signed: str, by: dict, signer: Person, to: Person, **content) -> dict:
+    return message("signal " + label, "signal", signed, by=by, signer=signer, to=to, call=call, step=step, **content)
+
+
+BOB_AND_ALICE = [bob_phone, laptop, new_phone]  # Bob's devices, and Alice's own: for what Alice sends Bob
+s_offer = signal("offer", "offer", CALL_1, "2026-12-08T18:00:00Z", bob_phone, bob, alice,
+                 media=["audio", "video", "data"], sdp=SDP_OFFER)
+s_answer = signal("answer", "answer", CALL_1, "2026-12-08T18:00:09Z", laptop, alice, bob, sdp=SDP_ANSWER)
+s_hangup = signal("hangup", "hangup", CALL_1, "2026-12-08T18:04:21Z", bob_phone, bob, alice, seconds=250)
+s_data_offer = signal("data offer", "offer", CALL_2, "2026-12-08T19:30:00Z", laptop, alice, bob,
+                      media=["data"], sdp=SDP_DATA_OFFER)
+s_data_answer = signal("data answer", "answer", CALL_2, "2026-12-08T19:30:05Z", bob_phone, bob, alice,
+                       sdp=SDP_DATA_ANSWER)
+ALICE_ADR = {"type": ["h-adr"], "properties": {"street-address": ["1 Main Street"], "locality": ["Springfield"],
+                                                "region": ["IL"], "postal-code": ["62701"], "country-name": ["USA"]},
+             "value": "1 Main Street, Springfield, IL, 62701, USA"}
+m_reply = message("reply", "reply", "2026-12-08T18:02:00Z", by=laptop, signer=alice, to=bob,
+                  replies=m_request["payload"]["id"], properties={"adr": [ALICE_ADR], "tel": ["+15555550100"]})
+call_posts = {
+    "offer": post_of(s_offer, "interrupt", "signal offer"),
+    "answer": post_of(s_answer, "hold", "signal answer", recipients=BOB_AND_ALICE),
+    "hangup": post_of(s_hangup, "hold", "signal hangup"),
+    "data-offer": post_of(s_data_offer, "interrupt", "signal data offer", recipients=BOB_AND_ALICE),
+    "data-answer": post_of(s_data_answer, "hold", "signal data answer"),
+    "reply": post_of(m_reply, "digest", "reply", recipients=BOB_AND_ALICE),
+}
+
+
+def unix(t: str) -> int:
+    return int(datetime.strptime(t, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc).timestamp())
+
+
+def at(t: str, plus: int) -> str:
+    return datetime.fromtimestamp(unix(t) + plus, tz=timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def signal_tries() -> dict:
+    """40 §6: decision 180's schedule, cut off 60 seconds after the host stored the message."""
+    tries, gap, t = [0], 5, 0
+    while t + gap <= CALL_CAPS["fresh"]:
+        t += gap
+        tries.append(t)
+        gap *= 2
+    return {"tries": tries, "stop": CALL_CAPS["fresh"], "then": {"delivery": "failed", "reason": "timeout"}}
+
+
+def signal_size() -> dict:
+    """40 §4: how much room a signed offer leaves for its SDP, and the worst an SDP of 8,192 characters
+    needs. An offer at the caps: one root in to, an id and a call of 64 characters, three media."""
+    header = b64u(compact(device_header(bob_phone)))
+    payload = {"type": "message", "signer": bob.kid, "to": [alice.kid], "id": "A" * 64, "kind": "signal",
+               "signed": "2026-12-08T18:00:00Z", "call": "A" * 64, "step": "offer",
+               "media": ["audio", "video", "data"], "sdp": ""}
+    room_b64 = MAX_JWS - len(header) - 2 - len(b64u(bytes(64)))
+    room = room_b64 * 3 // 4
+    without = len(compact(payload))
+    lines = CALL_CAPS["sdp"] // len("v=0\r\n")
+    worst = CALL_CAPS["sdp"] + 2 * lines  # each CR LF becomes \r\n in JSON: two bytes more per line
+    out = {"header-b64": len(header), "payload-room": room, "payload-without-sdp": without,
+           "sdp-room": room - without, "sdp-cap": CALL_CAPS["sdp"], "sdp-worst-escaped": worst,
+           "how": "The room is what a JWS of 16,382 bytes leaves after the header and an Ed25519 signature, "
+                  "in bytes before base64url. The worst SDP is all lines of 3 characters and CR LF."}
+    assert worst <= out["sdp-room"]
+    for m in (s_offer, s_answer, s_data_offer, s_data_answer):
+        assert len(m["jws"]) <= MAX_JWS and len(m["payload"]["sdp"]) <= CALL_CAPS["sdp"]
+    return out
+
+
+def glare() -> dict:
+    """40 §7: two offers cross; the lower call id, in ASCII order, wins. These two ids sort one way as
+    text and the other way as the bytes they encode."""
+    def first(label: str, char: str) -> str:
+        n = 0
+        while not call_id(f"{label} {n}").startswith(char):
+            n += 1
+        return call_id(f"{label} {n}")
+    a, b = first("glare alice", "9"), first("glare bob", "A")
+    assert a < b and b64u_decode_strict(a) > b64u_decode_strict(b)
+    return {"alice-call": a, "bob-call": b, "winner": a, "loser": b,
+            "note": "Alice's call wins: '9' is 0x39 and 'A' is 0x41. Compared as decoded bytes, Bob's would win; "
+                    "the rule compares the strings."}
+
+
+TURN_SECRET = "htidp vector: turn shared secret"
+TURN_ID = "Qm4tX8"
+TURN_NOW = "2026-12-08T18:00:00Z"
+TURN_URLS = ["turn:turn.a.example:3478?transport=udp", "turn:turn.a.example:3478?transport=tcp",
+             "turns:turn.a.example:443?transport=tcp"]
+
+
+def turn() -> dict:
+    """40 §9. The shared-secret scheme of draft-uberti-behave-turn-rest-00, as coturn's
+    use-auth-secret takes it."""
+    expiry = unix(TURN_NOW) + CALL_CAPS["turn-ttl"]
+    username = f"{expiry}:{TURN_ID}"
+    credential = b64(hmac.new(TURN_SECRET.encode("utf-8"), username.encode("ascii"), hashlib.sha1).digest())
+    return {
+        "sources": ["draft-uberti-behave-turn-rest-00, section 2.2",
+                    "coturn README.turnserver, --use-auth-secret and --static-auth-secret"],
+        "secret": TURN_SECRET, "id": TURN_ID, "now": TURN_NOW, "now-unix": unix(TURN_NOW), "ttl": CALL_CAPS["turn-ttl"],
+        "username": username, "credential": credential, "expires": at(TURN_NOW, CALL_CAPS["turn-ttl"]),
+        "ice-servers": [{"urls": ["stun:turn.a.example:3478"]},
+                        {"urls": TURN_URLS, "username": username, "credential": credential}],
+    }
+
+
+def call_vectors() -> dict:
+    lo, np, bp = opener_of(laptop, alice), opener_of(new_phone, alice), opener_of(bob_phone, bob)
+    offer_at = s_offer["payload"]["signed"]
+
+    def case(name, post, opener, held, direction, now, outcome, **extra):
+        return {"name": name, "post": post, **opener, "held": held, "direction": direction, "now": now,
+                "outcome": outcome, **extra}
+
+    cases = [
+        case("offer-alice-laptop", "offer", lo, "bob", "in", at(offer_at, 2), "ring",
+             note="Fresh, at interrupt, and the laptop is in no call: it rings."),
+        case("offer-alice-new-phone", "offer", np, "bob", "in", at(offer_at, 2), "ring",
+             note="Every device of Alice's rings."),
+        case("offer-bob-phone", "offer", bp, "bob", "out", at(offer_at, 1), "ignore", **{"signed-offer": True},
+             note="Bob's own offer, from the conversation: the phone that made it already knows."),
+        case("offer-stale", "offer", lo, "bob", "in", at(offer_at, 61), "missed",
+             note="Opened 61 seconds after it was signed: a missed call, and no ring."),
+        case("offer-busy", "offer", lo, "bob", "in", at(offer_at, 2), "busy", busy=True,
+             note="The laptop is already in a call: it sends busy, and does not ring."),
+        case("answer-bob-phone", "answer", bp, "alice", "in", at(offer_at, 10), "connect", **{"signed-offer": True},
+             note="Bob's phone signed the offer: it hands the answer's SDP to its browser."),
+        case("answer-alice-new-phone", "answer", np, "alice", "out", at(offer_at, 10), "stop-ringing",
+             note="Alice's laptop answered: her new phone stops ringing."),
+        case("hangup-alice-laptop", "hangup", lo, "bob", "in", at(offer_at, 262), "ended",
+             note="Bob hung up after 250 seconds connected."),
+        case("data-offer-bob-phone", "data-offer", bp, "alice", "in", at("2026-12-08T19:30:00Z", 1), "ring",
+             note="Companion mode: data only. It rings the same way."),
+        case("data-answer-alice-laptop", "data-answer", lo, "bob", "in", at("2026-12-08T19:30:00Z", 6), "connect",
+             **{"signed-offer": True}, note="The laptop made the offer."),
+        case("data-answer-alice-new-phone", "data-answer", np, "bob", "in", at("2026-12-08T19:30:00Z", 6), "ignore",
+             note="Alice's new phone did not make this call: it ignores the answer."),
+    ]
+    reply_cases = [
+        {"name": "reply-bob-phone", "post": "reply", **bp, "held": "alice",
+         "requests": {m_request["payload"]["id"]: m_request["payload"]["fields"]},
+         "outcome": {"replies": m_request["payload"]["id"], "properties": m_reply["payload"]["properties"]},
+         "note": "Bob's phone opens Alice's reply to his request for her address and number."},
+    ]
+    return {
+        "inboxes": {"alice": INBOX, "bob": BOB_SIDE + "/inbox"},
+        "posted-to": {"offer": "alice", "answer": "bob", "hangup": "alice", "data-offer": "bob",
+                      "data-answer": "alice", "reply": "bob"},
+        "held": {"alice": alice_2["jws"], "bob": bob_1["jws"]},
+        "caps": CALL_CAPS,
+        "payloads": {"offer": s_offer["payload"], "answer": s_answer["payload"], "hangup": s_hangup["payload"],
+                     "data-offer": s_data_offer["payload"], "data-answer": s_data_answer["payload"],
+                     "reply": m_reply["payload"], "request": m_request["payload"]},
+        "jws": {"reply": m_reply["jws"]},
+        "posts": call_posts,
+        "cases": cases,
+        "replies": reply_cases,
+        "tries": signal_tries(),
+        "size": signal_size(),
+        "glare": glare(),
+        "turn": turn(),
+    }
+
+
+def call_refused() -> dict:
+    """What a level 4 host takes or refuses at the inbox (30 §5 as 40 §5 extends it), and what a
+    level 4 client refuses once the seal opens (40 §10, 41 §3)."""
+    calls = {"keyed": True, "kinds": ["text", "signal"], "urgency": "interrupt"}
+    offer = call_posts["offer"]
+    plain_signal = {"id": message_id("plain signal"), "kind": "signal", "urgency": "interrupt"}
+    host = [
+        {"name": "offer", "status": 202, **calls, "body": offer, "note": "signal is listed, and the connection is keyed."},
+        {"name": "hangup", "status": 202, **calls, "body": call_posts["hangup"], "note": "A hangup at hold."},
+        {"name": "kind-not-allowed", "status": 422, **dict(calls, kinds=["text"]), "body": offer,
+         "note": "Alice has not listed signal for Bob: he may not call her."},
+        {"name": "plain", "status": 422, **calls, "body": plain_signal,
+         "note": "A signal in clear, with no seal, on a keyed connection."},
+        {"name": "unkeyed", "status": 422, **dict(calls, keyed=False), "body": offer,
+         "note": "signal is listed, but the connection is not keyed: calls need keys on both sides."},
+        {"name": "unkeyed-plain", "status": 422, **dict(calls, keyed=False), "body": plain_signal,
+         "note": "Nor in clear where the connection is not keyed."},
+        {"name": "reply", "status": 202, "keyed": True, "kinds": ["text"], "urgency": "digest", "body": call_posts["reply"],
+         "note": "A reply needs no entry in the policy, on a keyed connection."},
+        {"name": "reply-unkeyed", "status": 422, "keyed": False, "kinds": ["text", "request"], "urgency": "digest",
+         "body": {"id": message_id("plain reply"), "kind": "reply", "urgency": "digest", "text": "1 Main Street"},
+         "note": "There is no plain reply: on a connection that is not keyed the answer is a text or a share."},
+    ]
+
+    def bad_offer(label: str, **change) -> dict:
+        content = {k: v for k, v in s_offer["payload"].items()
+                   if k not in ("type", "signer", "to", "id", "kind", "signed")}
+        content.update(change)
+        m = signal(label, content.pop("step"), content.pop("call"), s_offer["payload"]["signed"], bob_phone, bob, alice,
+                   **content)
+        return post_of(m, "interrupt", "signal " + label)
+
+    no_fp = "".join(line + "\r\n" for line in SDP_OFFER.split("\r\n")[:-1] if not line.startswith("a=fingerprint:"))
+    middle = SDP_OFFER.index("\r\nm=video")  # one line in the middle ends in LF alone
+    bare_lf = SDP_OFFER[:middle] + "\n" + SDP_OFFER[middle + 2:]
+    asked_tel = message("reply asked tel", "reply", "2026-12-08T18:02:30Z", by=laptop, signer=alice, to=bob,
+                        replies=m_request["payload"]["id"], properties={"email": ["alice@a.example"]})
+    unknown = message("reply unknown", "reply", "2026-12-08T18:02:40Z", by=laptop, signer=alice, to=bob,
+                      replies=m_text["payload"]["id"], properties={"tel": ["+15555550100"]})
+    lo, bp = opener_of(laptop, alice), opener_of(bob_phone, bob)
+    requests = {m_request["payload"]["id"]: m_request["payload"]["fields"]}
+    client = [
+        {"name": "media-differs", "reason": "signal", "post": bad_offer("media differs", media=["audio", "data"]), **lo,
+         "held": "bob", "note": "media says audio and data; the SDP has a video section too."},
+        {"name": "no-fingerprint", "reason": "signal", "post": bad_offer("no fingerprint", sdp=no_fp), **lo,
+         "held": "bob", "note": "An SDP with no a=fingerprint line: nothing would tie the media to Bob's phone."},
+        {"name": "bare-lf", "reason": "signal", "post": bad_offer("bare lf", sdp=bare_lf), **lo, "held": "bob",
+         "note": "One line in the middle, before m=video, ends in LF alone; SDP lines end in CR LF."},
+        {"name": "no-data", "reason": "signal", "post": bad_offer("no data", media=["audio", "video"]), **lo,
+         "held": "bob", "note": "media leaves out data: every call has the data channel."},
+        {"name": "reply-not-asked", "reason": "reply",
+         "post": post_of(asked_tel, "digest", "reply asked tel", recipients=BOB_AND_ALICE), **bp, "held": "alice",
+         "requests": requests, "note": "The request asked for adr and tel; the reply gives email."},
+        {"name": "reply-unknown", "reason": "reply",
+         "post": post_of(unknown, "digest", "reply unknown", recipients=BOB_AND_ALICE), **bp, "held": "alice",
+         "requests": requests, "note": "replies names Bob's text, not a request of his."},
+    ]
+    return {"host": host, "client": client}
+
+
+CHANNEL_FILE = b"".join(seed(f"channel file {i}") for i in range(625))  # 20,000 bytes: two chunks
+
+
+def data_vectors() -> dict:
+    """41: frames on the data channel of call 1, between Bob's phone and Alice's laptop."""
+    text = message("channel text", "text", "2026-12-08T18:01:30Z", text="Here is the photo of the old router.")
+    meta = {"name": "router-4471.bin", "media-type": "application/octet-stream", "size": len(CHANNEL_FILE),
+            "sha256": b64u(hashlib.sha256(CHANNEL_FILE).digest())}
+    header = message("channel file", "file", "2026-12-08T18:01:40Z", file=meta)
+    keyed = message("channel file with a key", "file", "2026-12-08T18:02:20Z",
+                    file=meta | {"key": b64u(seed("channel file key")[:16])})
+    step = CALL_CAPS["chunk"]
+    chunks = [b64u(CHANNEL_FILE[i:i + step]) for i in range(0, len(CHANNEL_FILE), step)]
+    carol_text = message("channel carol", "text", "2026-12-08T18:01:50Z", by=carol_phone, signer=carol,
+                         text="Hello from Carol.")
+    bad = bytearray(CHANNEL_FILE[step:])
+    bad[0] ^= 0x01
+
+    def padded(label: str, length: int) -> dict:
+        """A good text frame of exactly `length` bytes, filled out by a member no reader knows."""
+        n = 0
+        while len((m := message(label, "text", "2026-12-08T18:02:10Z", text="A long one.", pad="x" * n))["jws"]) < length:
+            n += 1
+        assert len(m["jws"]) == length
+        return m
+
+    at_cap, over_cap = padded("channel at the cap", CALL_CAPS["frame"]), padded("channel over the cap", CALL_CAPS["frame"] + 1)
+    lo = opener_of(laptop, alice)
+    assert len(text["jws"]) <= CALL_CAPS["frame"] and len(chunks) == 2
+    frames = [
+        {"name": "text", "frames": [text["jws"]], **lo, "held": "bob",
+         "outcome": [{"show": {"signer": bob.kid, "device": "Bob's phone", "id": text["payload"]["id"], "kind": "text",
+                               "text": text["payload"]["text"]}}],
+         "note": "One text frame: a compact JWS, signed by Bob's phone, not sealed."},
+        {"name": "file", "frames": [header["jws"]] + [{"binary": c} for c in chunks], **lo, "held": "bob",
+         "outcome": [{"show": {"signer": bob.kid, "device": "Bob's phone", "id": header["payload"]["id"], "kind": "file",
+                               "file": {"name": meta["name"], "size": meta["size"], "sha256": meta["sha256"]}}}],
+         "note": "A file header, then its bytes in binary frames of at most 16,384 bytes; the hash is checked at the end."},
+        {"name": "reply", "frames": [m_reply["jws"]], **opener_of(bob_phone, bob), "held": "alice",
+         "requests": {m_request["payload"]["id"]: m_request["payload"]["fields"]},
+         "outcome": [{"show": {"signer": alice.kid, "device": "Alice's laptop", "id": m_reply["payload"]["id"],
+                               "kind": "reply", "replies": m_request["payload"]["id"],
+                               "properties": m_reply["payload"]["properties"]}}],
+         "note": "Alice's reply, the same bytes that call.json seals for the inbox, sent on the channel instead."},
+        {"name": "again", "frames": [text["jws"], text["jws"]], **lo, "held": "bob",
+         "outcome": [{"show": {"signer": bob.kid, "device": "Bob's phone", "id": text["payload"]["id"], "kind": "text",
+                               "text": text["payload"]["text"]}}, {"ignore": "seen"}],
+         "note": "An id already shown is ignored."},
+        {"name": "signal", "frames": [s_hangup["jws"]], **lo, "held": "bob", "outcome": [{"ignore": "kind"}],
+         "note": "A signal on the channel is ignored: signals go through the inbox."},
+        {"name": "carol", "frames": [carol_text["jws"]], **lo, "held": "bob", "outcome": [{"refuse": "device"}],
+         "note": "Carol's signed text, sent on Bob's channel: Bob's key set does not list her phone."},
+        {"name": "at-the-cap", "frames": [at_cap["jws"]], **lo, "held": "bob",
+         "outcome": [{"show": {"signer": bob.kid, "device": "Bob's phone", "id": at_cap["payload"]["id"], "kind": "text",
+                               "text": at_cap["payload"]["text"]}}],
+         "note": "A good text frame of exactly 16,382 bytes, filled out by the unknown member pad."},
+        {"name": "too-long", "frames": [over_cap["jws"]], **lo, "held": "bob",
+         "outcome": [{"refuse": "form"}],
+         "note": "The same, one byte longer: 16,383 bytes. Signed and otherwise good; only its length is wrong."},
+        {"name": "file-changed", "frames": [header["jws"], {"binary": chunks[0]}, {"binary": b64u(bytes(bad))}], **lo,
+         "held": "bob", "outcome": [{"refuse": "file"}], "note": "One bit of the second chunk flipped."},
+        {"name": "file-with-key", "frames": [keyed["jws"]] + [{"binary": c} for c in chunks], **lo, "held": "bob",
+         "outcome": [{"refuse": "file"}, {"refuse": "file"}, {"refuse": "file"}],
+         "note": "A file header with a key, as the inbox would carry it; on the channel a file has none. "
+                 "Its chunks then come with no file expected."},
+    ]
+    return {"label": "htidp", "caps": {"frame": CALL_CAPS["frame"], "chunk": step, "file": CALL_CAPS["channel-file"]},
+            "held": {"alice": alice_2["jws"], "bob": bob_1["jws"], "carol": carol_10["jws"]},
+            "file-bytes": b64u(CHANNEL_FILE), "cases": frames}
+
+
 # --- write ------------------------------------------------------------------------------------------
 
 
@@ -1085,6 +1534,9 @@ def main() -> None:
     write("message.json", message_vectors())
     write("message-refused.json", message_refused())
     write("push.json", push_vectors())
+    write("call.json", call_vectors())
+    write("call-refused.json", call_refused())
+    write("data.json", data_vectors())
 
 
 if __name__ == "__main__":

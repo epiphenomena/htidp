@@ -24,13 +24,47 @@
       }
     },
     "fields": { "$ref": "#/$defs/fields" },
-    "retracts": { "$ref": "#/$defs/id" }
+    "retracts": { "$ref": "#/$defs/id" },
+    "call": { "description": "Level 4: the call's id (40 §3).", "$ref": "#/$defs/id" },
+    "step": { "description": "Level 4 (40 §3).", "enum": ["offer", "answer", "hangup", "decline", "busy"] },
+    "sdp": {
+      "description": "Level 4: the browser's session description, unchanged (40 §4).",
+      "type": "string", "minLength": 1, "maxLength": 8192,
+      "pattern": "^v=0\\r\\n([\\x20-\\x21\\x23-\\x5b\\x5d-\\x7e]*\\r\\n)*$"
+    },
+    "media": {
+      "description": "Level 4: what an offer carries; data always (40 §3).",
+      "type": "array", "minItems": 1, "maxItems": 3, "uniqueItems": true, "contains": { "const": "data" },
+      "items": { "enum": ["audio", "video", "data"] }
+    },
+    "seconds": { "description": "Level 4: whole seconds a call was connected (40 §3).", "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
+    "replies": { "description": "Level 4: the id of the request a reply answers (41 §5).", "$ref": "#/$defs/id" },
+    "properties": {
+      "description": "Level 4: the card values a reply sends, only for properties the request asked for (41 §5).",
+      "type": "object", "minProperties": 1, "maxProperties": 12,
+      "propertyNames": { "$ref": "#/$defs/fields/items" },
+      "additionalProperties": {
+        "type": "array", "minItems": 1, "maxItems": 10, "items": { "$ref": "card.json#/$defs/value" }
+      }
+    }
   },
   "allOf": [
     { "if": { "properties": { "kind": { "const": "text" } } }, "then": { "required": ["text"] } },
     { "if": { "properties": { "kind": { "const": "file" } } }, "then": { "required": ["file"] } },
     { "if": { "properties": { "kind": { "const": "request" } } }, "then": { "required": ["fields"] } },
-    { "if": { "properties": { "kind": { "const": "retract" } } }, "then": { "required": ["retracts"] } }
+    { "if": { "properties": { "kind": { "const": "retract" } } }, "then": { "required": ["retracts"] } },
+    { "if": { "properties": { "kind": { "const": "reply" } } }, "then": { "required": ["replies", "properties"] } },
+    { "if": { "properties": { "kind": { "const": "signal" } } },
+      "then": {
+        "required": ["call", "step"],
+        "not": { "anyOf": [{ "required": ["text"] }, { "required": ["file"] }, { "required": ["fields"] }, { "required": ["retracts"] }] },
+        "allOf": [
+          { "if": { "properties": { "step": { "const": "offer" } } }, "then": { "required": ["sdp", "media"], "not": { "required": ["seconds"] } } },
+          { "if": { "properties": { "step": { "const": "answer" } } }, "then": { "required": ["sdp"], "not": { "anyOf": [{ "required": ["media"] }, { "required": ["seconds"] }] } } },
+          { "if": { "properties": { "step": { "const": "hangup" } } }, "then": { "required": ["seconds"], "not": { "anyOf": [{ "required": ["sdp"] }, { "required": ["media"] }] } } },
+          { "if": { "properties": { "step": { "enum": ["decline", "busy"] } } }, "then": { "not": { "anyOf": [{ "required": ["sdp"] }, { "required": ["media"] }, { "required": ["seconds"] }] } } }
+        ]
+      } }
   ],
   "$defs": {
     "id": {
@@ -38,14 +72,14 @@
       "type": "string", "pattern": "^[A-Za-z0-9_-]{22,64}$"
     },
     "kind": {
-      "description": "text, file, request or retract; signal is kept for level 4. A reader shows an unknown kind as a message it cannot show.",
+      "description": "text, file, request or retract; level 4 adds signal (40) and reply (41). A reader shows an unknown kind as a message it cannot show.",
       "type": "string", "pattern": "^[a-z][a-z0-9-]{0,31}$"
     },
     "urgency": { "enum": ["interrupt", "digest", "hold"] },
     "kinds": {
-      "description": "The kinds a policy allows. text is always in it; retract is always allowed and never listed.",
+      "description": "The kinds a policy allows. text is always in it; retract is always allowed and never listed. signal only at a level 4 host (40 §5); reply is never listed (41 §5).",
       "type": "array", "minItems": 1, "uniqueItems": true, "contains": { "const": "text" },
-      "items": { "enum": ["text", "file", "request"] }
+      "items": { "enum": ["text", "file", "request", "signal"] }
     },
     "fields": {
       "description": "The card properties a request asks for (11 §2).",

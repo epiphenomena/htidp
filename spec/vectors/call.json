@@ -1,0 +1,579 @@
+{
+  "inboxes": {
+    "alice": "https://a.example/c/p7Qm2VxK9sJd4LwT8nRb6g/inbox",
+    "bob": "https://b.example/c/Xh5cN1tGy8Wq3ZfB7mKa2Q/inbox"
+  },
+  "posted-to": {
+    "offer": "alice",
+    "answer": "bob",
+    "hangup": "alice",
+    "data-offer": "bob",
+    "data-answer": "alice",
+    "reply": "bob"
+  },
+  "held": {
+    "alice": "eyJhbGciOiJFZERTQSIsImtpZCI6InNoYTI1NjpjeDd0MDhPQXdUSlFRa1pNQ09yOXBCTXJoMEtXb3h1Q1pnXzJoaWRZcHVjIn0.eyJ0eXBlIjoia2V5LXNldCIsInJvb3QiOiJDb1g1d2pTOWMyd2Y0ZWh5dExzR1lzQW5DY2sySzgyYW1xRWhONUZON3lNIiwic2VxIjoyLCJpc3N1ZWQiOiIyMDI2LTEyLTE0VDA5OjMwOjAwWiIsImRldmljZXMiOlt7ImtpZCI6InNoYTI1NjpkdUkwbFQzRE1fQ0lXUXQ3LVk0YlRYRnBTUWRUa19nZEQxZThOZm1RUVpnIiwibmFtZSI6IkFsaWNlJ3MgbGFwdG9wIiwic2lnbiI6IlROMUdLUDBDVmREZmpRZlBOS1NWQjVrQmVQbG9yTk05YXZFemI5VXZsaWMiLCJzZWFsIjoiRlhfY1loWndHSHFpUmZkdkFUNUZaZERPOURMYzREWklMLTZaUUpUcEtDOCIsImFkZGVkIjoiMjAyNi0xMS0yOVQxODowMDowMFoifSx7ImtpZCI6InNoYTI1NjpXM3V1VjhVRERHUlczOERENnVNWENYY2gxclBGRnM0bmJoQmdqWWIzc1c4IiwibmFtZSI6IkFsaWNlJ3MgbmV3IHBob25lIiwic2lnbiI6IjNKdkJDN1BzNlEtdVl2dEx0Ykg5SDVFenJlb1ZNbGl4ODJXbU1ZM0kxYTgiLCJzZWFsIjoiTnc0R1IxalZLZndoX1pZc25iejVzMldyS2dVUndYbVVUVV9fcFFFeU4ySSIsImFkZGVkIjoiMjAyNi0xMi0xNFQwOTozMDowMFoifV0sImhvc3RzIjpbeyJraWQiOiJzaGEyNTY6VndqSmFoS21hMm5jaUhuLVJiOXVoYV9sOC1sWFpuT3dybldZbXBuTFdCcyIsImtleSI6IkF3WURQT2I1N3FRRGhtNzBmZ2h5X2NfNHhpZVl2U3ZsTFNzNm83RDRtS2ciLCJtYXkiOlsicGVlci1yZXF1ZXN0cyIsImNhcmQiXSwidW50aWwiOiIyMDI3LTExLTI5VDE4OjAwOjAwWiJ9XSwicmV2b2tlZCI6WyJzaGEyNTY6WWxCR0I1UExkYWZ2ZkVLSkplR05zSkRfTE5MRmlRbllVbkkySHoyWUh6dyJdfQ.iQ9sssP0TOGjnH0sP4EXHWQa0fBWJF-BNK-IYMVBU7xAiqeXqZiEtGJ8yjNQgrcNiKRUV8XrVdpN1QKlQNqcAg",
+    "bob": "eyJhbGciOiJFZERTQSIsImtpZCI6InNoYTI1Njo0V0trZVFNWnBqSmx0RXRHYU1VUVNRWGVOSkM0SkNUcTFDUGZIVE5maTNzIn0.eyJ0eXBlIjoia2V5LXNldCIsInJvb3QiOiJ5cFpGM0ZxZnFtSkVaXzZrX3ZRcVpmbXpvNU1pSlpaajU1ZDNUREdINTFNIiwic2VxIjoxLCJpc3N1ZWQiOiIyMDI2LTExLTI5VDE4OjAwOjAwWiIsImRldmljZXMiOlt7ImtpZCI6InNoYTI1NjowQ2Fub3owMVRKX3JPWmhZTmxwN0FmdG11RjE4ZXVWNzBISDlDcXFabGJVIiwibmFtZSI6IkJvYidzIHBob25lIiwic2lnbiI6IlAtampnc1F1Wjc5NGtTZ2dWaW1URThlSU1FMXFQNEdRQVRDVVBOVDFxeEUiLCJzZWFsIjoic2tFZ3pKd2pnSTdxa0pRMmx4SHlLYUhFTHBOOXRpMnp6LVBhVnd2ZmRGbyIsImFkZGVkIjoiMjAyNi0xMS0yOVQxODowMDowMFoifV0sImhvc3RzIjpbeyJraWQiOiJzaGEyNTY6U2hGcXdpTWZsemZhbnJmWnJETHk2VkowZ1ZGc1p1a1N5Q1hPR0ZTQnEtSSIsImtleSI6IlR3Yl9nVW1PLTdmanlIdl9YaEJaZ1F3QTZEcmpLM0I4WGpmcFk1VWhmdmsiLCJtYXkiOlsicGVlci1yZXF1ZXN0cyIsImNhcmQiXSwidW50aWwiOiIyMDI3LTExLTI5VDE4OjAwOjAwWiJ9XSwicmV2b2tlZCI6W119.MLK4O0p8GVtqhVssrEJ7ec6gFy8bp8EXZayfiU8yUjAV156mp5VvQaG__f5Ww_yDPuX9yZHdundPXFC21Y1ZDA"
+  },
+  "caps": {
+    "sdp": 8192,
+    "fresh": 60,
+    "frame": 16382,
+    "chunk": 16384,
+    "channel-file": 67108864,
+    "properties": 12,
+    "values": 10,
+    "turn-ttl": 86400
+  },
+  "payloads": {
+    "offer": {
+      "type": "message",
+      "signer": "sha256:4WKkeQMZpjJltEtGaMUQSQXeNJC4JCTq1CPfHTNfi3s",
+      "to": [
+        "sha256:cx7t08OAwTJQQkZMCOr9pBMrh0KWoxuCZg_2hidYpuc"
+      ],
+      "id": "0oxTSU8xYCb68g6NzZDDbQ",
+      "kind": "signal",
+      "signed": "2026-12-08T18:00:00Z",
+      "call": "-AYkRUXh6pbMABFzzhkFnQ",
+      "step": "offer",
+      "media": [
+        "audio",
+        "video",
+        "data"
+      ],
+      "sdp": "v=0\r\no=- 4192575890392856673 2 IN IP4 127.0.0.1\r\ns=-\r\nt=0 0\r\na=group:BUNDLE 0 1 2\r\na=extmap-allow-mixed\r\na=msid-semantic: WMS ca0df2c9-5aa1-44c1-90ff-2ff3c8f967fd\r\nm=audio 54321 UDP/TLS/RTP/SAVPF 111 63 9 0 8 13 110 126\r\nc=IN IP4 203.0.113.7\r\na=rtcp:9 IN IP4 0.0.0.0\r\na=candidate:1467250027 1 udp 2122260223 29c1b289-e752-4195-b362-e44f54e05470.local 54321 typ host generation 0 network-id 1 network-cost 10\r\na=candidate:842163049 1 udp 1686052607 203.0.113.7 54321 typ srflx raddr 0.0.0.0 rport 0 generation 0 network-id 1 network-cost 10\r\na=end-of-candidates\r\na=ice-ufrag:2Ojb\r\na=ice-pwd:2OjbYobPWxHS37iyfVhxHPgC\r\na=ice-options:trickle\r\na=fingerprint:sha-256 E6:55:9D:62:43:2A:17:56:AF:9D:C5:07:CF:33:76:8D:33:A8:36:0B:CD:E1:6A:99:94:52:29:A6:88:D3:23:7B\r\na=setup:actpass\r\na=mid:0\r\na=extmap:1 urn:ietf:params:rtp-hdrext:ssrc-audio-level\r\na=extmap:2 http://www.webrtc.org/experiments/rtp-hdrext/abs-send-time\r\na=extmap:3 http://www.ietf.org/id/draft-holmer-rmcat-transport-wide-cc-extensions-01\r\na=extmap:4 urn:ietf:params:rtp-hdrext:sdes:mid\r\na=sendrecv\r\na=msid:ca0df2c9-5aa1-44c1-90ff-2ff3c8f967fd 153812ae-5fea-4b73-a011-bf28bd7cea93\r\na=rtcp-mux\r\na=rtcp-rsize\r\na=rtpmap:111 opus/48000/2\r\na=rtcp-fb:111 transport-cc\r\na=fmtp:111 minptime=10;useinbandfec=1\r\na=rtpmap:63 red/48000/2\r\na=fmtp:63 111/111\r\na=rtpmap:9 G722/8000\r\na=rtpmap:0 PCMU/8000\r\na=rtpmap:8 PCMA/8000\r\na=rtpmap:13 CN/8000\r\na=rtpmap:110 telephone-event/48000\r\na=rtpmap:126 telephone-event/8000\r\na=ssrc:3871799395 cname:NOwjyuESBD34rNfe\r\na=ssrc:3871799395 msid:ca0df2c9-5aa1-44c1-90ff-2ff3c8f967fd 153812ae-5fea-4b73-a011-bf28bd7cea93\r\nm=video 54321 UDP/TLS/RTP/SAVPF 96 97 98 99 45 46\r\nc=IN IP4 203.0.113.7\r\na=rtcp:9 IN IP4 0.0.0.0\r\na=ice-ufrag:2Ojb\r\na=ice-pwd:2OjbYobPWxHS37iyfVhxHPgC\r\na=ice-options:trickle\r\na=fingerprint:sha-256 E6:55:9D:62:43:2A:17:56:AF:9D:C5:07:CF:33:76:8D:33:A8:36:0B:CD:E1:6A:99:94:52:29:A6:88:D3:23:7B\r\na=setup:actpass\r\na=mid:1\r\na=extmap:14 urn:ietf:params:rtp-hdrext:toffset\r\na=extmap:2 http://www.webrtc.org/experiments/rtp-hdrext/abs-send-time\r\na=extmap:13 urn:3gpp:video-orientation\r\na=extmap:3 http://www.ietf.org/id/draft-holmer-rmcat-transport-wide-cc-extensions-01\r\na=extmap:4 urn:ietf:params:rtp-hdrext:sdes:mid\r\na=sendrecv\r\na=msid:ca0df2c9-5aa1-44c1-90ff-2ff3c8f967fd 2396a125-6ac4-41c6-849c-931ddb8018bd\r\na=rtcp-mux\r\na=rtcp-rsize\r\na=rtpmap:96 VP8/90000\r\na=rtcp-fb:96 goog-remb\r\na=rtcp-fb:96 transport-cc\r\na=rtcp-fb:96 ccm fir\r\na=rtcp-fb:96 nack\r\na=rtcp-fb:96 nack pli\r\na=rtpmap:97 rtx/90000\r\na=fmtp:97 apt=96\r\na=rtpmap:98 VP9/90000\r\na=rtcp-fb:98 goog-remb\r\na=rtcp-fb:98 transport-cc\r\na=rtcp-fb:98 ccm fir\r\na=rtcp-fb:98 nack\r\na=rtcp-fb:98 nack pli\r\na=fmtp:98 profile-id=0\r\na=rtpmap:99 rtx/90000\r\na=fmtp:99 apt=98\r\na=rtpmap:45 AV1/90000\r\na=rtcp-fb:45 goog-remb\r\na=rtcp-fb:45 transport-cc\r\na=rtcp-fb:45 ccm fir\r\na=rtcp-fb:45 nack\r\na=rtcp-fb:45 nack pli\r\na=fmtp:45 level-idx=5;profile=0;tier=0\r\na=rtpmap:46 rtx/90000\r\na=fmtp:46 apt=45\r\na=ssrc-group:FID 3617537542 3816080402\r\na=ssrc:3617537542 cname:NOwjyuESBD34rNfe\r\na=ssrc:3617537542 msid:ca0df2c9-5aa1-44c1-90ff-2ff3c8f967fd 2396a125-6ac4-41c6-849c-931ddb8018bd\r\na=ssrc:3816080402 cname:NOwjyuESBD34rNfe\r\na=ssrc:3816080402 msid:ca0df2c9-5aa1-44c1-90ff-2ff3c8f967fd 2396a125-6ac4-41c6-849c-931ddb8018bd\r\nm=application 54321 UDP/DTLS/SCTP webrtc-datachannel\r\nc=IN IP4 203.0.113.7\r\na=ice-ufrag:2Ojb\r\na=ice-pwd:2OjbYobPWxHS37iyfVhxHPgC\r\na=ice-options:trickle\r\na=fingerprint:sha-256 E6:55:9D:62:43:2A:17:56:AF:9D:C5:07:CF:33:76:8D:33:A8:36:0B:CD:E1:6A:99:94:52:29:A6:88:D3:23:7B\r\na=setup:actpass\r\na=mid:2\r\na=sctp-port:5000\r\na=max-message-size:262144\r\n"
+    },
+    "answer": {
+      "type": "message",
+      "signer": "sha256:cx7t08OAwTJQQkZMCOr9pBMrh0KWoxuCZg_2hidYpuc",
+      "to": [
+        "sha256:4WKkeQMZpjJltEtGaMUQSQXeNJC4JCTq1CPfHTNfi3s"
+      ],
+      "id": "9AFmFFtmPBzBq1ZcMTMqqA",
+      "kind": "signal",
+      "signed": "2026-12-08T18:00:09Z",
+      "call": "-AYkRUXh6pbMABFzzhkFnQ",
+      "step": "answer",
+      "sdp": "v=0\r\no=- 3120046838619974858 2 IN IP4 127.0.0.1\r\ns=-\r\nt=0 0\r\na=group:BUNDLE 0 1 2\r\na=extmap-allow-mixed\r\na=msid-semantic: WMS e341fcc4-8893-4e25-b895-6254b5b7de15\r\nm=audio 61002 UDP/TLS/RTP/SAVPF 111 63 9 0 8 13 110 126\r\nc=IN IP4 198.51.100.23\r\na=rtcp:9 IN IP4 0.0.0.0\r\na=candidate:1467250027 1 udp 2122260223 b5f2031e-b62e-47c6-9382-87b38f83afea.local 61002 typ host generation 0 network-id 1 network-cost 10\r\na=candidate:842163049 1 udp 1686052607 198.51.100.23 61002 typ srflx raddr 0.0.0.0 rport 0 generation 0 network-id 1 network-cost 10\r\na=end-of-candidates\r\na=ice-ufrag:BmxQ\r\na=ice-pwd:hgEZ3CJaW4nqAOo6qArH8skJ\r\na=ice-options:trickle\r\na=fingerprint:sha-256 85:3A:C4:0F:F1:FE:CB:90:82:6E:A6:E3:E0:60:35:31:5A:15:FE:12:8F:68:D2:20:52:18:99:F8:3A:BF:81:19\r\na=setup:active\r\na=mid:0\r\na=extmap:1 urn:ietf:params:rtp-hdrext:ssrc-audio-level\r\na=extmap:2 http://www.webrtc.org/experiments/rtp-hdrext/abs-send-time\r\na=extmap:3 http://www.ietf.org/id/draft-holmer-rmcat-transport-wide-cc-extensions-01\r\na=extmap:4 urn:ietf:params:rtp-hdrext:sdes:mid\r\na=sendrecv\r\na=msid:e341fcc4-8893-4e25-b895-6254b5b7de15 91855ace-33ec-4bbb-8db6-73546dd7be3c\r\na=rtcp-mux\r\na=rtcp-rsize\r\na=rtpmap:111 opus/48000/2\r\na=rtcp-fb:111 transport-cc\r\na=fmtp:111 minptime=10;useinbandfec=1\r\na=rtpmap:63 red/48000/2\r\na=fmtp:63 111/111\r\na=rtpmap:9 G722/8000\r\na=rtpmap:0 PCMU/8000\r\na=rtpmap:8 PCMA/8000\r\na=rtpmap:13 CN/8000\r\na=rtpmap:110 telephone-event/48000\r\na=rtpmap:126 telephone-event/8000\r\na=ssrc:410491717 cname:BXrHRZLzUHGX0KHt\r\na=ssrc:410491717 msid:e341fcc4-8893-4e25-b895-6254b5b7de15 91855ace-33ec-4bbb-8db6-73546dd7be3c\r\nm=video 61002 UDP/TLS/RTP/SAVPF 96 97 98 99 45 46\r\nc=IN IP4 198.51.100.23\r\na=rtcp:9 IN IP4 0.0.0.0\r\na=ice-ufrag:BmxQ\r\na=ice-pwd:hgEZ3CJaW4nqAOo6qArH8skJ\r\na=ice-options:trickle\r\na=fingerprint:sha-256 85:3A:C4:0F:F1:FE:CB:90:82:6E:A6:E3:E0:60:35:31:5A:15:FE:12:8F:68:D2:20:52:18:99:F8:3A:BF:81:19\r\na=setup:active\r\na=mid:1\r\na=extmap:14 urn:ietf:params:rtp-hdrext:toffset\r\na=extmap:2 http://www.webrtc.org/experiments/rtp-hdrext/abs-send-time\r\na=extmap:13 urn:3gpp:video-orientation\r\na=extmap:3 http://www.ietf.org/id/draft-holmer-rmcat-transport-wide-cc-extensions-01\r\na=extmap:4 urn:ietf:params:rtp-hdrext:sdes:mid\r\na=sendrecv\r\na=msid:e341fcc4-8893-4e25-b895-6254b5b7de15 51cc8534-e74a-4cc7-91b9-4c3ae969b5c8\r\na=rtcp-mux\r\na=rtcp-rsize\r\na=rtpmap:96 VP8/90000\r\na=rtcp-fb:96 goog-remb\r\na=rtcp-fb:96 transport-cc\r\na=rtcp-fb:96 ccm fir\r\na=rtcp-fb:96 nack\r\na=rtcp-fb:96 nack pli\r\na=rtpmap:97 rtx/90000\r\na=fmtp:97 apt=96\r\na=rtpmap:98 VP9/90000\r\na=rtcp-fb:98 goog-remb\r\na=rtcp-fb:98 transport-cc\r\na=rtcp-fb:98 ccm fir\r\na=rtcp-fb:98 nack\r\na=rtcp-fb:98 nack pli\r\na=fmtp:98 profile-id=0\r\na=rtpmap:99 rtx/90000\r\na=fmtp:99 apt=98\r\na=rtpmap:45 AV1/90000\r\na=rtcp-fb:45 goog-remb\r\na=rtcp-fb:45 transport-cc\r\na=rtcp-fb:45 ccm fir\r\na=rtcp-fb:45 nack\r\na=rtcp-fb:45 nack pli\r\na=fmtp:45 level-idx=5;profile=0;tier=0\r\na=rtpmap:46 rtx/90000\r\na=fmtp:46 apt=45\r\na=ssrc-group:FID 2864434397 4022250974\r\na=ssrc:2864434397 cname:BXrHRZLzUHGX0KHt\r\na=ssrc:2864434397 msid:e341fcc4-8893-4e25-b895-6254b5b7de15 51cc8534-e74a-4cc7-91b9-4c3ae969b5c8\r\na=ssrc:4022250974 cname:BXrHRZLzUHGX0KHt\r\na=ssrc:4022250974 msid:e341fcc4-8893-4e25-b895-6254b5b7de15 51cc8534-e74a-4cc7-91b9-4c3ae969b5c8\r\nm=application 61002 UDP/DTLS/SCTP webrtc-datachannel\r\nc=IN IP4 198.51.100.23\r\na=ice-ufrag:BmxQ\r\na=ice-pwd:hgEZ3CJaW4nqAOo6qArH8skJ\r\na=ice-options:trickle\r\na=fingerprint:sha-256 85:3A:C4:0F:F1:FE:CB:90:82:6E:A6:E3:E0:60:35:31:5A:15:FE:12:8F:68:D2:20:52:18:99:F8:3A:BF:81:19\r\na=setup:active\r\na=mid:2\r\na=sctp-port:5000\r\na=max-message-size:262144\r\n"
+    },
+    "hangup": {
+      "type": "message",
+      "signer": "sha256:4WKkeQMZpjJltEtGaMUQSQXeNJC4JCTq1CPfHTNfi3s",
+      "to": [
+        "sha256:cx7t08OAwTJQQkZMCOr9pBMrh0KWoxuCZg_2hidYpuc"
+      ],
+      "id": "JAm0YKZxOmrIzHfSswn2ng",
+      "kind": "signal",
+      "signed": "2026-12-08T18:04:21Z",
+      "call": "-AYkRUXh6pbMABFzzhkFnQ",
+      "step": "hangup",
+      "seconds": 250
+    },
+    "data-offer": {
+      "type": "message",
+      "signer": "sha256:cx7t08OAwTJQQkZMCOr9pBMrh0KWoxuCZg_2hidYpuc",
+      "to": [
+        "sha256:4WKkeQMZpjJltEtGaMUQSQXeNJC4JCTq1CPfHTNfi3s"
+      ],
+      "id": "u-m0wSsC0BYkYj-pGGlG2w",
+      "kind": "signal",
+      "signed": "2026-12-08T19:30:00Z",
+      "call": "RhgBTleDCy3I_Wnqw4M5FA",
+      "step": "offer",
+      "media": [
+        "data"
+      ],
+      "sdp": "v=0\r\no=- 1173481169112907445 2 IN IP4 127.0.0.1\r\ns=-\r\nt=0 0\r\na=group:BUNDLE 0\r\na=extmap-allow-mixed\r\na=msid-semantic: WMS\r\nm=application 61010 UDP/DTLS/SCTP webrtc-datachannel\r\nc=IN IP4 198.51.100.23\r\na=candidate:2779465311 1 udp 2122260223 600f3662-5f55-454b-89f1-df7a5d4382e4.local 61010 typ host generation 0 network-id 1 network-cost 10\r\na=candidate:3346012453 1 udp 1686052607 198.51.100.23 61010 typ srflx raddr 0.0.0.0 rport 0 generation 0 network-id 1 network-cost 10\r\na=end-of-candidates\r\na=ice-ufrag:WVMc\r\na=ice-pwd:trysCVIp6iZdq6Noe2cVSNjc\r\na=ice-options:trickle\r\na=fingerprint:sha-256 85:3A:C4:0F:F1:FE:CB:90:82:6E:A6:E3:E0:60:35:31:5A:15:FE:12:8F:68:D2:20:52:18:99:F8:3A:BF:81:19\r\na=setup:actpass\r\na=mid:0\r\na=sctp-port:5000\r\na=max-message-size:262144\r\n"
+    },
+    "data-answer": {
+      "type": "message",
+      "signer": "sha256:4WKkeQMZpjJltEtGaMUQSQXeNJC4JCTq1CPfHTNfi3s",
+      "to": [
+        "sha256:cx7t08OAwTJQQkZMCOr9pBMrh0KWoxuCZg_2hidYpuc"
+      ],
+      "id": "yNQvTR1NgM_QH2Du9j6b2g",
+      "kind": "signal",
+      "signed": "2026-12-08T19:30:05Z",
+      "call": "RhgBTleDCy3I_Wnqw4M5FA",
+      "step": "answer",
+      "sdp": "v=0\r\no=- 1648599307860449979 2 IN IP4 127.0.0.1\r\ns=-\r\nt=0 0\r\na=group:BUNDLE 0\r\na=extmap-allow-mixed\r\na=msid-semantic: WMS\r\nm=application 54330 UDP/DTLS/SCTP webrtc-datachannel\r\nc=IN IP4 203.0.113.7\r\na=candidate:2779465311 1 udp 2122260223 3f86ed92-8a78-41ed-884c-1051b81f6bd5.local 54330 typ host generation 0 network-id 1 network-cost 10\r\na=candidate:3346012453 1 udp 1686052607 203.0.113.7 54330 typ srflx raddr 0.0.0.0 rport 0 generation 0 network-id 1 network-cost 10\r\na=end-of-candidates\r\na=ice-ufrag:TvdF\r\na=ice-pwd:kb5W7OUP2gatkgishp0Dcbey\r\na=ice-options:trickle\r\na=fingerprint:sha-256 E6:55:9D:62:43:2A:17:56:AF:9D:C5:07:CF:33:76:8D:33:A8:36:0B:CD:E1:6A:99:94:52:29:A6:88:D3:23:7B\r\na=setup:active\r\na=mid:0\r\na=sctp-port:5000\r\na=max-message-size:262144\r\n"
+    },
+    "reply": {
+      "type": "message",
+      "signer": "sha256:cx7t08OAwTJQQkZMCOr9pBMrh0KWoxuCZg_2hidYpuc",
+      "to": [
+        "sha256:4WKkeQMZpjJltEtGaMUQSQXeNJC4JCTq1CPfHTNfi3s"
+      ],
+      "id": "Bq3i-Ja7FSkwmkImcrcR4A",
+      "kind": "reply",
+      "signed": "2026-12-08T18:02:00Z",
+      "replies": "zDpb5KnmVgtT1y359XKiJQ",
+      "properties": {
+        "adr": [
+          {
+            "type": [
+              "h-adr"
+            ],
+            "properties": {
+              "street-address": [
+                "1 Main Street"
+              ],
+              "locality": [
+                "Springfield"
+              ],
+              "region": [
+                "IL"
+              ],
+              "postal-code": [
+                "62701"
+              ],
+              "country-name": [
+                "USA"
+              ]
+            },
+            "value": "1 Main Street, Springfield, IL, 62701, USA"
+          }
+        ],
+        "tel": [
+          "+15555550100"
+        ]
+      }
+    },
+    "request": {
+      "type": "message",
+      "signer": "sha256:4WKkeQMZpjJltEtGaMUQSQXeNJC4JCTq1CPfHTNfi3s",
+      "to": [
+        "sha256:cx7t08OAwTJQQkZMCOr9pBMrh0KWoxuCZg_2hidYpuc"
+      ],
+      "id": "zDpb5KnmVgtT1y359XKiJQ",
+      "kind": "request",
+      "signed": "2026-12-07T15:00:00Z",
+      "fields": [
+        "adr",
+        "tel"
+      ],
+      "text": "Where should the engineer go, and what number should he call?"
+    }
+  },
+  "jws": {
+    "reply": "eyJhbGciOiJFZERTQSIsImtpZCI6InNoYTI1NjpkdUkwbFQzRE1fQ0lXUXQ3LVk0YlRYRnBTUWRUa19nZEQxZThOZm1RUVpnIn0.eyJ0eXBlIjoibWVzc2FnZSIsInNpZ25lciI6InNoYTI1NjpjeDd0MDhPQXdUSlFRa1pNQ09yOXBCTXJoMEtXb3h1Q1pnXzJoaWRZcHVjIiwidG8iOlsic2hhMjU2OjRXS2tlUU1acGpKbHRFdEdhTVVRU1FYZU5KQzRKQ1RxMUNQZkhUTmZpM3MiXSwiaWQiOiJCcTNpLUphN0ZTa3dta0ltY3JjUjRBIiwia2luZCI6InJlcGx5Iiwic2lnbmVkIjoiMjAyNi0xMi0wOFQxODowMjowMFoiLCJyZXBsaWVzIjoiekRwYjVLbm1WZ3RUMXkzNTlYS2lKUSIsInByb3BlcnRpZXMiOnsiYWRyIjpbeyJ0eXBlIjpbImgtYWRyIl0sInByb3BlcnRpZXMiOnsic3RyZWV0LWFkZHJlc3MiOlsiMSBNYWluIFN0cmVldCJdLCJsb2NhbGl0eSI6WyJTcHJpbmdmaWVsZCJdLCJyZWdpb24iOlsiSUwiXSwicG9zdGFsLWNvZGUiOlsiNjI3MDEiXSwiY291bnRyeS1uYW1lIjpbIlVTQSJdfSwidmFsdWUiOiIxIE1haW4gU3RyZWV0LCBTcHJpbmdmaWVsZCwgSUwsIDYyNzAxLCBVU0EifV0sInRlbCI6WyIrMTU1NTU1NTAxMDAiXX19.XY9D8OR-9LA07sgNCpIhnULX37kCREv_8xq5t-ekMfeRVCeIrDNjcV2UfWGrUhou-JBY1GSasMIsuXvWLklqDw"
+  },
+  "posts": {
+    "offer": {
+      "id": "0oxTSU8xYCb68g6NzZDDbQ",
+      "kind": "signal",
+      "urgency": "interrupt",
+      "sealed": {
+        "type": "sealed",
+        "head": "X25519-HKDF-SHA256-AES-128-GCM",
+        "to": [
+          {
+            "kid": "sha256:duI0lT3DM_CIWQt7-Y4bTXFpSQdTk_gdD1e8NfmQQZg",
+            "enc": "22njAAXuhg3XYRs9Ney3EoNRihA2y5WmWdSXSITpu1s",
+            "key": "a3vhQA_zQdBQbo0aeZP0a6JbecUjw_VqZd-NgJKBBxM"
+          },
+          {
+            "kid": "sha256:W3uuV8UDDGRW38DD6uMXCXch1rPFFs4nbhBgjYb3sW8",
+            "enc": "Z1vQwkcM9-7k-uOcfV825AALzfv8IM3DmZQlIrWILyw",
+            "key": "vor7pPrGEx1g6ttTaf0_VAT3Hopsho38LxIEMY8yvck"
+          },
+          {
+            "kid": "sha256:0Canoz01TJ_rOZhYNlp7AftmuF18euV70HH9CqqZlbU",
+            "enc": "bO2Sd-sRQrAdUwxKiSVXNHOhTJGTc-OsxwrCx_MHk0w",
+            "key": "8zkCklRyzhYW1sWH7krsZmHFGMfn-YqmKqaamjahygY"
+          }
+        ],
+        "iv": "I7Rczgp1oCAylOQB",
+        "ct": "IW0xcT8j_AnmpLZTpbMD3QKnzeHWzr42ndkYlW17Ce5VhfwkrIVwllSlQ8lV9RRk4cH9chvTmApKgMDH3b3APfgU3jy-EGuWOKhpd2HcnG76FZpQIQb3lLa-hqNo429K9IKlrrEvUNLs52Zx5JkSso4ZR8slnOYJLQTffg1OWxJ4snhp7FVWMlle3LC7S9pnK4CVS6Mr6tVl6Iom7iwdEQaKUL_kvXs4SZatm9Ip0vIm61jSjwrPvPHR2sL3X63i5I6wLzkGejH_qVV7EObnZKh99rvLI-Mr0PxxBL_-R9ILZ3nQ2wupuFUYUgZQBt38FBKHqqzk9vs2gZbo_8vR4aZChzhseD1XoB9YVVHyQ4sUltX2-WAWIHtaQNu6v5LZJ0K3wBYaAwURmgn1Da8WwI4BZ6dc8noguIOxkR0LcQ6vMmQBzwuGLNEsy9FHAOW_78WVzvd192hiSnQ1o0pulngEAePoFUEDy9o2a0Zv5gsl8LTAFFi2mdowqhC5FomrtY9blclAw09RgqCf9hk11i0apoON_Yv9_jeI-TpUsi7LURVhrdJ0W5rbQi6gS9SEo3wIWujsML8TNjW4IZBkX4UijiS9VCTBB642SiuX8AvObMx43MnQrJD3gsO6rf3qj-Nd_X1SwLZVV8tFESj-XkcEsp5r7D1gOdocBqQYmdr5jvhhv9JXnrlS-A_MQ_JXtmuuY46Jbmge6dXRUBPBFNF086Ns8erteFHVvMiKdqagJ7KZ3Q9IUy8Ykz3U1Y8xPFHj1Oq7ilObV3ey7nmOdmz_w6cqeEvnaIe7OOX6UFAOTBAJCgMgawxGSUCUa6ZfIyCpnLMLhf72B8zR8QNnQZqa3sJ9Ih6i_-Ek2At3UY_PaCnBCT4-hIJFYYPkpObCNXlqSgVdMIRpTZrjiyHm5LDBRgf2OZBK_0smPLi20R75MIXHa0TvLQx6OPyHDvyCyM3jV278dw_r7xGMeJvaYtGfoPobGXa7h7UH4KGHpfC7TXCRl5dB6KCYZFQvC-9PWe4CS3TYLMI8q0bUs7b9w7-vfpecka2zCk05zl69MgurN7YFt8mgKffit4RLdIHFyNvPPW69pCiPpoUPiI84XphaMvLEZBtzjrnsvKTjzxKaLYmKac2-sfKykc7CmsGx0idqVJKJEwJf0V8gGVS-G_DyVka2M0G2Wta8nmQAuJoLtQ9-MO8KQ_qoEq9KND14dZi_yLiGZ169l4e8A0ggZf-4eKnRWhOHH5Wf5LTSfWz4Q1w0t83cQqzu3LU2tP9uuo8o8F_5i4CInFx5ugYUYnJBcasNhW00aJCIQkd1V1wcMpx1oX8579GpfgeOuQqSnnAW2RE1H3DSF8E0d65OFsJkOdUbVnJ0BipA8GLo7Igx47tZ_8mbm1vucauxQ2eUQrkceclbA1noLJS1Q486NL0ZgcDB5cySTAofNOZN2zExXBkpuIJ0iiNmPn0L4NR_r-ANkfIOjPlJh4iiEKDvzJLNop3KoXpoK2qLY14fleaqIMMt5p8PDd8dYo_A0xLh4PG9MxqQLw1xiVgl6EA77euwRGdXu5CLWDnUaZgsL3fmT85thp51BHHVU-fSQMJA9Nd1CjSylnyn5xFiGU9Tg_mQkiHbverNkPuaSk1BATSIpT5uTtqCxA0ZvuaujsygyJtMRSJv-wh0kVH4nKTIP_kFGSOC34deDG8RZeaK-X08HGfOouk-LHgOA4McwKdLH1A1rSxFPgpDrWsIjY4By1oYPu5sbz6eCDWPyMVCnq-rs6CJCJmGzczaAIrvmIPvJWhbUBeGK8zIpJPPHhidUIYTQgcCUFoA6V8qPLbIomJxAiAHVLZ4qLnuugv2On3w65K7DPOFt4WQfdQUmpDTl9SewxUpqmmE23NlwMXvLIDoOFAeh3hVs1KVEGlyIi1AIheoHlqdBx46VNMmauLn2TlcAUDuDP22vK4K6DHP1zzLuJhW39RYTculzilvek9UU4tRxPcDYGtAn6EEzyHQHSRjrbOHPddbi7-M5PZt6HEUauUnPPXLyQ1TedSxsUpQN7yL2YnP-8sdMFcTOUK63FmYaTPNf-RLYFjvzAJ01CP8S5Q-NVo7wEAUXCs-jA7OsKaC6-5ah97pJIMUbKy4dDyaMdGFVBvh_N5DVl3w1KnxejxiGlZpj0eDd4-holY3ymyRzqyUSMw_I8f4HZ3DFbR6Hbta0SnQy5ZGiHBMx9FNu3FUuS2kWTt3kPQ9Up5FcFiLboxJbpvlS6JKrvDPW7s_5hDYM7fVephsAo2T9tXIchVOyEjdNpRBzUwGL-mNKMnCL0FKO2KPOUnzAo9ot_baXWszj5et6EjXt2zlrznidI0ZVWR-U0dLN0FRQUT_s88TI9KUD9tADd923nwRfwnIpHGm_6-n03EqFHufAoHi_DlLzmZ8AeJrXhxy92PxdA17aCnj1ebZN-5d9TOjg4Aedr1CvGzJpPmXQaxg7MHUahSh_dR_NRkR4vSAKnw9kZS1EzqtFbLtrJB0KDUJE-IwZKEy_7GA-tIcKalODwzc3YZStMMXuMGpRD_ct7M7ayHmvuYxuDJXQ0KYENpnar94Teel4deyK3LrKDTnEafUaXhivPSAjvLMLuxhFyYKYnhul4ypR1dLaCkCinuQ0JRtEuHAAS1cBx8M_bD8rJMn0VJV8QrGLuoHkIOJpj3Lq4TvZk7bOYa2n3bgfPkZFo2IK3ivCEc6RzbbfoPcjfDV7MH9uJxtwr1jyP7yCiPvhJntSRVVCTSfGEwkeq--E0rNFvoWqsyqi92MG3nf7BTM5oaaZt0_r5YObzGcBv6W1IXNuHOeAOghaK7uiwDeS--DMbdcfyh0eEHAenpKkChiDDGoYK16U6gmWaHfy2dj5pnt0XI8zP-5sN2Ap686G-MJ9kw-evVE5v3W_M5doK-mXvozvIdbs3YxJRo9tv4vyMwpP_urg9Cq-8SnCEfYYwZHvm-hO8KZVrNgUQRw6dF3Qn-rOC9FOA3FThloMniWGrw2EiDabmY9a1etzAydEAszs3G6NhCgRy_FrHbAKIjh5ZBkSbZAsFdUzTqQWI6hQUvhDI4QEArb_PMPzuiecK4fKyRs0xhQFwo-K-58xpwMug_esv0D-gs_xugHqWPSzbM7f2BlxTPgssqOsMfkJxxYKNsccgprlNSAlN8x9R4sF8q04XuQVNeMQS02Lve9R31hXanAHtOL4OT1CU2gSdNqHeUM4HBr8cKMIhmneejV2_QffZynuh76_Hr3T4ivJk52RjDmqsnja0BjygHM6son-kemfQFPtFoNeEzk1pBsb96NK_alDKqM9S1zSEngFLj7qc4cof9pCG2fTOsTaODkRbJu5jFNuAxuOWXXhz4SSkO9Zp__MXV1hQjwiNcq1AA7qBE0Bchu2m84bXLUJS7sHzR-Sus3mRk1IeOxxOfZ3RErHCiiaVS7pOwJrNyWYEpH7l-NOnJjqMEuR6AXgYzXLJdIgbpaCpPUFatgiiq0-j6kqQX2bATd6wZoBwvZTENvgOK8ove9LEye_NDqte3m8xBGLdSJ8eWzr3Nd7cNKcxJcp2mEimpMUSCOTOjBQcTtKEtDELBlnM-ujiZigR2artW1dhMkLB4n9MmaY6xxjNVJspbGn67EPf0adOw_VVr3CJZMNw6Et-wIDUjnKD9u59SPMuNGHrHmCl9q6fd65IogNO89TskzDNH1DiWtOKQdHEGteJKzRnK4dY7y6-6mE6xST5Al_OEW5X8u_2We9MlFEFmA1IwVR8KCPTWZXM9qrYQyelQxTjKmcaC6ct_YadhJ83D9I2Jtx5XZySgZgMmDKvya54Jou8qRPc9MScVNnpSAEhh-HUK74cs7Y0q_z1p0SGgEgNRO9uLWM4ZLMuGKWNvfAPixdAXSGoCiHR5ThF8hHtZXHJ1YYZqaC-xKvE_TQ8pwdX2lZT5uNuQbB2W40JCZfEo4xzUlkv0joYgJPADryYWOt6-_cNb1hxE8l0kdf1_n9egBtEI1JfVwK_qJ-6z_TT-zbbDazCH3zbHtAie_lL4Cje7GY3GmFON7l3kpYUtM9oNz1fcj0-iSJF6XIOZBdMlz8a_6QzePV8xTuy5fXEXR6nmXY554-bQisqioyRSgPhko2Fxqhqsk1NgrKw2eSHTnfbkBv3fsgjEWa1QSRqHoYmcuhpdDPtyDi2dMxJkv_Vb1LfwFcJjZGUTTo19axjg_vMi2O8Od6nvvAbBAbcjHMrnsvyA-LmZsN_a8c1goHpaO8ZPd1Hry9Qwyylwt-JL_ezeIJe3I3LgiYPm7XHh7sMOWPi0W3ER1kS5mJvD5fchIIwCXEeMk3oH0AKBXQzGTb7hkDKY0yYrorxENxcfHdm6xhREoUr4jkeiOwLK-XsP72G-pDjHtoSmlKXgJpWO8xwLi6JnbXIpZPlbTjPedfT-Y_wNaVrtllnjK50306m1sZUkU2rjYRJm1gP010zHYQbOyCaB5ahAZmUc2gsaye564Yf82xGm9ykppSrEG1L1biI3qENOrhbQ6xiynQYrmkyL3Kk0-Kv_8ZnjZu1SxFkolk3vmuMgrX7gP4Bl_ZE6JXNc8Srfbh3kv8nbi9NtKTaVa8W8TDoSxGR9ZOgOH-AqmLf8AodnLmISC_IMQugTdaUXBk6lBH6_JmTMLR7zif0l2TvwoQYb9l-I2cxLrKEza3OmV1JAV2E8ZYqf67DMZlBOi6__Vv1oqI8FXq_qntHccg1vqgcysJlOVrFxgbMjpWmE9qTr-01vp4zhbWto0hb43zOI71hMLHhIvvM1r4h3zay8H8gpEZRv4AMegWnZjurOGeZzzht2IK1gQmU914mSwQgKgAaf1i_dJqHTqS5wA1GWO1CTyusLGI9-ogaEpY4z3s_H42cooWtWQ1GtKTblo9l7ogDjh7A9HPPGMA5jIBC2L5A4IfzYY_gh-AdbaxEa0TzZh4CzC7LS5zK-ZpNsyGVKcKyPnhCeuVRCRKk9S5xPaMumW0RrXNg1Pi_M96QO-FL_fU4Sn-_97PDI5mWR8pmm-PqHAvZI4xTcN7Mhf1ROJSZ9_hxzymu31sGYTvi9gW4TgK7wHzFQ61n9QrxJWWMQlX22mZxJCIS1mCOGNA5aQFNuBppyRyeFnoV6d4cQfkipqDXOJ-O79ACthieL6f0jDJOssott0jxpNuLxYYvIFZCTHMEH9dQn6QmqMJRkv8gmLTiGb-WAmfHhj2CNiOlqd3RjolnlxLnGde3oEotTv1hLyEyAOAZyOlP1qLZ4Q9zdwBcKsWY4qOAZjdnI9EHSvra55k1WYCSzKNtM4DDNCcn12Q3LIBbD2dMWIpf7cg_iEUHu6bNSkstm6MFhQLi2RZiGFpoPePOBF1xiyyeWrfiHzTfX1d2n1QpET9f9CqxL4jR-U3cNe_bW3LIRs77mp8LHvqF-nqlsmHcp7Is1pdsZBwmwQfZcF88RkJgnJLe_idz0WADElSObr0-SIcSZYHp2zFBwbB4RipNLrZlQwpnWIyEuO3Ap6MaQAjjR3Q1d9ypNFQLe-4KnWBAQ7CGuZKD0D1eGNbQsB4tQ8xFeoMXwsxWjqY-RKhQPwagJ_NclbvGVh0zfAavqO8hIsC1dqztOi-iWo7-_9kTS309pslOq8vg7HpSd0ZypPn9BQD-hhMQEPAIqnLNm1p9T-woj46hLF-EWvoA_QqHwFu2SwJZNjA0JvSSRS_14z_o-gcZObWASv9bEnQaIGTF0ijJkuiQpsfvCoi0kiZ43ttJYQGFIW7TXM1BqqKciruWr97aPIiajgUgzqgVSbYi2O-ZQpe25orx8QjSMV2pJrzYU_zJmAs7FWdbyH5F1hSUMY7HzKpmZPiog5BesE_k31EVxNqlCJz8fdFFRHAyuwm_PKy1Wb05zGO4tQC7BvcS6YB7ihTBAwFp3rnEUXlbI9F1JNboROzyvCvU94x_aGG8ExxOu0J0IYjDb6oVuSSxhu2n1AfPzzuxAnYhRo15e40d4OFjqeTNaQZ96XW9na78Or4RgulwOso8oiMuwBxMZsHQk9RzAX1nRfXuw6ZdJHOMKsco5bDGMBLawL-em0w9Cp1yEgH-Md_vAnyi35kk2wNr0DX_eIoJmQ3rb1t8i9yOdN3Rq18mNW_xkmjaqFbPjbLoZUAN1PwqxqpTWyhmDb1mQ3FrMpxA52zgKrJ0JH68uO0Phou6zLS_rT-1kxuJk7g_gGM3CjthVtIh8mAk1EGZJGqHu11m-Z02WJ08Nl02jYJy6n_LSkO3kItwf83N-egHZUdAmbKZH102SFNeRzwV_f2lpCRA2qpiDGzF8WOVWqFEPWI9vLeaUG3KNw9Ojc7Vty7g2XbGP_Or3s_wdk2cWTWS84Zi8U4nrGmg2kn2ppZciWUNlcex_fEtKhdVaqvcRey9LM-Ordpl8nnFbj3yo25HFJ9NjmIQps7dcZ6G6lqz5i63tqyl84Fkzs2-ilP3_NAPlllP7yIeFlOg_p5NfxzvoPROy22KpP19r4dERrQxSqP_3QkovkcmqTmDfIGCdDiz5PaWwH0toSNUgy-d7gc59spy4HSBw3cj1tS7Uovc-pBy4queACUAqyUO3KsziZlO4qmIHNjuB9K8eEc5Q7bZJdq233cOjv1RyAazlpBOYW7-IQBqIJ0WO6vs5ciRIvYws576W643iEmTdmwALDIJwGnJVrrS-uNxmZN7fgjb6A2G5tw63jbwm2qhZ-WN6_06AatzjH0IqgQhc4EuLE2XQlZ7EPHgFR_G6QYh17k7N9BIo3U6GDrc5vsXpa5Dfknu5EcNEkFn8u0k-7fwliK5uDtxMD-HnSD-stfS8n6BamiRWJK6KO7sq25V2Nf61H5r2u5to-i3_iwQBH_7ATPx_sH_uUmVgvu1K9nXr8Y2KklCzuhF69zjBX0fwadpLl1I1nJQo9bVwpEtiw5wPlOCU2eQrsAhip4hSxkHXGi2faIKgHsC-AS-hQE2Dwx8ePWE-gDyaJpkcrv-ZNa8QPpBfHhBi-9oFOwtdRQd1eG77HQPNTRZYy6nq2FhEB3OlkJzaC7bPHK-V1fijVTWdTOH1MIaHnvzju5Mk4aDLov4cG_K3ptuTG0m0TuzbuiPPQZ2723S_OMPhBRsNImVhSDlB3vmHQYp_Bn4SYo4Qrh2kFGvUk9tpqYwRV6Bzhi_UfEEC-ZahDkqysc06U2O-MrZTxEqDFyHI0e1TDcJhbsKEh-u9r8UH56uQ__PUjbVXbmf8oCoOCO46cO91IZMWbJlBS4xY1Rgoyp1lPWGJ5VJXoFwtBdnOeEkddjqdfWdUgqsz9-MwA286hPnva5v9AnLheS3OxMaewZsI6GOONvoFkcOie8ifVS6PBDCciVmlFy6BkmojwMaGsxDUBi8vtRO85dZoFjmKSilfmkZakVQlASkVxIZLAgOTIQof1Axfqk-mF_mg8HfO8nb6UcGYYYsQxGkD9P3QfNTwoTLjHG8IyggJ41W1TltkOuoh5h5I6l6ED4PS-XvexuxXDXRIzrkr0S2E_UNGbc3__ULSSB4TKYjPgA3lZriHjzleR5SwXA6nGjGb1PQ"
+      }
+    },
+    "answer": {
+      "id": "9AFmFFtmPBzBq1ZcMTMqqA",
+      "kind": "signal",
+      "urgency": "hold",
+      "sealed": {
+        "type": "sealed",
+        "head": "X25519-HKDF-SHA256-AES-128-GCM",
+        "to": [
+          {
+            "kid": "sha256:0Canoz01TJ_rOZhYNlp7AftmuF18euV70HH9CqqZlbU",
+            "enc": "QyJ-ftvcZwc1EjP6ptQXA9-y63wZ9NiSu-_jBP-FQnw",
+            "key": "xcWFyIQVZ-NcA6mssvcje2d-NPiC7Ie59Eu1hogijQA"
+          },
+          {
+            "kid": "sha256:duI0lT3DM_CIWQt7-Y4bTXFpSQdTk_gdD1e8NfmQQZg",
+            "enc": "kyApWGZBRQXq9FaSYpwWq0rTfmwLPhJdosUKkrGo1mw",
+            "key": "ijRKsyZTFv9qbvSv6ZT17Wi0BtLjUf3RauehNOpyurs"
+          },
+          {
+            "kid": "sha256:W3uuV8UDDGRW38DD6uMXCXch1rPFFs4nbhBgjYb3sW8",
+            "enc": "tmHOGtUolcAhZrnoRA1NxFhkFCVfDSooVE0u8GZpank",
+            "key": "LIk0YQR54Xvi4b9ovKLEneNEPqJs1mT58I80sxMJukU"
+          }
+        ],
+        "iv": "2j_S2rV75NLnKnFV",
+        "ct": "0two3ClwHxifJshqZML0QD55xvGSDQx9jot4lOdsvv-OAHGUD1Q2ex7WGNUQhlcQU9MAfLdHZJrlN1yYZ9F4PMx0Afq8zOHYWpwuw1vaqiJtjrceK6z69tyJ_wsdLVUj8kPPw6OjCxYxRg2XJORJzFh6_mog4YocDQY2Ff9_1xdK4VeGLa0eKzLPV5KB7b15mEAgP2Bl-s0_ABjMr9wagYRSfqPhNLusjb8hPG5gLe-w6Ta0AAHw-2taAHlud1TndQDTorWl6drS4esWf_Swyq3IyLOMqyK9ki77j1_RT32Mn62s6pqe2Dhvtsd2MoXB8w6TI3k31nWxHKHFZ0NfOSeA0LKOrNmG960NbHHmjdWKpYfHe3Z7K2UBLH-pu2VC3m630HCUEFm9M5BBmCmhBcR-oKJmN-YQpTxhby8uH0iasmPhWcESees-zO6h1huv0cXE1sCwYcfK9RXElHpoBe39wzLG-YWuOeDlJOyHPupNP1RnBChsDTF2idiQzdZVUDlrsK5cObslzInn2HGQiYNgvzUR5Wj_aTi7Zrnx-ZMiaKDLcKHAjjrkLoTzA4tJ_FaMMkFodsOZl1qmdx69Ky5q2Rhqx3aQL_DWtD0oucWlahwPvWXAaSxB2d4GzqpA0G4ptjFWG6eKkvr95PTmIkJKVKpNcrHQyfYGrh1HxcjXl3D75_YrP7qqU4JW2UOLbv1qkhNTno_OoR_rL5gWxH7W-GdTW-ueQ1cu1v8vo2jFEy4XfUeWUjpXqVP2FMn5Qvvb7k9FhIRtOCeo8BZPoyZkcbou_9B90OXBu7hnwq-hhpS_2Y2xpodSp7RvwS0EhdMQlyIJ-uEIdmuAcQYGivsSC8Xe_vRpR_P1lpcpE403Q-yyafRG5DZkthcpI_1NKnu2tPg4QV6LXtxnp0rl0l1cMtzBq1yfO0vlmLbnJJ85hJYZpoK2ZpYYRMoukbsaBTjNhR4qriDfuG5x0CgXJWoQ8YLkK78fDDnfLLkeYJzc6gsotSyWee20pPpiMNkfCSho6dgx0KLrCoTIvNP8zUYbQu3qm6O9zlCfy5ovSNJbddkLHFcOTyznqDEYmOEYSbEHZPgIC_7EOeIWUqyCkfNjBnAoP1aiAwgBe8GzXIXVkdfYVTzp1-xi3bBvCB6-fx1foibxyinTskUQ1WKSSkg52kONpneDofX3nmoNklEKdn9mCQ2m1YARZSOxJM_Gw2XKoytGcK2VqHZJD7YSkQA90jrX7fGRX4kyCbPLnXgrNxvg4Fr7NMl8er9QPPQ15uo-OfXW1HcikvyMs8tAHmSo3oW0UNGyR_6238JyQMGqYH-XfAUYtvbuSLWBLvj-cXGoM9bhKgFJkgxv1ZmKV1x190i5VrW5ecv0jHqpKYkw7Oe6_xEB5n68o2iWQckApROyeEB-faEto3fxgbGUruY0WRvIFWgWMgXHEvHZEZahRK7kf-W7vSqnNNjH7XzoxlWJ1y4x2lmJhgRjuZUMyUGoCU3GCUU8otZOu5xt8scT2dqZh6nYdX4jaXK0U3arsaO6cBzvwnQmGj6XZDCv7j2ztux2xFlo_OskRAxHwPgOYi0nXn8TR2_cyWNIo4s-MwYIXSHSO4G5iPnkfOG8tA8r-OL6rieIU1okpEFGMNVpmzZeZtMrWTM0IZFkGl-QFQpPWTysdxk595S6jZu9vyB6980DMvWtSCIL5nwMt3GxgTvo8zy4nDlNloMIjlYKfBMelcm8paKZUQs-wcPWRwvxe_o_2bzj0HlTNcgQMD88JTNcqntxHTuzGklhfXQKhjG5bN0SP-bzG2uuaqaMIHFTzcdr-frvuxcQB7B5vORKQ59oySK2HQOWf2N_z73OP_EaqdbSwzy6lph2YqUEDzMgZT63IKeap_7h_ZLDLTI1KbGfqlSihFS4Gnn59hby2ZYJuT3O_nMTqeLyFbypqNV2gv7IM9othfR_LNJ7I5agINnRCbAn1U4A8YeprXUtqQEpxiL1-hnwDWGwiRyGjpg1oQteMvga1VzC6Gx6aQy9RfqMC8QBs4Sip7u-QlhbiUf6Kc4W73kUanJ6tZf3EUEiRwPt8S2uCgTEsxes7sywk145A5R1_71MDN7sAMmsLsFRDJ7vCmuMFKyD-93gSUTFiFJGnhT4JzvdGLfYKdXK5fuAIITGgw5Q_1ds7zbxTmlDOcm89dIsrdsl1CGlTMV78UhZYMg9MmH-XnnFdccjs16CVZbqNN1UTkXRfDhvCumd18GDcD9P8NJKtdFNtjbHvpWOV63nQUDtrCz_VPFrz8tGgrxFJQloeQ-wAy76hoEgVP9Z4A-OkH6iOmyr0nnpbURcG7CKXA0XQj9iKoinfx6tfcvf2meYQtXPkKs21B3UwRKbvrnjNrof_gIeSm6OzfIkbViP_nK6rPgdwth4jjuxmELjpL05RW8SFOv8OjD9BMRFuksoSOowI6z4L88XAiuLfqOVFHIeLqyIuJhxdXIlKE80_5gEVdQSzPekcZb57r5dEIV87TjlW2R4kJAAlnv15PlfNGzjh-yAsMGCVgjA_D13nD0H8lHUXAidhEp37p_NpiMLjvnK-yuDaHXVQgNsJ9NK2mXwxddHYB_UnUWJW2cOAg28x56GONBThwmk_FwylascxtGmn8fqsRhjBjQ3YtiqG3Zl0uvfxMbcVt9SZS7eAty_B2HIt_ulAtc3HKxCwDLryBGsAhX5DOhvMlCLP_h3rXBpC-tGYEstOn15MAqkgTEidZELQBQK0cutpHBAPYnKDZpdK_25S5ZO50F8Xl_GNp1m0QAjSkj5zH4vZ60UZ-qVV1s7h0jxtGz6xr8AGvEhT8GXNpDUYM1kwGQwpkVqjcczefYvMtf0rhEsuGrE30fNukTS4urneGDKkgVhFT47zlC-L2Ezxwq1WxpZlxmMchLWR4hFKU37G3ebgPnz_LnBjb88dpbDDTBc4hNj5pxS_1qpbCL6HdXWmPO7FilbwrJZJSygrtQ6GEda01P8x1olkHR0NcvgncembwCuGiVBDjYxbZoJj2ifMDp7uyg8IXU1jY3_MIQCJy9pV5D9E-h69guQgViGC0PaHdvBfE1hGQaJUV9XXHbsWTV8MkR4pyKNMePO5DRfIRRMa05zGkP9Pg99zl77g7fM1xz96mynw5s1gcj7y3iVjE4OJg4PCsvDB3agiAy88m79U1lQCazRM9TKk7NwtVPugJcT_mwR6AndkfFxYhbaH5G7-njCm9rgv8d6OSRMwJ3K0pBxnXAt_c5rmrd-fg8A28wueUXzCpiweSQwQZi2bjTHLDzVcCFx915yraZhuXLpoh-4aGrYH7yAdQ0CpLRwZQIgQntxjmVXyxFU6A7PH6O8iDhulSBjVq6tzToIH2dKHpg23Wr-xa29dwX1NIU3IDQOsRh7BdbSV3yyIwb10ESwPu5PkSWNo6T-Em_6v9JrVAd4DpN2BdhQ63VWQvGRpYEqPaAggUOofilSSgOCDJHXRSRziTPQ8sjG1_22ZYj092FqRtsoTTQ-IZjYkWtVLCl4MsirRrmfQ_BZ24ROKB5ZvvNh2kQKrYm5ZNWcRs_gQ6jh8zccYU07SdmDHSxSvs_oGaDRrCi7yN8G8J6cAp6-ZhbQ8R9PN0Ct_mAcG6L4oXtqGkdArbGh7EZ4L32D6GNOt1ttDKmnIDshcYdrb8NcQ_OZEOruX_d8BL_eR_GVMUp0hOXVFZtA_rVN-FcuKzLwm7NqxH2ZQy7ZOOq1XBbyYqfM5XVxk3G811ZMscVHy32C4LhaHZggXcZunePMyXTMHaJW2tPS1v18gWD9oyrbxAfJu4ebgr372l4jj84eDEklKxENXkrWJKJO_XSffn4yIP402iW1nTaOFNekZYJ7-GNG8WUX2gwcZOSQMlRJ-Z6KlM6wgMW-UCchgxAM4r1_hXV0Z3w57gvHYBSZckTmVg4FqgGNUMMC0HF30iQBS4wrwmEw-i6DkjhyWhSZylGX86F6aYvycmIDzuKFCqqoJnO3HDwnKFYWiyyYpPamSYQaqn_2IXG31hjOLfYSM6AxUWf_JNww7p6BdYG2WxY1reXY3setmBh6kkDJr2eImerljmmslXiCSEdKLjo2cMbwz6i0_tlu8uwRKJVLFbACAqgiNFXvUnTjAxzab3VWrpYgaFZ_bmnp8fU0U0c7Cyj9CYOBaJAqtF9B_XOe-mv1KjZ18fS93Leh2C38hhzvrMKNXZQnCOp0e500JNG1VxjmEg3ENJ5F5flyD-Uba7cWOjHMhqNDhjPHeqQOUDWelsWO8GqlEdlNeaW6TPa8ArSjMIWFOBgNO_Yz0lLGD9F-55hWawMo0yooXyQpJ86fjhFSjXBBEePfpng1I2wSuwIMlj2J_5beJJta4TfFHAmQXlJBVq5ivVCey9lOTHk4GTHMZbBru-6HgzEG29M1pfI3I8yDDIzQo2pR_0ejV2lhZ3VyY0H3463WsfH2ML7Mz2w4PULXgAaseSaepl7pY4yGjcX6fH8pmcEKwOFr4R1xFHR2nZJMH8RWgjCYpV4HB-Uzg1wo9ok1fu71jknBM3XZ04p6SndzZPKBvgDOPEOZwGeTOijl6pl6WyC721tF8tyxyV-6FtKTv_jo_JcHJO0iFkNFqtVqIUyfPbxpV0D48LCUi6bJPcuJY1kWZ3phrQDza7VdZRJfOb76fMWrZP0Q5vQgbACYZGs_N9fwJCUz4aMYjQ7BZICbv-xrE1bIequFBrD78Up1Xo4szybxr6rmJrtwBSWH1sESz2gz2FDsUcI1cAvhHjg75BkG1EUHmyyDVLCxtjYGaFjlR0WqBq5bz_e0xHlsr8Rw6i29xIZPebd54AWTWpd7xAgnhIiq3NuftPo0RMS6gE-PzUFjsyynXjEu7j9L17C__GO4f7CaXzKaOwD1zajjodwevDCMmXjrSdcOicvzJHTGm0KCwi4wEyBOi6EfrGL-0GbkB24dXFtGJBW1Hp5oNaUXXg2pEAny7OyvWqmAID5Jztq93cmYwEV23UyAttWL5c099XfMuN-vA07wY1vZADUh-Guc6CaUpo1CUw8hAuNpz6JTQEuJQfH3uMbrgeJ9-HmpLyZ8O2N4-HzV2TGmlkwi7yJoAszZjmN8YGT_sCxqoWtWzOi8ETo46I1y6_yekDgP7vYOGMPqMkkUYiWfFpxsEw5i54pHNcYkQRLfGMqQUWhobNE8wZi6u7YrjKKQGhXUE_Yv004eZ0NNa-np6WyezpbCorqe-nQenC395vvj1G0ycj3YVGdfHGLMLn4tmg1CJ33CMs9kPiFDnCrPXpnqz0_9Pfwbcv-8xhD8y_BFMh1CDM2fg1Nt8X_wnLcxMPA6nYG_U7f7ZvmQRo18n2NKpeplFZA_KzVjReOkzP5C_7RefGhRDBy069_ewgLDSKOMjeZUnv7LwSxQ3e8RDtSyi-xDB4y2xyVRRdeiZglI0i7gTDJgWoDn-cWJKAvTN5KJ9sUh1Vr-zrLCw16PFUTYVZqhctRtbVx6nm5HJ23M29l9MyHEjbKp1TFLs83o-IxpW-o1OenmsxZcB5kmonpXTq9pa5Ivw8UyIfIj3rO3JVJ3UcKOi28WdB0NmjYSgimR-wzefzL3H9OXZsQ4XjNvFtWTfGq7aYxCSuIBpQfGmhvydKTKenCsjUtbWsiB0kjq2q6q354lP3v5qvvrQUxve0nXHwInWclsngO-xxsgbMir-VqXHdvAtuEgGQ90-ZoDIqikAawkw0e1nTD5G5VttTUD8TGEgsIDGhwO_S44CqLfsp-LTsH9Nk3jDH_BKnDI-X60Vl0pZ9kxMVjZP78M-2kqPoQBvbKvZi2CHKuv5qhdU96d0zF6HVXSNZBOm9Y1YDbg_A94uh9ttxE0EblXZtxyAVPaNXaVW0AWAt5-WMUaYp2fEfL2qxS9-5FMVCxBbfbyn8nGl_7hEXr0sY_Punj3CJm6sBKJ6Hi6gTGVBjYC-gtnbaQFh418EANEBxQbUu1GzRi0hUzomU5QSRs0OvJhtsh7TsGp4OEONTGdUJZjUCOM-z0ekXokeuG0jZc7Fg1NywI0SwT0aNh2KfM9GyvntHTnURpgiqgKx15pfYt9zgURHgknDgAJgghruO523aufiqgM-6Udt6KvIm9dNciMmI9TlUfL0q9DsBl3MgVDN8xfvnVo0CDuI0B6ssAcnlpz2YQI4_jxBo0De1jn3fnWG4HP9hTugxLYsRcV5mByjRqnBN-npFA7OJc-sHnxvLFZhJxK4Tws1d6s6haSCwC0I6sKSU4QBmE2wBBp0sPWDqaAiG4BuewF8ru49IOHi7f2YmY2HTCycVZYV354Rmvfu0G6V3H49-TkvYIgDM8TEEjZ_EriW-oGmeugqkhlaW2LTadElxQxHyMBAZf1FIKQlAT7vr5ur2XLbJGKOz062VvIfMkiypcAxSDuZSKnyNI1VLZbRie7WAluyTa3ws6OwAu40SLnEdqHoWFRNe2AoOniYxUcp738XWzT79BAItH9f0pveVU5p9jVaHRMTvJQx4Rdirlz3AlkUd3eYa11JqxImC5ZVjm5Bmc4Lg-qYckzXKBPkmqiuPizKT2aCfQmbH5cmOte7eFmOsbc772kYfQoyBhKHKtz_5EvxkO-vzB6KFRFBOMy3Xpi6v-JHMqUGz0k2KxdCK7FMQ_s-IkeWVtcZEZYeeRZBcb5rnYqxJVmSJfGnbhkqkODNBeavGVtHweyCNRo_U1Xixs0UlAMeX6OTS-REiQM_gUBxfW7mAEQCYdFKfe8HJdl39OJhQghdXr7zGvOsaRnzkwfyv5eOw5IVp9Z9qw0T80LDjJZTTsyAusu4Y0Ot-Ljk6W4Ni1Ejaz_MyUMsg5oOuO9lmsvgQm23CJLipIIyh_oKyv6R6mvOekOLqP4eB7UCztLnxIkjTuihilw6dfO_VTMS6dX15HNj9C0tWB-XKKXh6bryKtQruZ8rlxQlVFbWpyyZ5epxbUcbMqAoq-37yZFEBpVopUGGfDHqh6NFE97y04D-n2joLbGB84MIjgoEnl6SNb_iyi2wFLLeMYZ7h9k6NM3RMVL3xeCSq1OgQ8iO396HgEKhGZM5RcP5wpJ2l724rkcTuvJ8teAw-CLFETfhVcC7Xa9BkNChXdPEUrr_K2ufDkZT56eoIOeICaHKz3jEfyT0qt-oWlbMPtVr4Fuw5dSjNGSngu6ChlrCQZ8dLuXGhJ5r6eYota0Q1_cbBzIordGi0lQ8SKZHkZK117Mjc_NxfnadxaPxpQG7VrN-vZFPkAhAmulez4RxkVWVwL1ddl0N3dmXW2d87jxCJcZDTkl23MKC7BFyWY6GgdSMmQDYrW7TPOkg_ztXAWQTijc0Bk0OLhBTGMhvDosKmy1hTICmvfMgQS4Dvt4FsETtmX9QEBP8E4Z26xycU5MZ1pTNUcos8Y6PZmbWOHLfFDAWbVbI0cos2xtte0TIpIwsYPZdnGxvHbkN2kvalGWqHSwI2T99oVUlu3HZ0daD5Qsko5ZEQ0GohBywhofTG3EWsS5Jw"
+      }
+    },
+    "hangup": {
+      "id": "JAm0YKZxOmrIzHfSswn2ng",
+      "kind": "signal",
+      "urgency": "hold",
+      "sealed": {
+        "type": "sealed",
+        "head": "X25519-HKDF-SHA256-AES-128-GCM",
+        "to": [
+          {
+            "kid": "sha256:duI0lT3DM_CIWQt7-Y4bTXFpSQdTk_gdD1e8NfmQQZg",
+            "enc": "JMBDa9hzAWAZLW9VOe2HKZeT2zAql4wKXLgmQ1aEblQ",
+            "key": "OKsEwmUVfaV5vOtfCR63a3i3GV4vlr9BIe1bV91JIsc"
+          },
+          {
+            "kid": "sha256:W3uuV8UDDGRW38DD6uMXCXch1rPFFs4nbhBgjYb3sW8",
+            "enc": "amDHwDPl8txt85T6o_fX5Uo0J8kUmF_XLsn1N-dwRGI",
+            "key": "ONUZCmeAyrySZliwVrWz71NsCEW5v9iqwN8NJTpvgXU"
+          },
+          {
+            "kid": "sha256:0Canoz01TJ_rOZhYNlp7AftmuF18euV70HH9CqqZlbU",
+            "enc": "sfFPPH0RPWCNNbNnUWMdXxJWuaFvmrFi4qnWyh8vuwM",
+            "key": "RqE4Ycr8WqU-rEx0d75wYE9Yi2XGyZrqkAAaJcN_UmE"
+          }
+        ],
+        "iv": "SoQk0aLKAzplkRV9",
+        "ct": "HfSZrj4Bu0x4s7HzpWoBoyY-lCVaxfgcCnr5AUNHStZK7CL_tzpDfuTiEVjeD4aQ8Y-BwAgFgRQa3sj6oMSn77EZM23q5RbF9IP_mis0-57_gvtIbkqY_MdkV_ju3UQWi0Cxv7G74VTlsHuhYk-dY8MJpoCxdqv9eREP25-udftOjTeT7Qz2XNiaS2cYoZF1D8Z8KK4elv92NMzltNwPy6rJgOwYk7Shmz12hIj-8MLEXiM3UvuntL6e_f_nEPMqrbkitJZExeyJ1z1aVC0X9iB35deF5--kfiGgYRxd4tRVaVyeBlFlcNjzTePwypGSOHocgRrKS_Y7kzkje2e6P2ykE3KHem2s5TZrZu2W7eAaySlFh7iCSDPl7H5lA6NylY-5MTb6NtWCLWOOrxL7-RE6Er4VfotN-dFPQfdnbLyzQrWCiw1CNdUzFjWE4a-4TjUVNmbc1650qKPr4T49NrYqU41-dt_6GhVYvOMCNhzwBR3ixTzKq5RWqzdMLJeKSXBz-AJ57Vg_7-R8rd03kPxjjgnLyRKdV2hzh73_CIy_bbDI0PpHk8xmXZ8eGHM3TCjpgxRKQaut_hFyDvofoLFZVEr9_x4nJ3HeHnoQ6GfQL5KElQQeqXADIeOToR0GI_rd0F_fZMnx3mhIts_xwEV0AlWX105fBRsqlOeh_AFE1LlDeMbEXGnAhrDmJSCXUqHibsLl86xllEElXdF1YbH2s3H78Bso04ETGPcd8g84VAmYFndiL9FIJEQ_FTXYSw"
+      }
+    },
+    "data-offer": {
+      "id": "u-m0wSsC0BYkYj-pGGlG2w",
+      "kind": "signal",
+      "urgency": "interrupt",
+      "sealed": {
+        "type": "sealed",
+        "head": "X25519-HKDF-SHA256-AES-128-GCM",
+        "to": [
+          {
+            "kid": "sha256:0Canoz01TJ_rOZhYNlp7AftmuF18euV70HH9CqqZlbU",
+            "enc": "-lZwJG8F2ZtRV2_gvna88YNDnQXB1UCLGJMJWmmcP0U",
+            "key": "OQQqmlltAle6udeTpFNAW18C1q8rDUOcXIkg7dlaljY"
+          },
+          {
+            "kid": "sha256:duI0lT3DM_CIWQt7-Y4bTXFpSQdTk_gdD1e8NfmQQZg",
+            "enc": "y5TDWKU6lV0FqU_w9EpR8EqY3qmjxkd5MO5lZjyP6V4",
+            "key": "P0b-GyhRMNcgfU3-SYAsKr2f-_elgm0ux1jqwu6ORSU"
+          },
+          {
+            "kid": "sha256:W3uuV8UDDGRW38DD6uMXCXch1rPFFs4nbhBgjYb3sW8",
+            "enc": "BAdyiSGkSAxMYtgwpRLqfgLPcQmh0rt2eL3gVO5VexQ",
+            "key": "oQAnVwmPZQqFtPw1cESAXFSgPrFl9_Vu6zKMXtBniek"
+          }
+        ],
+        "iv": "9Am4Jr0kLqFTVKKw",
+        "ct": "3zltCwn42dDMHLZGA80CEKuzoG3oXL-y2oookKNve22tUOQRpp4Ypz0TqWBJZS9pnn5gsb_KYAqlo-vydfwVLWyzIwPbB52Hb0xXREu-7NE4jgpaDinbZIFD8EzJmYo-KDaEHW5W99JTqphpyFeYDsaixpliSSyufYjEJlaJAlxKXdOxPl2zmwJZbO6ireNaKJ-G-DHSvsMWkL6qQCKXi4jf_3u5PMgwvg26dGbY6FyWlxx4UYVSc0kWxPpUx_gRyIa9U_FUjXzf0AAvDPFNlGmiIfh2yCuoDXnGmra2fdfEv4t8eLYzPty7BbQA2LJ-WNnALwwTt5o_i1mf2Rmb8v8ducKZuaR_PR409gffsDczIwj8W4jev_KHRNVmztn1M_KCv5iC4rum-nQZiGPtCZ4vvvhXEs7afvnZa6PvTTzDOw7IPHpV5q1_tK8hbMPQheieztp_CvmhzrGBIkHNDh0yZm5yvE3syZAdJAtr5uVdBZ0brbcGzvxExmdEdT23w5rvOai1hOUtRNY5IYPh7SDa3M-KXmktZIvI0inJ9aNjVve-QF80jbAb_RxiCamBKQ1NWaltWSuN5mpCvvKvtqXEOJ_X8aEgFoY2cqMlK31UckZ-wujgHIvOR_2yz7pPplCNI-hlgEjkGUQN1GJsN9mcNwpN3oYqp6B56FUJHY1es9Zu8HEBuGEk6ooRx9cFj8oLlhzz4WgmUuhiZbPGc_1tq00Q6fHkuxytJbQJZPousnCvhf9KgECOqH3aUxzlEPQgNAt3RwADjE060F3ptYLrel53MlbR88tm7ghGuqnOUVviR2yJdz5tqxUYsi0V-VhFd9XKnbU62Y5Oa97BB766UI0glDSE_jdxS2sXHappIc-Mtm0h6fjfZ0Ru5ulXm9g-6EZcTEm1ssvZVOUwg9MHjIJio3icqAmoO_6_gwUtA-upEjFMhVTCARgjCG54s8Ya6avlARhFKvv5RJmt9QEjR95eD2rv0awtTS2WjfFd9TiNy819xFj3oMYzqEFWMrqwP7vfGuymWDDkN5zY077XL2GFHVzcKA5fGvk_QLsFk3ZxTQXGZ-T39-D0VCIFdw7tJPZy-QJS6VN5jyEhb1LUAnlZQMUvfJPAnIuvAiJEf0XEk25R6kEdX_hO-qdCq412gAiMeqWmufjBPQmSbV4U-X6jCzU_C3ACkjrl5nbXdj7do4mid6G2l_JXpUHEkbgjjwQMIDVzgl9a-pCOP2FU6o41iAtLSZKLQQju9uPzGVWznQWQu42-t3MZEKrVHexd-BtFmR1nEoXbI-UfceeLC8R5SDQLX_unLp9YsSIgk-pIltvyi1tXC2mdbNeKwZkJC6G3-fw6K_e5lyEIjZLApadDbaFsiB8tSY05YhwGhp4F8EV9IVs2qgGDUkWg5eu3i2IuxUsCKQ5cgP1hAgMo6rOMBtDk5OY9HlgUmPDJHBZMKxA-1pk1wmZTHZNccfK8_zVkziRv4Ijz3MinV0kOGP8eO0ezQWNE6ZVYsmLi-pmREX-mEYIT4F3b6XumB2ktrYfHgGQoAumaUqFw0Nnt2m9i31lfFXa3pV_e7pH1lJJdQFXeThjzenq_-npPGu_MLla63XSBLikQF4-BWdEDV6-bmmphPez8N2NkrGQhS6LHomY8lixewlh4iUiNtENG7gAsewaJEogmQfilVYwjr-tLlN6QGI29S0-uYmltKr4o-ovmy9XhBjhUisOwEH5meT1JLMZgiBjpRqBMDpHvz7dAe4useIhm_Xn3et_MAcYZ17GX-HSI34QfzZtai0wNmj5HRCVyD8VWu5TV-sIUhUuFy1HzOQ4P6V7jyfQ9g2MjYzf4yisQNgAMdugN8Vb6d3Y9Fqa3T8j_obwOD78M2MGKIaXuK3zjy0xh3dEqG4XVg0GxDHZx957iihp1Um_SHh_DvHKUDt3QS0-mFc3A8cuPo9W_QVjmgkf6aZInqbP7p4EpOy2oEAMYWpwVp5cLmVJSg-CgGNvwmCwdu-WqaRpR0xa47l9lHhQLy7zAuyzV3L6pluIMGX0vbYL_Prc9Z_rD0VSn3Rbo9wdSQHXMDpN5s14rAhNKEAphwFb_6pCTfLgARU2guQLIkEwjGsDrJPlJdVLrhqkcg5n60Bvk--ianI5Tg7t1LB5kv7rVnWwBzAExPOEyevVmPcc0BlMd6iGgVoOkwLMwLu6Sj0gTEM5hycLn90Rj-Vw31bMN"
+      }
+    },
+    "data-answer": {
+      "id": "yNQvTR1NgM_QH2Du9j6b2g",
+      "kind": "signal",
+      "urgency": "hold",
+      "sealed": {
+        "type": "sealed",
+        "head": "X25519-HKDF-SHA256-AES-128-GCM",
+        "to": [
+          {
+            "kid": "sha256:duI0lT3DM_CIWQt7-Y4bTXFpSQdTk_gdD1e8NfmQQZg",
+            "enc": "hTaSYBCKMYSGn5JhkLuPpqbo8pY6ZrIGqDLA4wuYpBU",
+            "key": "hR_uJmDaRMw3bvva8CqLtH-7CAzDZldb4NfEw5-eQ_4"
+          },
+          {
+            "kid": "sha256:W3uuV8UDDGRW38DD6uMXCXch1rPFFs4nbhBgjYb3sW8",
+            "enc": "tWm12ypsxBNKhOGoZ3I8DPkB1N4jMbNPpoSi833HLXk",
+            "key": "V2L1QQgfvg0bRiGtFjluy6OvTrbMNy9pzwWUQIMWccs"
+          },
+          {
+            "kid": "sha256:0Canoz01TJ_rOZhYNlp7AftmuF18euV70HH9CqqZlbU",
+            "enc": "BcOwglvJ1p7D-W5bqqPx3XkXEZ7MuwRqt8V_JBYvRRc",
+            "key": "3e_tZoIEKT5o6GX5H-5a2npxaskC2SeoTdomIB8fTPA"
+          }
+        ],
+        "iv": "CHF6GEXOUK8eQQiV",
+        "ct": "Bq-HGRSgWBctwGM5CCubPrWSYtbcoCrNu3WQp-3fA1QgUfZF22ufm-llj-nWb9JRHCSUvnjEA-nD7yqSU6GMjglm2Aua6OPGIb1XQfmehL0Zdf-VoKdFgcF21HdooUwh0oHYRRadqjYwnp48tR7n3MYF4UZwUjXRDDXQuLk-_GyRROmj8Gv5_T7DWK3BgA2L2XdEmJ_2Wr0CybA_EX2lm2k54F0aL7kOylqGGCjW9qAxDMOdwLEBkKfxvQmu3bBm8-3bJcEuCbxrHjy1xrjMRNfbq-o34KHZOQnuy-lxQDMJn_TRpS8ZkyMZrIb-bNjefSzbCVHmUBkbX4fp6-zVaLfzDJOWFSMJFNKE64yRFOPzX3Unfm8EYPm03iSW09Oz2t_apyXM9FnfxSNuA7h3Aj_-Ssyoh7zig43YFltwKnqg80tpx-7vSptOsMoQT1n3RB8NAMT_GuoNd5qAntSKxXWNyoUm8TMnNIwk4lgf2xO0GFROAKT6_Vk-J0AMjY3rm3b0NlgcoQa-l0petGrhrnY-t-58edKPe4OugRaIFaVWQ8AuSzoZEcSEbpU5XyfkFt2uHBkEjmaE6rH8pK_LslSXbcj1NjSokxvWjMS2RTi5a7JtZTA0mXKpzOa2Gn-Q4yG4TYJ_H-egI7ca5hw4KuwZ16O4eFROkYSkJhyqX3mMPhWu6QTv1uJidmVFqOh1j38j0SVse3L3hPhoL4I-f3Gz6hYQfehps4pkWP1UZIOJ8WdFKJiNKQ8gMZZz2TcAxfd3niufbB9Tn19Gq0bdCKfhzhyHw7-SilooBFh3QUmuz_bb3m_w2pO3MB49sC4r4I6e-k91FsBoMCq5QNy7fbFkyLRGgcB5qkwnvh5ULY7HRJZNzp-w31DYXG-Qjl8k_hOaPt1VyVS4MT8r6Fi4pmuE3d-gPL-Bnf-SM12AsWDgPvn_tOkWxgc9NXSbBmP33NFaq4KEwwJ-VAeYDin5Lnz3_nQeFhIaoETx1_0IiYUm1AwIhK3zm1KOATSj8VacwAtV2N8JPOjWgYLvxW13ZkMMK_jaQ4-X82PUnldvZWqRas3KnaWTT_2zW8WP-aXcA6GBuAAZiN0y4L2n3viS6fzU_zGmaL9mdHFB6YEmWIIv3LY6Z9Ykx6DQ6oWWZya4mSwdEz4i3bGt0IGb7NPFdrQURxzS-fWs1oxWbBbLRaD_6QRJdlNtdD5w7sSJtXJrf09uO4ZOKJ1nZY2ThKBL2XVDSslmc0o7KBVTWuWelKx8WK_58jklsZ_p1ia26ijdw2M3-kErwgIXVODT3cndk9FPsBPdT4KmQ8Jae-15bYqJHtAig72igipUxKvwexE6WWhSw14-h8KWRBfopM9WwJHEJBQU1qXBUmj7hzzxyEQm7ivvIKLRmBjqtQUQQl8cqpRlm3njVhGjlJ_CdeaBzX9ZJkFPj5Me8F2kgk0vjUyJASv73Hfi8rXvJZo_SRCxA74sPdjCCa6BagYO3DO-caO9kt0ayIGSlZ7IlS0egaf-1VAGTJmK0Lkr_lwSoDVKmiD3VaJnjQMwQj3qBwbsBXbBwUTq3oUcwACoXt8tdomCVOv6NeX8Sy3U_i1nC5o9rKvka6Hcb7RJUJBCmifD7SS8fzQesz3-vA7awBk-uWFKE242Bc22_CN0IwBTJxTAUO1PrVxuCThRsf53HNNdsqFyje2fRJ_u-uL2W-GqNRxMLI0YMyCJWwNTeCQSkVgUKLpCwHKxLYCAdAh-3xxmyo12icDnWRD8lTu8wBL_fJAfztoyhuzFaPB46N-pjAQpaKxw1xUhUl5KF8O-pisaCOzSKRPcw5ZgCvldLmdo-8ZfvxNTZmnlOvpwJabcvw9qMxf6DrXyO5oM5IbNseb3cBpXontn8VxdoXDp6pjMbXby77HPKxeJ1Sgz-bmdCkNGnyiIs0PkenwB1D-aqhYAwFGTMn754MCrZYT1Zsd68N0uCOvUThVNEyGuV7sQVOvE3r-KzyMv8-60H8lwdPv12TUh5gWaeWzuuhSwdGxIPFucsSeNyD650YeoQ0CN2qK9v2XNuONW3aYzI-sHRVZy-0NMfxQhzy1bXNN3FeIVbOHgLeNQvoOmyITHzc_xc2LRvJWI-CFZsH7CPWzo3tHalXzbIA6FObwwRFAXYBRi0_rZ8zp7SlWzns5PoAwKLNY9s1J19ZE"
+      }
+    },
+    "reply": {
+      "id": "Bq3i-Ja7FSkwmkImcrcR4A",
+      "kind": "reply",
+      "urgency": "digest",
+      "sealed": {
+        "type": "sealed",
+        "head": "X25519-HKDF-SHA256-AES-128-GCM",
+        "to": [
+          {
+            "kid": "sha256:0Canoz01TJ_rOZhYNlp7AftmuF18euV70HH9CqqZlbU",
+            "enc": "6imbPiWs8tnVQZpdsEj8ZP6Pg3z1343BSLPiHu1L7zY",
+            "key": "Ic9gVRWs-Eyo9Xyn2tHo7HVrU7_5JUD4BCg06X7LoA0"
+          },
+          {
+            "kid": "sha256:duI0lT3DM_CIWQt7-Y4bTXFpSQdTk_gdD1e8NfmQQZg",
+            "enc": "_5hq65nXEosr4-lS32x_dSkHI-wfXDY2Tngw7Six3S0",
+            "key": "aoBDpehDZuyDVkOOf1g2dZRjiMVmgjIAjf_wUThEzSk"
+          },
+          {
+            "kid": "sha256:W3uuV8UDDGRW38DD6uMXCXch1rPFFs4nbhBgjYb3sW8",
+            "enc": "3spNJLG0OZKEGoSrlkxxmGddf7qKAZf8G5B_McFtQVM",
+            "key": "SrR9wvZUe77q4AwYdYZNkEAZ3ldCytRSbNiv_Kxhb7I"
+          }
+        ],
+        "iv": "npiLtHMWf-PkTUeK",
+        "ct": "qfOKNpCrD-Cju0QGQ67ILaj1MMXjxiA-GTVfLCt-aZV0ahLqoGlV4vaJXv-yrwBgMoTLNdgcye-suKXJOepcieGs_DU3okfAOFG05qrzrj_FjVTOnIs-49V0R_GggsUTrMZBn4ZniEOKkJMMXhxsQa4JRtUjispVQacvn0EFbaonogJUjgrtTA_bNdE-LOITvhFd3Va89sT62fqCBGIFUqz03GfCz-PFMjYpR372FZ_UsYx2-EXu2Ltu6LIOEY4EH9qRYMtQR_UAw0XmN11FrYHTvPHVhJXM46tu5wF_6LQCJhwRETQSRLwSkP1lBFOHuC_kQ_HL9zwMoFp9CuqnpUbysJa8z0ZTlCoTgwNo6_VI4izyPSGP6V_JeDcPSx2UIspAOvzaVacgW69Tva_OGZIfqG6O8VnIf71nD-L5BCZlk8z3AGm6VPZltMPjQAmY1zcpL2jCW1FneCJ1BXj5fNlWo87pvBbm1hl5TakDZlCa-EvJDY_JAquii8LfcF6gkCihfVqo0hUkGTnhUF9w5NXBhgKCHB2NLRjKmBfULO5kKtgXc1vTDpd4SKpXhBb0hsXWB5idRLT6Vd9-T9cMlX4PuPlLL-LqC3KakLuLinkbrJrPm-sxs6ra_9HUSBSObL9dCI71ATn_2GHcqewAfx9OnnXT1Y9CugU9Pwg_WdQd2F8iSnhl3Z4b1sivOM3ormFUfehmnlZKBxnVGCpjw7G-2aEOtLXmjGuGyKtVHpbozSnM_qcwsScLoYr3th3Bbt-mQ9iTqucUeZsL_yW1D1udf-mAr8dPx88-8VUyNNo8d0iicwZv0inve1AD-jWWX8kcR_ktK1RmoAjvHuZfRAAEQvW9l9qZiOdJMJCkcVjXu-mdrDJQXExB-C1lcw1XZPQhT5_gPMasEYdJ3wKIlGlkd5KlT8tqrLiK4m4U5Plc37-zlpjX0lMxs5nmWwDFdYnemDftYJ2ggG-H_wta6cjpEj75fNdx2ILffOsF-TgEYYN58-FQa67JZM9LYWJCHoMw2QdCa1c6yz85rQZSVGEWwcfNhCY-IrSQRHF20BXWZfksjNmpmjeIwRLsJ0lNPS-N4Ap1VD5BCnOxVgj1EqeNPMC7o65zeIBszoPDXbZISshDhbCnCfPFnNFO_i7uz8fwOC4IZ-IXOamutoTRF2AJwg"
+      }
+    }
+  },
+  "cases": [
+    {
+      "name": "offer-alice-laptop",
+      "post": "offer",
+      "kid": "sha256:duI0lT3DM_CIWQt7-Y4bTXFpSQdTk_gdD1e8NfmQQZg",
+      "seal-private": "630ddb3f30978a328b602e2846d2b05871627951eb2ebd418238e3668363121d",
+      "root": "sha256:cx7t08OAwTJQQkZMCOr9pBMrh0KWoxuCZg_2hidYpuc",
+      "held": "bob",
+      "direction": "in",
+      "now": "2026-12-08T18:00:02Z",
+      "outcome": "ring",
+      "note": "Fresh, at interrupt, and the laptop is in no call: it rings."
+    },
+    {
+      "name": "offer-alice-new-phone",
+      "post": "offer",
+      "kid": "sha256:W3uuV8UDDGRW38DD6uMXCXch1rPFFs4nbhBgjYb3sW8",
+      "seal-private": "c52016c86065940df1b32e3483371aeb0cd5acb0748952c5b926f50fe1dd2c09",
+      "root": "sha256:cx7t08OAwTJQQkZMCOr9pBMrh0KWoxuCZg_2hidYpuc",
+      "held": "bob",
+      "direction": "in",
+      "now": "2026-12-08T18:00:02Z",
+      "outcome": "ring",
+      "note": "Every device of Alice's rings."
+    },
+    {
+      "name": "offer-bob-phone",
+      "post": "offer",
+      "kid": "sha256:0Canoz01TJ_rOZhYNlp7AftmuF18euV70HH9CqqZlbU",
+      "seal-private": "d4df412f2b43e7757c79341f83ea8be91cb3484660894743b7b93c95b3a9f644",
+      "root": "sha256:4WKkeQMZpjJltEtGaMUQSQXeNJC4JCTq1CPfHTNfi3s",
+      "held": "bob",
+      "direction": "out",
+      "now": "2026-12-08T18:00:01Z",
+      "outcome": "ignore",
+      "signed-offer": true,
+      "note": "Bob's own offer, from the conversation: the phone that made it already knows."
+    },
+    {
+      "name": "offer-stale",
+      "post": "offer",
+      "kid": "sha256:duI0lT3DM_CIWQt7-Y4bTXFpSQdTk_gdD1e8NfmQQZg",
+      "seal-private": "630ddb3f30978a328b602e2846d2b05871627951eb2ebd418238e3668363121d",
+      "root": "sha256:cx7t08OAwTJQQkZMCOr9pBMrh0KWoxuCZg_2hidYpuc",
+      "held": "bob",
+      "direction": "in",
+      "now": "2026-12-08T18:01:01Z",
+      "outcome": "missed",
+      "note": "Opened 61 seconds after it was signed: a missed call, and no ring."
+    },
+    {
+      "name": "offer-busy",
+      "post": "offer",
+      "kid": "sha256:duI0lT3DM_CIWQt7-Y4bTXFpSQdTk_gdD1e8NfmQQZg",
+      "seal-private": "630ddb3f30978a328b602e2846d2b05871627951eb2ebd418238e3668363121d",
+      "root": "sha256:cx7t08OAwTJQQkZMCOr9pBMrh0KWoxuCZg_2hidYpuc",
+      "held": "bob",
+      "direction": "in",
+      "now": "2026-12-08T18:00:02Z",
+      "outcome": "busy",
+      "busy": true,
+      "note": "The laptop is already in a call: it sends busy, and does not ring."
+    },
+    {
+      "name": "answer-bob-phone",
+      "post": "answer",
+      "kid": "sha256:0Canoz01TJ_rOZhYNlp7AftmuF18euV70HH9CqqZlbU",
+      "seal-private": "d4df412f2b43e7757c79341f83ea8be91cb3484660894743b7b93c95b3a9f644",
+      "root": "sha256:4WKkeQMZpjJltEtGaMUQSQXeNJC4JCTq1CPfHTNfi3s",
+      "held": "alice",
+      "direction": "in",
+      "now": "2026-12-08T18:00:10Z",
+      "outcome": "connect",
+      "signed-offer": true,
+      "note": "Bob's phone signed the offer: it hands the answer's SDP to its browser."
+    },
+    {
+      "name": "answer-alice-new-phone",
+      "post": "answer",
+      "kid": "sha256:W3uuV8UDDGRW38DD6uMXCXch1rPFFs4nbhBgjYb3sW8",
+      "seal-private": "c52016c86065940df1b32e3483371aeb0cd5acb0748952c5b926f50fe1dd2c09",
+      "root": "sha256:cx7t08OAwTJQQkZMCOr9pBMrh0KWoxuCZg_2hidYpuc",
+      "held": "alice",
+      "direction": "out",
+      "now": "2026-12-08T18:00:10Z",
+      "outcome": "stop-ringing",
+      "note": "Alice's laptop answered: her new phone stops ringing."
+    },
+    {
+      "name": "hangup-alice-laptop",
+      "post": "hangup",
+      "kid": "sha256:duI0lT3DM_CIWQt7-Y4bTXFpSQdTk_gdD1e8NfmQQZg",
+      "seal-private": "630ddb3f30978a328b602e2846d2b05871627951eb2ebd418238e3668363121d",
+      "root": "sha256:cx7t08OAwTJQQkZMCOr9pBMrh0KWoxuCZg_2hidYpuc",
+      "held": "bob",
+      "direction": "in",
+      "now": "2026-12-08T18:04:22Z",
+      "outcome": "ended",
+      "note": "Bob hung up after 250 seconds connected."
+    },
+    {
+      "name": "data-offer-bob-phone",
+      "post": "data-offer",
+      "kid": "sha256:0Canoz01TJ_rOZhYNlp7AftmuF18euV70HH9CqqZlbU",
+      "seal-private": "d4df412f2b43e7757c79341f83ea8be91cb3484660894743b7b93c95b3a9f644",
+      "root": "sha256:4WKkeQMZpjJltEtGaMUQSQXeNJC4JCTq1CPfHTNfi3s",
+      "held": "alice",
+      "direction": "in",
+      "now": "2026-12-08T19:30:01Z",
+      "outcome": "ring",
+      "note": "Companion mode: data only. It rings the same way."
+    },
+    {
+      "name": "data-answer-alice-laptop",
+      "post": "data-answer",
+      "kid": "sha256:duI0lT3DM_CIWQt7-Y4bTXFpSQdTk_gdD1e8NfmQQZg",
+      "seal-private": "630ddb3f30978a328b602e2846d2b05871627951eb2ebd418238e3668363121d",
+      "root": "sha256:cx7t08OAwTJQQkZMCOr9pBMrh0KWoxuCZg_2hidYpuc",
+      "held": "bob",
+      "direction": "in",
+      "now": "2026-12-08T19:30:06Z",
+      "outcome": "connect",
+      "signed-offer": true,
+      "note": "The laptop made the offer."
+    },
+    {
+      "name": "data-answer-alice-new-phone",
+      "post": "data-answer",
+      "kid": "sha256:W3uuV8UDDGRW38DD6uMXCXch1rPFFs4nbhBgjYb3sW8",
+      "seal-private": "c52016c86065940df1b32e3483371aeb0cd5acb0748952c5b926f50fe1dd2c09",
+      "root": "sha256:cx7t08OAwTJQQkZMCOr9pBMrh0KWoxuCZg_2hidYpuc",
+      "held": "bob",
+      "direction": "in",
+      "now": "2026-12-08T19:30:06Z",
+      "outcome": "ignore",
+      "note": "Alice's new phone did not make this call: it ignores the answer."
+    }
+  ],
+  "replies": [
+    {
+      "name": "reply-bob-phone",
+      "post": "reply",
+      "kid": "sha256:0Canoz01TJ_rOZhYNlp7AftmuF18euV70HH9CqqZlbU",
+      "seal-private": "d4df412f2b43e7757c79341f83ea8be91cb3484660894743b7b93c95b3a9f644",
+      "root": "sha256:4WKkeQMZpjJltEtGaMUQSQXeNJC4JCTq1CPfHTNfi3s",
+      "held": "alice",
+      "requests": {
+        "zDpb5KnmVgtT1y359XKiJQ": [
+          "adr",
+          "tel"
+        ]
+      },
+      "outcome": {
+        "replies": "zDpb5KnmVgtT1y359XKiJQ",
+        "properties": {
+          "adr": [
+            {
+              "type": [
+                "h-adr"
+              ],
+              "properties": {
+                "street-address": [
+                  "1 Main Street"
+                ],
+                "locality": [
+                  "Springfield"
+                ],
+                "region": [
+                  "IL"
+                ],
+                "postal-code": [
+                  "62701"
+                ],
+                "country-name": [
+                  "USA"
+                ]
+              },
+              "value": "1 Main Street, Springfield, IL, 62701, USA"
+            }
+          ],
+          "tel": [
+            "+15555550100"
+          ]
+        }
+      },
+      "note": "Bob's phone opens Alice's reply to his request for her address and number."
+    }
+  ],
+  "tries": {
+    "tries": [
+      0,
+      5,
+      15,
+      35
+    ],
+    "stop": 60,
+    "then": {
+      "delivery": "failed",
+      "reason": "timeout"
+    }
+  },
+  "size": {
+    "header-b64": 99,
+    "payload-room": 12146,
+    "payload-without-sdp": 391,
+    "sdp-room": 11755,
+    "sdp-cap": 8192,
+    "sdp-worst-escaped": 11468,
+    "how": "The room is what a JWS of 16,382 bytes leaves after the header and an Ed25519 signature, in bytes before base64url. The worst SDP is all lines of 3 characters and CR LF."
+  },
+  "glare": {
+    "alice-call": "99xJm2eG2zPr5v850LDNTg",
+    "bob-call": "AACUtX1JFwAKzBOqok2bXQ",
+    "winner": "99xJm2eG2zPr5v850LDNTg",
+    "loser": "AACUtX1JFwAKzBOqok2bXQ",
+    "note": "Alice's call wins: '9' is 0x39 and 'A' is 0x41. Compared as decoded bytes, Bob's would win; the rule compares the strings."
+  },
+  "turn": {
+    "sources": [
+      "draft-uberti-behave-turn-rest-00, section 2.2",
+      "coturn README.turnserver, --use-auth-secret and --static-auth-secret"
+    ],
+    "secret": "htidp vector: turn shared secret",
+    "id": "Qm4tX8",
+    "now": "2026-12-08T18:00:00Z",
+    "now-unix": 1796752800,
+    "ttl": 86400,
+    "username": "1796839200:Qm4tX8",
+    "credential": "gi0XScxAsCQ8tO0ZTJcLTdUCkp4=",
+    "expires": "2026-12-09T18:00:00Z",
+    "ice-servers": [
+      {
+        "urls": [
+          "stun:turn.a.example:3478"
+        ]
+      },
+      {
+        "urls": [
+          "turn:turn.a.example:3478?transport=udp",
+          "turn:turn.a.example:3478?transport=tcp",
+          "turns:turn.a.example:443?transport=tcp"
+        ],
+        "username": "1796839200:Qm4tX8",
+        "credential": "gi0XScxAsCQ8tO0ZTJcLTdUCkp4="
+      }
+    ]
+  }
+}

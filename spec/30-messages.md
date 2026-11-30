@@ -77,7 +77,9 @@ owner changes one connection where it differs.
 | `urgency`  | string  | The highest urgency they may use: `interrupt`, `digest` or `hold`. |
 
 `retract` is always allowed to whoever may send, and is never listed: a sender may always take
-back what they sent. `signal` is kept for level 4 and cannot be listed at level 3.
+back what they sent. `signal` is kept for level 4 and cannot be listed at level 3. A level 4 host
+adds it as an option, meaning "may call me" (40, section 5), and takes `reply` on keyed
+connections without a listing (41, section 5).
 
 The urgencies, from highest to lowest:
 
@@ -188,7 +190,8 @@ reverse.
 `kind` is `kind` and not `type`, because `type` is already the payload's type. A `kind` that a
 reader does not know, of 1 to 32 lower-case letters, digits and hyphens that starts with a letter,
 passes the reader; the client shows "a message this app cannot show". `signal` is kept for level
-4 call setup and is never sent at level 3.
+4 call setup and is never sent at level 3. Level 4 adds `signal` (40, section 3) and `reply` (41,
+section 5), each with members of its own.
 
 The JWS is sealed by 23, section 5, to every device of the receiver's key set and of the
 sender's own: the plaintext of 23 is now a statement or a message. A sealed message has at most 32
@@ -264,7 +267,8 @@ the order of 20, section 9.3: `404`, `410`, `405`, `429`, `413`, `401`, `415`, `
 peer's host key. Within `422`, the order is:
 
 1. `id` is not an id (section 4.1).
-2. `kind` is neither in the policy's `kinds` nor `retract`. So `signal` gets `422`.
+2. `kind` is neither in the policy's `kinds` nor `retract`. So `signal` gets `422`. (A level 4
+   host changes this step: 40, section 5.)
 3. `urgency` is not one of the three, or is above the policy's.
 4. Keyed:
    - `text`, `fields` or `retracts` is present beside the seal;
@@ -375,9 +379,9 @@ a message is theirs to tell.
 
 A `request` asks the receiver for card properties: "send me your address". Its `fields` names
 them. At level 3 the receiver's client shows the request, and the receiver answers as they like:
-by sharing entries with the sender through `share` (12, section 7), or in a text. Level 4 (13)
-gives the request its own answer. The shape is fixed here so that level 4 adds a flow and not a
-second shape.
+by sharing entries with the sender through `share` (12, section 7), or in a text. Level 4 gives
+the request its own answer, a `reply` (41, section 5). The shape is fixed here so that level 4
+adds a flow and not a second shape.
 
 ## 10. What a level 1 or level 2 peer sees
 

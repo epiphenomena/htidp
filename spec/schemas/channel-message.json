@@ -1,0 +1,44 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "channel-message",
+  "description": "The payload of a text frame on a call's data channel (41 §3): a message as in message.json, signed and not sealed, except that a file has no key and may be up to 64 MiB (41 §4). A file with a key is refused here, and a file without one is refused in the inbox.",
+  "type": "object",
+  "required": ["type", "signer", "signed", "to", "id", "kind"],
+  "properties": {
+    "type": { "$ref": "message.json#/properties/type" },
+    "signer": { "$ref": "message.json#/properties/signer" },
+    "signed": { "$ref": "message.json#/properties/signed" },
+    "to": { "$ref": "message.json#/properties/to" },
+    "id": { "$ref": "message.json#/properties/id" },
+    "kind": { "$ref": "message.json#/properties/kind" },
+    "text": { "$ref": "message.json#/properties/text" },
+    "file": {
+      "type": "object",
+      "required": ["name", "media-type", "size", "sha256"],
+      "not": { "required": ["key"] },
+      "properties": {
+        "name": { "$ref": "message.json#/properties/file/properties/name" },
+        "media-type": { "$ref": "message.json#/properties/file/properties/media-type" },
+        "size": { "type": "integer", "minimum": 0, "maximum": 67108864 },
+        "sha256": { "$ref": "message.json#/properties/file/properties/sha256" }
+      }
+    },
+    "fields": { "$ref": "message.json#/properties/fields" },
+    "retracts": { "$ref": "message.json#/properties/retracts" },
+    "call": { "$ref": "message.json#/properties/call" },
+    "step": { "$ref": "message.json#/properties/step" },
+    "sdp": { "$ref": "message.json#/properties/sdp" },
+    "media": { "$ref": "message.json#/properties/media" },
+    "seconds": { "$ref": "message.json#/properties/seconds" },
+    "replies": { "$ref": "message.json#/properties/replies" },
+    "properties": { "$ref": "message.json#/properties/properties" }
+  },
+  "allOf": [
+    { "$ref": "message.json#/allOf/0" },
+    { "$ref": "message.json#/allOf/1" },
+    { "$ref": "message.json#/allOf/2" },
+    { "$ref": "message.json#/allOf/3" },
+    { "$ref": "message.json#/allOf/4" },
+    { "$ref": "message.json#/allOf/5" }
+  ]
+}

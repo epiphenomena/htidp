@@ -82,6 +82,11 @@ A notice is a small JSON object. It is not a resource: it has no links and no ac
 | `seq`        | integer | one message               | The message's `seq` in that conversation.        |
 | `count`      | integer | a digest                  | How many `digest` messages came since the last digest. `urgency` is `digest`. |
 | `requests`   | integer | the requests list grew    | How many requests are held (31, section 5). `urgency` is `hold`. |
+| `kind`       | string  | one message, level 4      | The message's `kind`, as the inbox post gave it (30, section 5). |
+
+A level 4 host adds `kind` so that a device woken by a push knows a call is coming (`signal`)
+before it opens anything (40, section 8). The kind is outside the seal already: the push service
+could learn it only by reading the notice, which it cannot. A level 3 client ignores the member.
 
 `connection` is the owner's own id for the connection, never the peer's side URL or its digest:
 the push service sees no secret, and the client goes straight to the conversation.
@@ -101,7 +106,8 @@ A notice says nothing a host does not already know, and nothing the push service
 from the push itself: one message came, on some connection, at some urgency.
 
 Schema: [schemas/notice.json](schemas/notice.json). Examples:
-[notice.json](examples/notice.json), [notice.digest.json](examples/notice.digest.json).
+[notice.json](examples/notice.json), [notice.digest.json](examples/notice.digest.json),
+[notice.call.json](examples/notice.call.json) (level 4: the offer of 40's vectors).
 
 ### 2.1 Pushing a notice
 
@@ -119,7 +125,8 @@ For each subscription, the host:
    late notice is worth little, and the device fetches what it missed when it opens.
 
 `TTL` is a day so that a phone that is off overnight still learns in the morning that something
-came.
+came. A level 4 host sends a push for a `signal` with `TTL: 60`: a call is over by the time a
+phone that was off longer could ring (40, section 8).
 
 ## 3. Digest times
 
@@ -187,7 +194,8 @@ a page that says what the URL is for will do. A client does not rely on it.
 
 Nothing. Push and the stream run between a host and its own owner's devices. The owner resource
 gains the members `digest-times` and `zone`, the links `pushes` and `events`, and the action
-`digest`, which only the owner's own client reads.
+`digest`, which only the owner's own client reads. The same holds for the notice member `kind`
+that level 4 adds.
 
 ## 6. Security
 

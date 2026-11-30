@@ -18,18 +18,22 @@ different hosts. This directory specifies it.
 | [30-messages.md](30-messages.md)       | Level 3: the inbox on a side, the policy that governs it, sealed messages, files, retracts and delivery status. |
 | [31-contact-form.md](31-contact-form.md) | Level 3: the public form where people not yet connected leave a note, and the owner's requests. |
 | [32-delivery.md](32-delivery.md)       | Level 3: Web Push subscriptions, notices, digest times and the event stream. |
+| [40-calls.md](40-calls.md)             | Level 4: WebRTC calls set up by sealed `signal` messages, ringing, many devices, glare, companion mode, relay servers and their credentials. |
+| [41-data.md](41-data.md)               | Level 4: the data channel of a call, texts and files on it, and `reply`, the answer to a card request. |
 | [names.md](names.md)                   | Every link, action, `type`, member and field, one line each.    |
 | [decisions.md](decisions.md)           | What was decided while writing this, and why.                   |
 | [schemas/](schemas/)                   | A JSON Schema (2020-12) for every resource and every request.   |
-| [examples/](examples/)                 | A JSON example of each; HTML examples of the invite, the side, the owner's card, a view, a connection, the connections list, the keys, the vouches and a vouch, and of every level 3 resource but the notice; vCard examples of the side. |
-| [vectors/](vectors/README.md)          | Test vectors for 20 to 23, 30 and 32: phrases, key sets, signed requests, safety numbers, sizes, vouch chains, signatures, sealed payloads, sealed messages, inbox answers, Web Push. |
+| [examples/](examples/)                 | A JSON example of each; HTML examples of the invite, the side, the owner's card, a view, a connection, the connections list, the keys, the vouches and a vouch, and of every level 3 resource but the notice, and of the relay servers (level 4); vCard examples of the side. |
+| [vectors/](vectors/README.md)          | Test vectors for 20 to 23, 30, 32, 40 and 41: phrases, key sets, signed requests, safety numbers, sizes, vouch chains, signatures, sealed payloads, sealed messages, inbox answers, Web Push, call signals, replies, relay credentials, data channel frames. |
 | [check.py](check.py)                   | Checks every example against its schema, each HTML and vCard example against its JSON twin, and every vector. |
 
 Read 00 first. To build a host, read 10, 11 and 12, then 20 and 21 for level 2, then 30 to 32
-for level 3. To build a client, read 12 and 11, then 20 to 23, then 30 to 32.
+for level 3, then 40 for level 4. To build a client, read 12 and 11, then 20 to 23, then 30 to
+32, then 40 and 41.
 
 Level 1 is 00 to 12: connect, and show a card. Level 2 is 20 to 23: keys, vouches, signatures
-and sealing. Level 3 is 30 to 32: messages, the contact form, push. Each level adds resources,
+and sealing. Level 3 is 30 to 32: messages, the contact form, push. Level 4 is 40 and 41: calls,
+the data channel, replies to card requests. Each level adds resources,
 links and actions and changes none of what came before, so a host or client built from the
 level 1 files keeps working beside newer ones (20, section 13).
 
@@ -75,5 +79,5 @@ uv run --script spec/check.py
 
 It fails if an example does not fit its schema, if an example has no schema, if a schema has no
 example, if an HTML or vCard example and its JSON twin differ, or if a vector does not hold when
-read again from the text of 20 to 23. It needs only `uv`; its dependencies are named in the script.
+read again from the text of 20 to 23, 30, 32, 40 and 41. It needs only `uv`; its dependencies are named in the script.
 The vectors are made by `uv run --script spec/vectors/make.py` (vectors/README.md).

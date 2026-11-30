@@ -1,0 +1,25 @@
+{
+  "type": "message",
+  "signer": "sha256:cx7t08OAwTJQQkZMCOr9pBMrh0KWoxuCZg_2hidYpuc",
+  "to": ["sha256:4WKkeQMZpjJltEtGaMUQSQXeNJC4JCTq1CPfHTNfi3s"],
+  "id": "Bq3i-Ja7FSkwmkImcrcR4A",
+  "kind": "reply",
+  "signed": "2026-12-08T18:02:00Z",
+  "replies": "zDpb5KnmVgtT1y359XKiJQ",
+  "properties": {
+    "adr": [
+      {
+        "type": ["h-adr"],
+        "properties": {
+          "street-address": ["1 Main Street"],
+          "locality": ["Springfield"],
+          "region": ["IL"],
+          "postal-code": ["62701"],
+          "country-name": ["USA"]
+        },
+        "value": "1 Main Street, Springfield, IL, 62701, USA"
+      }
+    ],
+    "tel": ["+15555550100"]
+  }
+}

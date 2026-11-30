@@ -61,6 +61,7 @@ with them:
 | pushes       | `owner-pushes`      | link `pushes` (level 3)       | `add`                                     |
 | push         | `owner-push`        | item of pushes; link `self`   | `remove`                                  |
 | events       | (a stream)          | link `events` (level 3)       | none                                      |
+| relay servers | `owner-ice-servers` | link `ice-servers` (level 4) | none                                      |
 
 Rules for all of them:
 
@@ -120,7 +121,8 @@ SHOULD NOT rely on its exact form.
 
 Links: `self`, `card`, `views`, `invites`, `connections`. All required. A level 2 host also
 shows `keys` (section 9) and `vouches` (section 10). A level 3 host also shows `requests` and
-`contact-form` (31), `pushes` and `events` (32).
+`contact-form` (31), `pushes` and `events` (32). A level 4 host also shows `ice-servers` (40,
+section 9).
 
 A level 3 host also shows `digest-times` and `zone`, and the action `digest`, which sets them
 (32, section 3). Example: [owner.messages.json](examples/owner.messages.json).
@@ -264,7 +266,7 @@ A level 3 host shows on each view the policy its connections use by default (30,
 | member     | type    | meaning                                                         |
 |------------|---------|-----------------------------------------------------------------|
 | `may-send` | boolean | Whether contacts on this view may send messages.                |
-| `kinds`    | list    | The kinds they may send: `text`, and any of `file` and `request`. |
+| `kinds`    | list    | The kinds they may send: `text`, and any of `file` and `request`; at level 4 also `signal`, "may call me" (40, section 5). |
 | `urgency`  | string  | The highest urgency they may use: `interrupt`, `digest` or `hold`. |
 
 A new view, and every view of an owner when the host first comes to level 3, has `may-send`
@@ -275,7 +277,7 @@ true, `kinds` `["text"]` and `urgency` `digest`. A view summary does not carry t
 | field      | type    | required | meaning                                                   |
 |------------|---------|----------|-----------------------------------------------------------|
 | `may-send` | boolean | no       |                                                           |
-| `kinds`    | list    | no       | Options: `text`, `file`, `request`.                       |
+| `kinds`    | list    | no       | Options: `text`, `file`, `request`; and `signal` at level 4. |
 | `urgency`  | text    | no       | Options: `interrupt`, `digest`, `hold`.                   |
 
 A field left out stays as it was; `text` is put back into `kinds` when it is left out of the
@@ -567,7 +569,7 @@ Sets the message policy of this one connection (30, section 2.1).
 |------------|---------|----------|-----------------------------------------------------------|
 | `use-view` | boolean | no       | `true`: go back to the view's policy, and ignore the other fields. |
 | `may-send` | boolean | no       |                                                           |
-| `kinds`    | list    | no       | Options: `text`, `file`, `request`.                       |
+| `kinds`    | list    | no       | Options: `text`, `file`, `request`; and `signal` at level 4. |
 | `urgency`  | text    | no       | Options: `interrupt`, `digest`, `hold`.                   |
 
 Without `use-view`, the connection gets its own policy (`policy` `own`): the policy in force,
@@ -816,6 +818,12 @@ The contact form and its requests are in 31, sections 2 and 5. Push subscription
 and the event stream are in 32. They follow the rules of section 2: the requests list holds
 summaries, and the push list holds its few items whole.
 
+At level 4, `ice-servers` (40, section 9) holds the relay servers and their credentials for
+calls. It has no items of its own to summarise and no actions. Schema
+[schemas/owner-ice-servers.json](schemas/owner-ice-servers.json). Examples:
+[owner-ice-servers.json](examples/owner-ice-servers.json) and its HTML twin
+[owner-ice-servers.html](examples/owner-ice-servers.html).
+
 ## 12. Messages (level 3)
 
 Each connection that is not one-sided has a conversation, at its link `messages`: every message
@@ -864,6 +872,10 @@ the conversation so that a page of 50 is not a page of 50 files. Actions: none.
 A message is neither changed nor deleted, except that `delivery` and `reason` move on. A
 `retract` is a message of its own (30, section 4.4). When the connection ends, the conversation
 stays, with no `send`, until the owner removes the connection; then it goes with it.
+
+At level 4 the conversation is also the call log. A call's `signal` messages stay in it as any
+message does, and the client shows them as one entry: missed, declined, busy, or answered and how
+long, from the `hangup`'s `seconds` (40, section 11). The host adds no member for calls.
 
 Examples: [owner-messages.json](examples/owner-messages.json) and its HTML twin
 [owner-messages.html](examples/owner-messages.html): a sealed text from Bob and his retract of

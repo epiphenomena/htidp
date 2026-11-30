@@ -50,6 +50,7 @@ The last column says where the name is defined: the document (00 to 32) and the 
 | `owner-pushes`      | The owner's push subscriptions. Level 3.                 | 32 §1   |
 | `owner-push`        | One push subscription. Level 3.                          | 32 §1   |
 | `notice`            | What a push or the event stream carries. Not a resource. Level 3. | 32 §2 |
+| `owner-ice-servers` | The relay servers and credentials for calls. Level 4.    | 40 §9   |
 
 Inside a card, `type` is a list, as microformats2 has it:
 
@@ -97,6 +98,7 @@ Inside a card, `type` is a list, as microformats2 has it:
 | `form`        | `contact-sent`                        | The `contact-form`. Level 3.                        | 31 §4  |
 | `pushes`      | `owner`                               | The `owner-pushes`. Level 3.                        | 32 §1  |
 | `events`      | `owner`                               | The event stream, `text/event-stream`. Level 3.     | 32 §4  |
+| `ice-servers` | `owner`                               | The `owner-ice-servers`. Level 4.                   | 40 §9  |
 
 ## Action names
 
@@ -296,6 +298,10 @@ Card properties, each a list:
 | `vapid`       | `owner-pushes`                     | string: the host's VAPID public key. Level 3.          | 32 §1 |
 | `pushes`      | `owner-pushes`                     | list of `owner-push`. Level 3.                         | 32 §1 |
 | `name`, `endpoint`, `added` | `owner-push`         | the subscription. Level 3.                             | 32 §1 |
+| `ice-servers` | `owner-ice-servers`                | list of `{urls, username, credential}`. Level 4.       | 40 §9 |
+| `urls`        | an item of `ice-servers`           | list of `stun:`, `turn:` or `turns:` URLs. Level 4.    | 40 §9 |
+| `username`, `credential` | an item of `ice-servers` | strings: the relay credential. Level 4.              | 40 §9 |
+| `expires`     | `owner-ice-servers`                | time: when the credentials stop working. Level 4.      | 40 §9 |
 
 Members of `keys` (peer surface): `jws`, string, the key set (20 §8.1).
 
@@ -345,14 +351,23 @@ refused (23 §6): `form`, `head`, `not-for-me`, `open`, `content`, then those of
 
 Members of a message payload (30 §4.2): those of 22 §3 with `type` `message`, and `id`, `kind`,
 `text`, `file`, `fields`, `retracts`; of `file`, `name`, `media-type`, `size`, `sha256`, `key`.
-Kinds: `text`, `file`, `request`, `retract`; `signal` is reserved for level 4. Of a file box
-(30 §4.3): `iv`, `ct`; its associated data `htidp file`. Reasons a client refuses a message
-after the seal opens (30 §6): `id`, `kind`, `file`, `device`, `to`. Urgencies (30 §2.1):
-`interrupt`, `digest`, `hold`. Delivery (30 §8): `sent`, `delivered`, `failed`; `reason` a
-status in decimal or `timeout`.
+Kinds: `text`, `file`, `request`, `retract`; at level 4 also `signal` (40 §3) and `reply` (41
+§5). Of a file box (30 §4.3): `iv`, `ct`; its associated data `htidp file`. Reasons a client
+refuses a message after the seal opens (30 §6): `id`, `kind`, `file`, `device`, `to`; at level
+4 also `signal` (40 §10) and `reply` (41 §5). Urgencies (30 §2.1): `interrupt`, `digest`,
+`hold`. Delivery (30 §8): `sent`, `delivered`, `failed`; `reason` a status in decimal or
+`timeout`.
 
-Members of a notice (32 §2): `type`, `urgency`, `at`, `connection`, `seq`, `count`, `requests`.
-The event stream's event name is `notice` (32 §4).
+Members of a signal (40 §3), beyond a message's: `call`, `step`, `sdp`, `media`, `seconds`.
+Steps: `offer`, `answer`, `hangup`, `decline`, `busy`. Media: `audio`, `video`, `data`. What a
+client does with an offer (40 §8): ring, or show it as missed. Members of a reply (41 §5):
+`replies`, `properties`, and `text`.
+
+The data channel (41 §2): label `htidp`; a text frame is a compact JWS, a binary frame a file
+chunk. Reasons a frame is refused (41 §3, §4): `form`, `file`, `reply`, and those of 22 §6.
+
+Members of a notice (32 §2): `type`, `urgency`, `at`, `connection`, `seq`, `count`, `requests`;
+at level 4 also `kind`. The event stream's event name is `notice` (32 §4).
 
 HTTP names used at level 3 (32 §2.1): `TTL`, `Urgency`, `Content-Encoding: aes128gcm`, and
 `Authorization: vapid`.
@@ -447,7 +462,7 @@ A page writes every scalar member as text (00 §4). A reader knows the rest from
 |-----------------------------|------------------------------------------------------------------------------|
 | integer                     | `uses-left` (`owner-invite`); `status`, `peer-status` (error); `seq` (`owner-keys`, `theirs.keys`, `owner-message`) |
 | boolean                     | `review` (`owner-invite`); `one-sided` (`owner-connection`, `owner-connection-summary`); `may-send` (`owner-view`, `owner-connection`); `on` (`owner-contact-form`) |
-| list, always carried        | `entries` (`owner-card`, `owner-view`, `owner-view-summary`); `views` (`owner-views`); `invites` (`owner-invites`); `connections` (`owner-connections`); `also`, `except` (`owner-connection`); `entries`, `views`, `connections`, `vouches` (`export`); `vouches` (`vouches`, `owner-vouches`); `chain`, `views` (`owner-vouch`); `messages` (`owner-messages`); `requests` (`owner-requests`); `pushes` (`owner-pushes`); `sealed.to` (`owner-message`) |
+| list, always carried        | `entries` (`owner-card`, `owner-view`, `owner-view-summary`); `views` (`owner-views`); `invites` (`owner-invites`); `connections` (`owner-connections`); `also`, `except` (`owner-connection`); `entries`, `views`, `connections`, `vouches` (`export`); `vouches` (`vouches`, `owner-vouches`); `chain`, `views` (`owner-vouch`); `messages` (`owner-messages`); `requests` (`owner-requests`); `pushes` (`owner-pushes`); `sealed.to` (`owner-message`); `ice-servers` and `ice-servers.urls` (`owner-ice-servers`) |
 | list, may be absent         | `was` (`owner-connection`, `owner-connection-summary`); `errors` (error); `theirs.vouches` (`owner-connection`); `digest-times` (`owner`); `kinds` (`owner-view`, `owner-connection`); `fields` (`owner-message`) |
 
 An always-carried list with no elements in a page is the empty list; a list that may be absent
