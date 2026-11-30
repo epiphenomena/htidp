@@ -17,14 +17,22 @@ import messages from "./screens/messages.js";
 import conversation from "./screens/conversation.js";
 import requests from "./screens/requests.js";
 import { watchEvents } from "./events.js";
+import { initCalls, scanCall } from "./calls.js";
 
 const POLL_MS = 15000;
+
+// A call push was tapped: read the conversation for the offer, which rings, and show it below.
+async function callRoute(c, id) {
+  await scanCall(decodeURIComponent(id));
+  return conversation(c, id);
+}
 
 const routes = [
   [/^#\/?$/, contacts, "contacts"],
   [/^#\/c\/([^/]+)$/, contact, "contacts"],
   [/^#\/m$/, messages, "messages"],
   [/^#\/m\/([^/]+)$/, conversation, "messages"],
+  [/^#\/call\/([^/]+)$/, callRoute, "messages"],
   [/^#\/requests$/, requests, "messages"],
   [/^#\/connect(?:\/(show|scan))?(?:\?(.*))?$/, connect, "connect"],
   [/^#\/card$/, mycard, "card"],
@@ -196,6 +204,7 @@ window.addEventListener("unhandledrejection", (e) => {
 });
 
 host = hostFor(currentAccount());
+initCalls(ctx);
 if (!accounts().length && !location.hash.startsWith("#/signin")) location.replace("#/signin");
 draw();
 

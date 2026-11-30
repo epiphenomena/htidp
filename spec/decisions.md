@@ -1007,6 +1007,51 @@ Decided while writing:
      the side's ETag as it was means a peer that has not changed answers `304` as before; the
      inbox's own ETag carries the change. (30 §3; 10 §5.1)
 
+### 2026-11-30 Step 15: what the level 4 client found
+
+225. **The client looks for calls when the host tells it to, and every 3 seconds while a call is
+     ringing or being set up.** It reads the newest page of a conversation on a `notice` of kind
+     `signal` (or with no kind), on opening the event stream for conversations whose last message
+     is under 120 seconds old, and on `#/call/<id>`, where the push for an offer opens. *Why:* the
+     event stream carries no message body, and a dropped stream would otherwise leave an answer or
+     a hangup unseen until the user moved. The 3-second read stops when the call connects or ends.
+     (40 §8; 31 §4)
+226. **The device sends `busy` only for an offer that is fresh and at `interrupt`.** A stale offer,
+     or one at a lower urgency, is logged as missed and answered with nothing. A second offer
+     while a call is being made, set up or held is `busy`; one that comes while another rings is
+     logged as missed. *Why:* `busy` tells the caller someone is there
+     and occupied; saying so to an offer that never rang would tell more than the policy allowed.
+     (40 §7, §8)
+227. **The call screen is one overlay outside the routed view.** Moving between screens keeps the
+     call; the overlay closes 2.5 seconds after the call ends, showing how it ended. A sheet opened
+     during a call (the reply form) is a modal dialog, so it stands above the overlay.
+228. **The call log is one entry per call, built from its signals**: answered with the longest
+     `seconds` of any hangup, declined, busy, missed, or no answer. A refused signal is shown as
+     "Call not opened" with the reason ("not a valid call"). An offer older than 60 seconds when
+     first read is missed, never rung. (40 §7, §10)
+229. **Card details received in a reply are kept as notes on the contact, in this browser.**
+     "Add to contact" writes them to local storage under the account and connection; the contact
+     screen shows them under "Notes" with Remove. *Why:* the peer's card at the host is theirs to
+     change, and the brief says local notes. A second device does not see them. (41 §5)
+230. **"Send my details" answers a request; there is no unasked send.** On the channel the button
+     sits on a received request. "Ask for address" asks for `adr` only; other properties are asked
+     through the inbox's "Ask for card details". *Why:* `reply` must name a request it answers
+     (41 §5), and one button per common case keeps the strip short.
+231. **Out-going requests are matched from the pages loaded.** A reply whose request is older than
+     the pages the conversation has loaded shows as "answers nothing asked" until more are loaded.
+232. **The contact's `tel` quick link reads "Phone",** to stand apart from the "Call" button, which
+     is a call through the hosts.
+233. **The browser flow runs Chromium with a fake camera and microphone, mDNS host candidates
+     turned off, and autoplay allowed.** Two browser contexts on one machine then connect by
+     their host candidates with no STUN or TURN server. *Why:* the test may contact no outside
+     server, and with mDNS names the two contexts cannot resolve each other.
+234. **The Call buttons show only when both leaves are given: their inbox offers `signal`, and my
+     own policy for them lists it.** A device that is rung but whose own host would refuse its
+     answer (the caller's inbox does not offer `signal`) does not ring; the offer is logged as
+     missed. *Why:* the answer, decline and hangup are signals posted to the caller's inbox, which
+     takes them only when the caller's policy lists `signal` (40 §5). The first flow run met
+     this: Bob's answer was refused with `422` and Alice's call never connected. (40 §5, §6)
+
 ## Where the brief was changed, and why
 
 The brief is `bearings/steps/01-spec-level-1.md`. In six places the specification does not do
@@ -1101,6 +1146,9 @@ Step 13 (`bearings/steps/13-spec-calls.md`) is changed in four places:
 26. **A stale offer is not refused.** The brief lists "stale" among refused signals. The host
     cannot read `signed`, and the client keeps a stale offer as a missed call. The vector is a
     client outcome, `missed`, beside the host's refusals. (196; 40 §8)
+27. **Step 15: Alice allows calls from Bob too.** The brief's flow has only Bob allow calls from
+    Alice. Bob's answer goes to Alice's inbox as a signal, which her host refuses unless her
+    policy for Bob lists `signal`, so the flow turns that on as well (234).
 
 ## Known to be thin
 
@@ -1207,4 +1255,14 @@ Step 13 (`bearings/steps/13-spec-calls.md`) is changed in four places:
   until then cannot send. Step 14a met this between the Python and Workers hosts, in 2 of 6
   runs of a test that watched for it; the suite's call tests `refresh` both sides once keyed. A fix would post `changed`
   when a connection becomes keyed, in every host at once (58). (30 §3, 175)
+- The client's calls are tested between two browser contexts on one machine, with fake media and
+  no relay (233). Calls across networks, a lost network mid-call, glare in a browser, and an
+  offer arriving while another call rings are not drawn in a browser test; glare and `decide()`
+  are vectors in `vectors.html`. A second offer while another rings is missed and the caller hears
+  nothing until its 60 seconds run out (226).
+- Without trickle ICE the caller waits up to 3 seconds for candidates before the offer goes; on a
+  network with many interfaces a candidate gathered later is lost.
+- Notes kept from replies live in one browser (229).
+- A file over the channel is held whole in memory on both sides before it is shown, up to
+  `MAX_CHANNEL_FILE`.
 - Export carries no messages, policies, requests or push subscriptions. (172)

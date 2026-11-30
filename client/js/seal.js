@@ -3,7 +3,7 @@
 // Messages (30) are sealed here too: a signed message, the file box, and the receiver's checks.
 
 import { Refused, S, b64u, unb64u, utf8, concat, isObj, isStr, isKid, randomBytes, sha256 } from "./jose.js";
-import { readSigned, signStatement, signMessage } from "./keys.js";
+import { readSigned, signStatement, signMessage, MESSAGE_MEMBERS } from "./keys.js";
 
 export const HEAD = "X25519-HKDF-SHA256-AES-128-GCM";
 export const SEAL_INFO = utf8("htidp sealed");
@@ -197,8 +197,8 @@ export async function openMessage(post, kid, sealPrivate, sealPublic, openerRoot
   const p = got.payload;
   if (p.id !== post.id) throw new Refused("id");
   if (p.kind !== post.kind) throw new Refused("kind");
-  const out = { signer: got.signer, device: got.device, id: p.id, kind: p.kind, signed: p.signed };
-  for (const k of ["text", "fields", "retracts"]) if (k in p) out[k] = p[k];
+  const out = { signer: got.signer, device: got.device, kid: got.kid, id: p.id, kind: p.kind, signed: p.signed, to: p.to };
+  for (const k of MESSAGE_MEMBERS) if (k !== "file" && k in p) out[k] = p[k];
   if (p.file && box === LATER) {
     out.file = { ...p.file };
   } else if (p.file) {

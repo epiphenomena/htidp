@@ -220,6 +220,80 @@ def level3_shots(page, tag):
     shoot(page, "37-account-notifications", tag)
 
 
+def bob_page(page):
+    """Bob, in a second tab of the browser that holds both device keys. Each tab keeps the account
+    it signed in with until it reloads, so Alice's tab stays Alice."""
+    bob = page.context.new_page()
+    watch(bob)
+    sign_in(bob, BOB, "b")
+    return bob
+
+
+def place(alice, bob, kind):
+    """Alice calls Bob from his contact screen and Bob answers. Returns when both are connected."""
+    # Never reload Alice's tab: it would start again as the account signed in last, Bob.
+    for _ in range(60):
+        alice.goto(APP + "#/")
+        alice.click(".contact-row:has-text('Bob Okafor')")
+        alice.wait_for_selector("[data-message]")
+        settle(alice)
+        if alice.locator(f"button.call-btn[data-call={kind}]").count():
+            break
+        alice.wait_for_timeout(1000)
+    alice.click(f"button.call-btn[data-call={kind}]")
+    bob.wait_for_selector(".call-screen[data-call-state=ringing]", timeout=30000)
+
+
+def answer(alice, bob):
+    bob.click(".call-screen button[aria-label=Answer]")
+    for page in (alice, bob):
+        page.wait_for_selector(".call-screen[data-call-state=connected]", timeout=30000)
+
+
+def hang_up(alice, bob):
+    alice.click(".call-screen button[aria-label='Hang up']")
+    for page in (alice, bob):
+        page.wait_for_selector(".call-screen", state="detached", timeout=20000)
+
+
+def level4_shots(alice, bob, tag):
+    """The incoming call, a video call, an audio call, companion mode with the strip and the reply
+    form, and the call log. Alice calls; Bob answers."""
+    place(alice, bob, "video")
+    bob.wait_for_timeout(600)
+    shoot_screen(bob, "38-incoming-call", tag)
+    answer(alice, bob)
+    alice.wait_for_function("""() => { const v = document.querySelector('.call-screen video[data-remote]');
+        return v && v.videoWidth > 0 && !v.paused; }""", timeout=20000)
+    alice.wait_for_timeout(2500)
+    shoot_screen(alice, "39-video-call", tag)
+    hang_up(alice, bob)
+    place(alice, bob, "audio")
+    answer(alice, bob)
+    alice.wait_for_timeout(1500)
+    shoot_screen(alice, "40-audio-call", tag)
+    hang_up(alice, bob)
+    place(alice, bob, "data")
+    answer(alice, bob)
+    alice.fill(".call-screen input[name=strip-text]", "Sending the route now")
+    alice.press(".call-screen input[name=strip-text]", "Enter")
+    alice.set_input_files(".call-screen input[name=strip-file]", ROUTE)
+    bob.wait_for_selector(".call-screen a[data-strip-file]", timeout=15000)
+    alice.click(".call-screen [data-ask-address]")
+    bob.click(".call-screen li.in[data-strip-kind=request] [data-send-details]", timeout=15000)
+    bob.wait_for_selector("dialog[open] [data-send-reply]")
+    shoot_screen(bob, "42-reply-form", tag)
+    bob.click("dialog[open] [data-send-reply]")
+    alice.wait_for_selector(".call-screen li.in[data-strip-kind=reply]", timeout=15000)
+    shoot_screen(alice, "41-companion", tag)
+    hang_up(alice, bob)
+    alice.goto(APP + "#/")
+    open_thread(alice, "Bob Okafor")
+    alice.wait_for_selector(".bubble.call[data-outcome=answered]")
+    alice.locator(".bubble.call >> nth=-1").scroll_into_view_if_needed()
+    shoot(alice, "43-call-log", tag)
+
+
 def level2_shots(page, tag, n, bob_phrase, bundle):
     # Set up keys, on an account that has none.
     sign_in(page, BOB, FRESH[n], wait=None)
@@ -303,6 +377,12 @@ def settle(page):
     page.wait_for_timeout(250)
 
 
+def shoot_screen(page, name, tag):
+    """A full-screen overlay (the call screen) at the viewport's own size."""
+    settle(page)
+    page.screenshot(path=str(OUT / f"{name}-{tag}.png"))
+
+
 def shoot(page, name, tag):
     settle(page)
     # The whole page, with fixed bars where a phone shows them: grow the viewport, not full_page.
@@ -318,16 +398,26 @@ def shoot(page, name, tag):
 def main():
     OUT.mkdir(parents=True, exist_ok=True)
     with sync_playwright() as p:
-        browser = p.chromium.launch()
+        # Level 4: a fake camera and microphone, and host candidates as addresses, so two tabs
+        # connect with no STUN server (decision 233).
+        browser = p.chromium.launch(args=[
+            "--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream",
+            "--disable-features=WebRtcHideLocalIpsWithMdns", "--autoplay-policy=no-user-gesture-required"])
         alice_invite = None
         bob_phrase, org_file, bundle, keyed = level2_seed(browser)
+        keyed.context.grant_permissions(["camera", "microphone"])
         level3_seed(keyed)
-        # Level 3 is shot in the seeding browser, which holds the device keys that open the messages.
+        # Levels 3 and 4 are shot in the seeding browser, which holds the device keys that open the
+        # messages and the calls.
+        bob = bob_page(keyed)
         for scheme in ("light", "dark"):
-            keyed.emulate_media(color_scheme=scheme)
+            for page in (keyed, bob):
+                page.emulate_media(color_scheme=scheme)
             for size, (w, h) in SIZES.items():
-                keyed.set_viewport_size({"width": w, "height": h})
+                for page in (keyed, bob):
+                    page.set_viewport_size({"width": w, "height": h})
                 level3_shots(keyed, f"{size}-{scheme}")
+                level4_shots(keyed, bob, f"{size}-{scheme}")
         keyed.context.close()
         n = 0
         for scheme in ("light", "dark"):

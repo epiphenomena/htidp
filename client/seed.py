@@ -144,10 +144,12 @@ def level3(people):
     alice, bob, carol = people["alice"], people["bob"], people["carol"]
     if "events" not in alice.owner["links"]:
         return
-    # Friends may send files and interrupt, both ways.
+    # Friends may send files and interrupt, both ways; at level 4 they may call and ask for details.
     for o in (alice, bob):
         view = o.get(next(v for v in o.list("views")["views"] if v["name"] == "Friends")["links"]["self"]["href"])
-        o.act(view["actions"]["policy"], {"may-send": True, "kinds": ["text", "file"], "urgency": "interrupt"})
+        options = {x["value"] for x in view["actions"]["policy"]["fields"].get("kinds", {}).get("options", [])}
+        kinds = ["text", "file"] + [k for k in ("signal", "request") if k in options]
+        o.act(view["actions"]["policy"], {"may-send": True, "kinds": kinds, "urgency": "interrupt"})
     say(carol, "Alice Moreno", "Could you look at my brakes on Saturday? They squeal on hills.")
     say(alice, "Carol Nguyen", "Bring it by at ten. It is probably the pads.")
     say(carol, "Alice Moreno", "Ten works. Thank you!")

@@ -11,6 +11,7 @@ Starts its own two hosts (alice on 8111, bob on 8112, data in memory) and serves
 any request that leaves 127.0.0.1.
 """
 import base64
+import hashlib
 import json
 import os
 import re
@@ -186,10 +187,15 @@ def main():
         setup()
         with sync_playwright() as p:
             # The full Chromium in headless mode: the headless shell has no notifications.
-            browser = p.chromium.launch(channel="chromium")
+            # Level 4: a fake camera and microphone, granted without asking; host candidates as
+            # addresses, not mDNS names, so two contexts on one machine connect with no STUN server;
+            # and video that plays without a tap.
+            browser = p.chromium.launch(channel="chromium", args=[
+                "--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream",
+                "--disable-features=WebRtcHideLocalIpsWithMdns", "--autoplay-policy=no-user-gesture-required"])
 
             def person(base, token):
-                ctx = browser.new_context(viewport={"width": 390, "height": 844})
+                ctx = browser.new_context(viewport={"width": 390, "height": 844}, permissions=["camera", "microphone"])
                 page = ctx.new_page()
                 # A redraw fetches the requests list, then each request in it; when Invite or Delete
                 # removes one between the two, its fetch is 404 and the row is dropped. The browser
@@ -306,7 +312,7 @@ def main():
 
             step = "L2: Alice and Bob set up keys"
             phrase = set_up_keys(alice, "Phone")
-            set_up_keys(bob, "Desk")
+            bob_phrase = set_up_keys(bob, "Desk")
 
             step = "L2: Alice's QR carries her root kid; the link does not"
             alice.goto(APP + "#/connect/show")
@@ -579,6 +585,230 @@ def main():
                 alice.screenshot(path=str(SHOTS / "flow-alice-request-invite.png"))
             alice.click("dialog[open] button:has-text('Done')")
             expect(alice.locator(".request", has_text="Dana Stranger")).to_have_count(0)
+
+            # -- level 4. Alice on her Laptop calls Bob, who has his Desk and, from here, a Tablet.
+            b_talk = APP + "#/m/" + b_id
+            bc = httpx.Client(headers={"Authorization": "Bearer b", "Accept": "application/json"}, follow_redirects=True)
+            b_owner = bc.get(BOB + "/").json()
+            b_card = bc.get(b_owner["links"]["card"]["href"]).json()
+            bc.post(b_card["actions"]["add-entry"]["href"], json={
+                "property": "adr", "label": "home", "street-address": "4 Elm Street", "locality": "Austin",
+                "region": "TX", "postal-code": "78701", "country-name": "USA"}).raise_for_status()
+
+            def bobs_devices():
+                """How many devices Alice's host holds in Bob's key set."""
+                lst = ac.get(a_owner["links"]["connections"]["href"]).json()
+                item = next(c for c in lst["connections"] if c["id"] == a_id)
+                jws = ((ac.get(item["links"]["self"]["href"]).json().get("theirs") or {}).get("keys") or {}).get("jws")
+                if not jws:
+                    return 0
+                part = jws.split(".")[1]
+                return len(json.loads(base64.urlsafe_b64decode(part + "=" * (-len(part) % 4))).get("devices", []))
+
+            def reload_until(page, url, check, what, timeout=60.0):
+                end = time.monotonic() + timeout
+                while True:
+                    page.goto(url)
+                    page.reload()  # goto to the same URL changes nothing in a hash-routed app
+                    page.wait_for_timeout(1500)
+                    if check():
+                        return
+                    if time.monotonic() > end:
+                        raise AssertionError(f"timed out waiting for {what}")
+
+            def call_id(page):
+                screen = page.locator(".call-screen")
+                expect(screen).to_be_visible()
+                return screen.get_attribute("data-call")
+
+            def logged(page, url, cid, outcome):
+                page.goto(url)
+                entry = page.locator(f".bubble[data-kind=signal][data-call='{cid}']")
+                expect(entry).to_have_attribute("data-outcome", outcome, timeout=40000)
+                return entry
+
+            step = "L4: Bob allows calls and card requests from Alice, at interrupt"
+            bob.goto(bob_conn)
+            bob.locator("[data-policy] li", has_text="May send").locator(".switch").click()
+            expect(bob.locator("[data-policy] input[name=may-send]")).to_be_checked()
+            for kind in ("signal", "request"):
+                expect(bob.locator(f"[data-policy] input[value={kind}]")).to_be_enabled()
+                bob.locator(f"[data-policy] input[value={kind}]").check()
+                expect(bob.locator(f"[data-policy] input[value={kind}]")).to_be_checked()
+            expect(bob.locator("[data-policy] label.pick", has_text="Calls")).to_be_visible()
+            expect(bob.locator("[data-policy] select[name=urgency]")).to_have_value("interrupt")
+
+            step = "L4: Alice allows calls from Bob, so that his answer is taken"
+            alice.goto(alice_conn)
+            alice.locator("[data-policy] li", has_text="Use the view's").locator(".switch").click()
+            expect(alice.locator("[data-policy]")).to_have_attribute("data-policy", "own")
+            expect(alice.locator("[data-policy] input[value=signal]")).to_be_enabled()
+            alice.locator("[data-policy] input[value=signal]").check()
+            expect(alice.locator("[data-policy] input[value=signal]")).to_be_checked()
+
+            def offers_signal(client, owner, cid):
+                """Whether this side's host may send the other a signal now."""
+                lst = client.get(owner["links"]["connections"]["href"]).json()
+                item = next(c for c in lst["connections"] if c["id"] == cid)
+                conn = client.get(item["links"]["self"]["href"]).json()
+                msgs = client.get(conn["links"]["messages"]["href"]).json()
+                send = msgs.get("actions", {}).get("send") or {}
+                return "signal" in [o["value"] for o in send.get("fields", {}).get("kind", {}).get("options", [])]
+
+            until(bob, lambda: offers_signal(bc, b_owner, b_id), 60, "Bob's host to offer signals to Alice")
+            until(alice, lambda: offers_signal(ac, a_owner, a_id), 60, "Alice's host to offer signals to Bob")
+
+            step = "L4: Bob adds a Tablet; Alice's host learns his two devices"
+            bob2 = person(BOB, "b")
+            bob2.goto(APP + "#/keys")
+            bob2.click("a:has-text('Add this device')")
+            bob2.fill("input[name=w1]", bob_phrase)
+            bob2.click("button:has-text('Next')")
+            bob2.fill("input[name=device]", "Tablet")
+            bob2.click("button:has-text('Publish')")
+            published(bob2, "Tablet")
+            expect(bob2.locator(".key-row", has_text="Desk")).to_have_count(1)
+            until(alice, lambda: bobs_devices() >= 2, 60, "Bob's two devices at Alice's host")
+            reload_until(alice, alice_conn, lambda: alice.locator("button.call-btn").count() == 3, "Alice's call buttons")
+            bob.goto(b_talk)
+            bob2.goto(APP + "#/")
+
+            step = "L4: Alice makes a video call; both of Bob's devices ring"
+            pushes = len(PUSHED)
+            alice.click("button.call-btn[data-call=video]")
+            cid = call_id(alice)
+            expect(alice.locator(".call-screen")).to_have_attribute("data-call-state", "outgoing")
+            for page in (bob, bob2):
+                ring = page.locator(".call-screen[data-call-state=ringing]")
+                expect(ring).to_be_visible(timeout=20000)
+                expect(ring).to_have_attribute("data-call", cid)
+                expect(ring).to_contain_text("Alice Flow")
+                expect(ring).to_contain_text("Video call")
+            if SHOTS:
+                bob.screenshot(path=str(SHOTS / "flow-bob-ringing.png"))
+
+            step = "L4: the push for the offer names a call"
+            until(bob, lambda: len(PUSHED) > pushes, 30, "the offer's push")
+            call_notice = device.open(PUSHED[-1])
+            n = json.loads(call_notice)
+            assert n.get("kind") == "signal" and n.get("urgency") == "interrupt" and n.get("connection") == b_id, n
+            cdp.send("ServiceWorker.deliverPushMessage", {"origin": origin, "registrationId": rid, "data": call_notice.decode()})
+            titles = until(bob, lambda: [t for t in bob.evaluate("navigator.serviceWorker.ready.then((r) => r.getNotifications()).then((ns) => ns.map((x) => x.title))")
+                                         if t.startswith("Call")], 10, "the call's notification")
+            assert titles == ["Call from Alice Flow"], titles
+
+            step = "L4: Bob answers on his Desk; the Tablet stops ringing"
+            bob.click(".call-screen button[aria-label=Answer]")
+            expect(bob2.locator(".call-screen")).to_have_count(0, timeout=20000)
+            for page in (alice, bob):
+                expect(page.locator(".call-screen")).to_have_attribute("data-call-state", "connected", timeout=30000)
+            playing = """() => { const v = document.querySelector('.call-screen video[data-remote]');
+              return !!v && v.readyState >= 2 && v.videoWidth > 0 && !v.paused; }"""
+            for page in (alice, bob):
+                until(page, lambda: page.evaluate(playing), 20, "the peer's video playing")
+            expect(alice.locator(".call-screen .call-sub")).to_contain_text(re.compile(r"Video call · \d+:\d\d"))
+
+            step = "L4: a text and a file go over the channel with the same bytes"
+            alice.click(".call-screen button[aria-label=Chat]")
+            expect(alice.locator(".call-screen input[name=strip-text]")).to_be_enabled()
+            alice.fill(".call-screen input[name=strip-text]", "Can you see me?")
+            alice.press(".call-screen input[name=strip-text]", "Enter")
+            expect(bob.locator(".call-screen li.in[data-strip-kind=text]")).to_have_text("Can you see me?", timeout=10000)
+            blob = os.urandom(40000)
+            alice.set_input_files(".call-screen input[name=strip-file]", {"name": "plan.bin", "mimeType": "application/octet-stream", "buffer": blob})
+            got = bob.locator(".call-screen a[data-strip-file]")
+            expect(got).to_have_attribute("data-strip-file", "plan.bin", timeout=15000)
+            with bob.expect_download() as dl:
+                got.click()
+            assert dl.value.suggested_filename == "plan.bin", dl.value.suggested_filename
+            digest = hashlib.sha256(Path(dl.value.path()).read_bytes()).hexdigest()
+            assert digest == hashlib.sha256(blob).hexdigest(), "the channel file's bytes differ"
+            expect(alice.locator(".call-screen li.out[data-strip-kind=file]")).to_contain_text("Sent")
+            if SHOTS:
+                alice.screenshot(path=str(SHOTS / "flow-alice-video.png"))
+
+            step = "L4: Alice hangs up; both logs show it answered, with its length"
+            alice.wait_for_timeout(1500)
+            alice.click(".call-screen button[aria-label='Hang up']")
+            for page in (alice, bob):
+                expect(page.locator(".call-screen")).to_have_count(0, timeout=20000)
+            for page, url in ((alice, a_talk), (bob, b_talk)):
+                entry = logged(page, url, cid, "answered")
+                expect(entry).to_contain_text(re.compile(r"Video call\s*\d+:\d\d"))
+                assert not re.search(r"\b0:00\b", entry.text_content()), entry.text_content()
+
+            step = "L4: Alice calls again and Bob declines"
+            alice.goto(alice_conn)
+            alice.click("button.call-btn[data-call=audio]")
+            cid2 = call_id(alice)
+            for page in (bob, bob2):
+                expect(page.locator(".call-screen[data-call-state=ringing]")).to_contain_text("Call", timeout=20000)
+            bob.click(".call-screen button[aria-label=Decline]")
+            expect(alice.locator(".call-screen")).to_have_attribute("data-outcome", "declined", timeout=20000)
+            expect(bob2.locator(".call-screen")).to_have_count(0, timeout=20000)
+            logged(alice, a_talk, cid2, "declined")
+
+            step = "L4: companion mode; Alice asks for an address; Bob leaves out the postal code"
+            alice.goto(alice_conn)
+            bob.goto(b_talk)
+            alice.click("button.call-btn[data-call=data]")
+            cid3 = call_id(alice)
+            expect(bob.locator(".call-screen[data-call-state=ringing]")).to_contain_text("Share", timeout=20000)
+            expect(bob2.locator(".call-screen[data-call-state=ringing]")).to_be_visible(timeout=20000)
+            bob.click(".call-screen button[aria-label=Answer]")
+            for page in (alice, bob):
+                expect(page.locator(".call-screen")).to_have_attribute("data-call-state", "connected", timeout=30000)
+            expect(bob2.locator(".call-screen")).to_have_count(0, timeout=20000)
+            expect(alice.locator(".call-screen [data-ask-address]")).to_be_enabled()
+            alice.click(".call-screen [data-ask-address]")
+            asked = bob.locator(".call-screen li.in[data-strip-kind=request]")
+            expect(asked).to_contain_text("Address", timeout=10000)
+            asked.locator("[data-send-details]").click()
+            form = bob.locator("dialog[open]")
+            expect(form.locator("input[name='adr-0-street-address']")).to_have_value("4 Elm Street")
+            expect(form.locator("input[name='adr-0-postal-code']")).to_have_value("78701")
+            if SHOTS:
+                bob.screenshot(path=str(SHOTS / "flow-bob-reply-form.png"))
+            form.locator("input[name='adr-0-postal-code']").fill("")
+            form.locator("[data-send-reply]").click()
+            reply = alice.locator(".call-screen li.in[data-strip-kind=reply]")
+            expect(reply).to_contain_text("4 Elm Street, Austin, TX, USA", timeout=10000)
+            assert "78701" not in reply.text_content(), reply.text_content()
+            reply.locator("[data-add-to-contact]").click()
+            expect(reply).to_contain_text("Added")
+            if SHOTS:
+                alice.screenshot(path=str(SHOTS / "flow-alice-companion.png"))
+            bob.click(".call-screen button[aria-label='Hang up']")
+            for page in (alice, bob):
+                expect(page.locator(".call-screen")).to_have_count(0, timeout=20000)
+            logged(alice, a_talk, cid3, "answered")
+
+            step = "L4: a card request through the inbox, answered with a reply"
+            alice.click("button[aria-label='Ask for card details']")
+            alice.locator("dialog[open] label.check-row", has_text="Email").locator("input").check()
+            alice.click("dialog[open] button:has-text('Ask')")
+            expect(alice.locator(".bubble.out[data-kind=request]").last).to_contain_text("Email", timeout=20000)
+            bob.goto(b_talk)
+            ask = bob.locator(".bubble.in[data-kind=request]").last
+            expect(ask).to_contain_text("Asks for Email", timeout=40000)
+            ask.locator("[data-reply-to]").click()
+            expect(bob.locator("dialog[open] input[name='email-0']")).to_have_value("bob@flow.example")
+            bob.click("dialog[open] [data-send-reply]")
+            got = alice.locator(".bubble.in[data-kind=reply]")
+            expect(got).to_contain_text("bob@flow.example", timeout=40000)
+            expect(alice.locator(".bubble[data-refused]")).to_have_count(0)
+            got.locator("[data-add-to-contact]").click()
+            alice.goto(alice_conn)
+            expect(alice.locator("[data-notes]")).to_contain_text("bob@flow.example")
+            expect(alice.locator("[data-notes]")).to_contain_text("4 Elm Street")
+
+            step = "L4: Bob turns calls off; Alice's buttons go"
+            bob.goto(bob_conn)
+            expect(bob.locator("[data-policy] input[value=signal]")).to_be_enabled()
+            bob.locator("[data-policy] input[value=signal]").uncheck()
+            expect(bob.locator("[data-policy] input[value=signal]")).not_to_be_checked()
+            reload_until(alice, alice_conn, lambda: alice.locator("button.call-btn").count() == 0, "Alice's call buttons to go")
+            expect(alice.locator("[data-message]")).to_be_visible()
             browser.close()
     except Exception as e:
         print(f"FAIL at {step}: {e}")
@@ -600,7 +830,11 @@ def main():
           "org vouch badge, recover and revoke seen; "
           "level 3: policy set, text and file sealed and read with the same bytes, interrupt pushed and named, "
           "hold not pushed, delivered, retracted, stream update without reload, blocked composer gone, "
-          "plain pair Not encrypted, contact form note and invite; no console errors, no third-party requests")
+          "plain pair Not encrypted, contact form note and invite; "
+          "level 4: calls allowed, two devices ring and one stops on answer, call push named, video both ways, "
+          "channel text and file with the same bytes, answered with length in both logs, declined, companion "
+          "address with a part left out, inbox request answered, notes kept, calls off and buttons gone; "
+          "no console errors, no third-party requests")
     return 0
 
 

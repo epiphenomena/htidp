@@ -7,6 +7,9 @@ import { PROP_LABEL } from "../card.js";
 import { CARD_PROPS } from "../keys.js";
 import { top, displayName, isEnded } from "../parts.js";
 import { keyring, openOne, openBox, REFUSED, buildBody, retractUrgency, kindsOf, markRead } from "../messages.js";
+import { Refused } from "../jose.js";
+import { readReply } from "../signal.js";
+import { replySheet, replyLines, keepButton, channelFor, callLabel, clock } from "../calls.js";
 
 const RUN_GAP = 5 * 60e3; // bubbles closer than this, one way, share one time
 const pendingByConn = new Map(); // a message not yet taken, kept across redraws for its retry
@@ -165,9 +168,33 @@ async function bubbles(st) {
     if (target && target.kind !== "retract") retracted.add(target.seq);
   }
 
+  // A reply reads only against a request this side sent (41 section 5).
+  st.requests = {};
+  for (const m of all) {
+    const s = shown.get(m.seq);
+    if (m.direction === "out" && !s.refused && s.kind === "request" && s.fields) st.requests[m.id] = s.fields;
+  }
+  for (const m of all) {
+    const s = shown.get(m.seq);
+    if (s.refused || s.kind !== "reply") continue;
+    try { readReply(s, st.requests); } catch (e) { shown.set(m.seq, { refused: e instanceof Refused ? e.reason : "form" }); }
+  }
+  // Calls: every signal of one call makes one entry, where its first signal stands (40 section 11).
+  const calls = new Map();
+  for (const m of all) {
+    const s = shown.get(m.seq);
+    if (s.refused || s.kind !== "signal") continue;
+    if (!calls.has(s.call)) calls.set(s.call, { first: m.seq, sigs: [] });
+    calls.get(s.call).sigs.push({ m, s });
+  }
+
   const out = [];
   let lastDay = null;
-  const visible = all.filter((m) => { const s = shown.get(m.seq); return s.refused || s.kind !== "retract"; });
+  const visible = all.filter((m) => {
+    const s = shown.get(m.seq);
+    if (!s.refused && s.kind === "signal") return calls.get(s.call).first === m.seq;
+    return s.refused || s.kind !== "retract";
+  });
   visible.forEach((m, i) => {
     const s = shown.get(m.seq);
     const at = new Date(m.at);
@@ -178,7 +205,8 @@ async function bubbles(st) {
     }
     const next = visible[i + 1];
     const runEnd = !next || next.direction !== m.direction || Date.parse(next.at) - at > RUN_GAP || new Date(next.at).toDateString() !== day;
-    out.push(bubble(st, m, s, retracted.has(m.seq), runEnd));
+    if (!s.refused && s.kind === "signal") out.push(callEntry(st, calls.get(s.call), runEnd));
+    else out.push(bubble(st, m, s, retracted.has(m.seq), runEnd));
   });
   const p = pendingByConn.get(`${ctx.host.acct.id} ${conn.id}`);
   if (p) out.push(pendingBubble(st, p));
@@ -191,13 +219,25 @@ function bubble(st, m, s, gone, runEnd) {
   if (gone) {
     body = h("p", { class: "gone" }, "Retracted");
   } else if (s.refused) {
-    body = h("div", { class: "refused" }, icon("warn"), h("div", null, h("b", null, "Cannot open"), h("span", null, REFUSED[s.refused] || s.refused)));
+    body = h("div", { class: "refused" }, icon(m.kind === "signal" ? "tel" : "warn"),
+      h("div", null, h("b", null, m.kind === "signal" ? "Call not opened" : "Cannot open"), h("span", null, REFUSED[s.refused] || s.refused)));
   } else if (s.unknown) {
     body = h("p", { class: "gone" }, "A message this app cannot show");
   } else {
     const parts = [];
     if (s.kind === "file" && s.file) parts.push(fileCard(st, m, s));
-    if (s.kind === "request" && s.fields) parts.push(h("p", { class: "asks" }, icon("card"), "Asks for ", s.fields.map((f) => PROP_LABEL[f] || f).join(", ")));
+    if (s.kind === "request" && s.fields) {
+      parts.push(h("p", { class: "asks" }, icon("card"), "Asks for ", s.fields.map((f) => PROP_LABEL[f] || f).join(", ")));
+      if (!mine && canReply(st)) {
+        const b = h("button", { type: "button", class: "btn", "data-reply-to": m.id }, icon("send"), "Reply");
+        b.addEventListener("click", busy(b, () => replyTo(st, m, s)));
+        parts.push(b);
+      }
+    }
+    if (s.kind === "reply" && s.properties) {
+      parts.push(h("p", { class: "asks" }, icon("card"), mine ? "Sent" : `From ${st.name}`), replyLines(s.properties));
+      if (!mine) parts.push(keepButton(st.ctx.host.acct.id, st.conn.id, s.properties));
+    }
     if (s.text) parts.push(h("p", { class: "text" }, s.text));
     body = parts;
   }
@@ -223,6 +263,58 @@ function bubble(st, m, s, gone, runEnd) {
     li.classList.toggle("open");
   });
   return li;
+}
+
+// -- calls in the log: one entry each, with how it ended
+
+function callOutcome(sigs) {
+  const steps = (k) => sigs.filter((x) => x.s.step === k);
+  const offer = steps("offer")[0];
+  const media = offer?.s.media || ["audio", "data"];
+  const dir = offer ? offer.m.direction : sigs[0].m.direction;
+  const hang = steps("hangup").map((x) => x.s.seconds || 0);
+  if (steps("decline").length) return { media, dir, outcome: "declined", text: "Declined" };
+  if (steps("busy").length) return { media, dir, outcome: "busy", text: "Busy" };
+  if (steps("answer").length) {
+    if (!hang.length) return { media, dir, outcome: "answered", text: "Answered" };
+    return { media, dir, outcome: "answered", text: clock(Math.max(...hang)) };
+  }
+  const old = offer && Date.now() - Date.parse(offer.s.signed) > 1000 * 60;
+  if (hang.length || old || !offer) return dir === "in" ? { media, dir, outcome: "missed", text: "Missed" } : { media, dir, outcome: "no-answer", text: "No answer" };
+  return { media, dir, outcome: "ringing", text: dir === "in" ? "Ringing" : "Calling" };
+}
+
+function callEntry(st, c, runEnd) {
+  const { m } = c.sigs[0];
+  const o = callOutcome(c.sigs);
+  const when = c.sigs.at(-1).m.at;
+  const missed = o.dir === "in" && o.outcome === "missed";
+  return h("li", { class: `bubble call ${o.dir}${missed ? " is-missed" : ""}${runEnd ? " run-end" : ""}`, "data-seq": m.seq, "data-id": m.id,
+    "data-kind": "signal", "data-call": c.sigs[0].s.call, "data-outcome": o.outcome },
+    h("div", { class: "body call-line" },
+      h("span", { class: "call-icon" }, icon(o.media.includes("video") ? "video" : o.media.includes("audio") ? "tel" : "share")),
+      h("span", { class: "call-text" }, h("b", null, callLabel(o.media)), h("span", null, o.text))),
+    runEnd ? h("div", { class: "meta-line" }, h("time", { datetime: when, title: new Date(when).toLocaleString() }, timeFmt.format(new Date(when)))) : null);
+}
+
+// -- card requests answered (41 section 5)
+
+const canReply = (st) => !!st.send?.fields?.sealed && kindsOf(st.send).includes("reply") && st.ring.canSeal;
+
+async function replyTo(st, m, s) {
+  const live = channelFor(st.conn.id);
+  const urgencies = live ? null : st.send.fields?.urgency?.options || [{ value: "digest", label: "Digest" }];
+  const got = await replySheet(st.ctx, s.fields, st.name, urgencies);
+  if (!got) return;
+  try {
+    if (live) {
+      await live(m.id, got);
+      toast("Sent");
+      return;
+    }
+    const body = await buildBody(st.send, st.ring, { kind: "reply", replies: m.id, properties: got.properties }, got.urgency);
+    await post(st, { body, what: { text: Object.keys(got.properties).map((p) => PROP_LABEL[p] || p).join(", ") } });
+  } catch (e) { toast(e.message, "error"); }
 }
 
 function fileCard(st, m, s) {

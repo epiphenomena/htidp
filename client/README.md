@@ -17,6 +17,10 @@ loads nothing from any other site.
     js/screens/*.js         sign in, contacts, connect (show and scan), contact, my card,
                             invites, account; level 2: keys, sign, vouches, organisation;
                             level 3: messages, conversation, requests
+    js/calls.js             level 4: placing, ringing and holding calls, the call screen, the
+                            data channel strip, the reply form and notes kept from replies
+    js/signal.js            level 4: what a signal means for this device, glare, channel
+                            frames and file chunks, reading a card reply
     js/jose.js, keys.js     JWS, the phrase and the root, key sets, safety numbers, vouch
                             chains, signing and bundles
     js/seal.js              HPKE sealing of messages and file boxes
@@ -37,7 +41,9 @@ contacts it last fetched. Level 2 adds, per account and connection, the last key
 IndexedDB (`htidp-keys`); the phrase is never stored. Level 3 adds the highest message read per
 connection (`htidp.read.*`), the account that turned push on (`htidp.push`), and a copy of that
 account's contact names in IndexedDB (`htidp-push`) for the service worker to name senders.
-Choices are in spec/decisions.md, 124-131 and 182-188.
+Level 4 adds notes kept from card replies (`htidp.notes.<account>.<connection>`); nothing sent
+over a call's data channel is stored. Choices are in spec/decisions.md, 124-131, 182-188 and
+225-234.
 
 ## Run it
 
@@ -80,7 +86,15 @@ Bob's service worker through DevTools, and the notification names Alice; a messa
 pushes nothing; Bob reads both and the file's bytes match; Alice sees delivered and retracts,
 and Bob's open conversation shows "Retracted" without a reload; Bob turns "May send" off and
 Alice's composer goes; Carol, with no keys, writes to Alice and both see "Not encrypted";
-Alice turns on her contact form, a stranger posts the HTML form, and Alice invites them. It
+Alice turns on her contact form, a stranger posts the HTML form, and Alice invites them. Then
+level 4: Bob allows calls and card requests at interrupt and adds a second device; Alice makes a
+video call, both of Bob's devices ring, the push names the call, Bob answers and the other stops;
+both see the other's video; a text and a file cross the data channel with the same bytes; both
+logs show the call answered with its length; a second call is declined; in companion mode Alice
+asks for an address and Bob sends it with the postal code left out; a request through the inbox
+is answered with a reply and kept as notes; Bob turns calls off and Alice's call buttons go.
+Chromium runs with a fake camera and microphone and without mDNS host candidates, so the two
+contexts connect with no STUN or TURN server. It
 fails on any console error and any request that leaves 127.0.0.1, except the organisation file
 at `https://acme.example/.well-known/htidp-org`, which a Playwright route answers. It needs the
 full Chromium (`channel="chromium"`), since the headless shell has no notifications. Set
@@ -96,4 +110,6 @@ that row, but the browser still logs the 404. It failed 2 runs in 6 before this 
 takes every screen at 390x844 and 1280x800, light and dark, against `dev.sh` after `seed.py`,
 which must be fresh: the level 2 screens set up keys on the seeded accounts. Each run makes one
 more invite in the dev data. The level 3 screens are shot in the browser that set up Alice's
-and Bob's keys, since only it can open their sealed messages.
+and Bob's keys, since only it can open their sealed messages. The level 4 screens (38 to 43:
+incoming call, video call, audio call, companion mode, reply form, call log) are shot there too,
+with Bob in a second tab and the same fake camera and microphone as `flow.py`.

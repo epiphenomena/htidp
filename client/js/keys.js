@@ -343,8 +343,9 @@ export async function issueVouch(issuerPrivate, issuerKid, { org, subject, subje
 
 // -- signed documents and statements (22)
 
-// 22 section 6, in its order. openerRoot is given when the JWS came out of a sealed payload.
-export async function readSigned(token, kind, held, document = null, openerRoot = null) {
+// 22 section 6, in its order. openerRoot is given when the JWS came out of a sealed payload or
+// off a data channel (41 section 3); channel says the latter, where a file has no key.
+export async function readSigned(token, kind, held, document = null, openerRoot = null, channel = false) {
   const { signingInput, signature, header, payload: p } = readCompact(token, MAX_JWS);
   const bad = (why) => { throw new Refused("payload", why); };
   if (p.type !== kind) bad(`type is ${p.type}, not ${kind}`);
@@ -359,7 +360,13 @@ export async function readSigned(token, kind, held, document = null, openerRoot 
           && isInt(p.size) && p.size >= 0 && p.size <= MAX_SEQ && isKey(p.sha256)
           && (!("statement" in p) || isText(p.statement, 1000)))) bad("a document member has the wrong form");
   } else if (kind === "message") {
-    if (!checkMessage(p)) bad("a message member has the wrong form");
+    let q = p;
+    if (channel && p.kind === "file") {
+      if (!checkChannelFile(p.file)) throw new Refused("file");
+      q = { ...p, kind: "file-on-the-channel" };
+      delete q.file;
+    }
+    if (!checkMessage(q)) bad("a message member has the wrong form");
   } else {
     const about = p.about;
     if (!isText(p.text, 2000) || ("about" in p && !isText(about, 2048))) bad("a statement member has the wrong form");
@@ -375,7 +382,7 @@ export async function readSigned(token, kind, held, document = null, openerRoot 
     if (document == null || document.length !== p.size || b64u(await sha256(document)) !== p.sha256) throw new Refused("document");
   }
   if (openerRoot != null && !p.to.includes(openerRoot) && openerRoot !== p.signer) throw new Refused("to");
-  return { result: "verified", signer: p.signer, device: found.name, payload: p, keySet: ks };
+  return { result: "verified", signer: p.signer, device: found.name, kid: header.kid, payload: p, keySet: ks };
 }
 
 // 22 section 4: a document JWS by this device.
@@ -429,11 +436,29 @@ function checkMessage(p) {
   return true;
 }
 
-// 30 section 4.2: a message JWS by this device. body holds id, kind and text, file, fields or retracts.
-export async function signMessage(device, signerKid, to, body) {
+// 41 section 4: a file header on the data channel: no key, up to 64 MiB.
+export const MAX_CHANNEL_FILE = 67108864;
+function checkChannelFile(f) {
+  const mt = isObj(f) ? f["media-type"] : null;
+  return isObj(f) && !("key" in f) && isText(f.name, 255) && isStr(mt) && mt.length >= 1 && mt.length <= 255
+    && /^[\x00-\x7f]*$/.test(mt) && isInt(f.size) && f.size >= 0 && f.size <= MAX_CHANNEL_FILE && isKey(f.sha256);
+}
+
+// The members a message payload may carry beside 22's: 30, 40 section 3 and 41 section 5.
+export const MESSAGE_MEMBERS = ["text", "file", "fields", "retracts", "call", "step", "sdp", "media", "seconds", "replies", "properties"];
+
+// 30 section 4.2: a message JWS by this device. body holds id, kind and the members of its kind.
+// channel: a frame for the data channel (41), whose file has no key.
+export async function signMessage(device, signerKid, to, body, channel = false) {
   const payload = { type: "message", signer: signerKid, to, id: body.id, kind: body.kind, signed: stamp() };
-  for (const k of ["text", "file", "fields", "retracts"]) if (body[k] != null) payload[k] = body[k];
-  if (!checkMessage(payload)) throw new Error("A message member has the wrong form.");
+  for (const k of MESSAGE_MEMBERS) if (body[k] != null) payload[k] = body[k];
+  let q = payload;
+  if (channel && payload.kind === "file") {
+    if (!checkChannelFile(payload.file)) throw new Error("A file member has the wrong form.");
+    q = { ...payload, kind: "file-on-the-channel" };
+    delete q.file;
+  }
+  if (!checkMessage(q)) throw new Error("A message member has the wrong form.");
   return makeJws(device.sign, device.kid, payload);
 }
 

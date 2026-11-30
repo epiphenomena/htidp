@@ -5,6 +5,8 @@ import { top, viewPicker, cardLines, badgeFor, displayName, isEnded } from "../p
 import { myKeys } from "../mykeys.js";
 import { contactKeys } from "../contactkeys.js";
 import { policyPanel } from "../policy.js";
+import { keyring } from "../messages.js";
+import { canCall, startCall, notesOf, dropNote } from "../calls.js";
 
 export default async function contact(ctx, idParam) {
   const id = decodeURIComponent(idParam);
@@ -35,7 +37,7 @@ export default async function contact(ctx, idParam) {
   const messagesLink = conn.links?.messages || item.links?.messages;
   const quick = [
     messagesLink ? h("a", { href: `#/m/${encodeURIComponent(conn.id)}`, "data-message": "" }, icon("messages"), "Message") : null,
-    tel && linkFor("tel", tel.text) ? h("a", { href: linkFor("tel", tel.text) }, icon("tel"), "Call") : null,
+    tel && linkFor("tel", tel.text) ? h("a", { href: linkFor("tel", tel.text) }, icon("tel"), "Phone") : null,
     tel && linkFor("tel", tel.text) ? h("a", { href: "sms:" + tel.text.replace(/[\s().-]/g, "") }, icon("impp"), "Text") : null,
     email && linkFor("email", email.text) ? h("a", { href: linkFor("email", email.text) }, icon("email"), "Email") : null,
     url && linkFor("url", url.text) ? h("a", { href: linkFor("url", url.text), target: "_blank", rel: "noopener noreferrer" }, icon("url"), "Website") : null,
@@ -54,6 +56,31 @@ export default async function contact(ctx, idParam) {
   const myKeySet = conn.theirs?.keys ? await myKeys(ctx).catch(() => null) : null;
   const keyed = await contactKeys(ctx, conn, myKeySet, after);
   hero.querySelector(".badges").append(...keyed.badges);
+
+  // -- calls (level 4): only when their inbox offers them to this device and my policy lets them answer
+  if (messagesLink && conn.theirs?.keys && !isEnded(conn) && conn.kinds?.includes("signal")) {
+    const page = await ctx.get(messagesLink.href).catch(() => null);
+    const ring = page ? await keyring(ctx, conn).catch(() => null) : null;
+    if (canCall(page?.actions?.send, ring, conn)) {
+      const callBtn = (kind, label, iconName) => {
+        const b = h("button", { type: "button", class: "call-btn", "data-call": kind }, h("span", { class: "disc" }, icon(iconName)), h("span", null, label));
+        b.addEventListener("click", busy(b, () => startCall(ctx, conn, kind)));
+        return b;
+      };
+      hero.append(h("div", { class: "call-row" },
+        callBtn("audio", "Call", "tel"), callBtn("video", "Video call", "video"), callBtn("data", "Share", "share")));
+    }
+  }
+
+  // -- what came in replies, kept on this device
+  const notes = notesOf(ctx.host.acct.id, conn.id);
+  const notesSection = notes.length ? h("section", { class: "section", "data-notes": "" },
+    h("div", { class: "section-head" }, h("h3", null, "Notes")),
+    h("div", { class: "panel" }, h("ul", { class: "card-lines" }, notes.map((n, i) =>
+      h("li", { "data-property": n.property },
+        icon("note", "ico"),
+        h("div", { class: "val" }, n.text, h("div", { class: "lab" }, [n.label, PROP_LABEL[n.property] || n.property].filter(Boolean).join(" · "))),
+        h("button", { type: "button", class: "btn icon quiet", "aria-label": "Remove", onclick: () => { dropNote(ctx.host.acct.id, conn.id, i); ctx.redraw(); } }, icon("close"))))))) : null;
 
   // -- their card
   const refresh = acts.refresh ? h("button", { type: "button", class: "btn quiet" }, icon("refresh"), "Refresh") : null;
@@ -134,6 +161,7 @@ export default async function contact(ctx, idParam) {
     hero,
     keyed.alarms.length ? h("div", { class: "alarms" }, keyed.alarms) : null,
     h("div", { class: "split-contact" }, theirPanel, sharePanel),
+    notesSection,
     keyed.section,
     policySection,
     manage.length ? h("section", { class: "section" }, h("div", { class: "section-head" }, h("h3", null, "Connection")),

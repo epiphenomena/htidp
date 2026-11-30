@@ -12,6 +12,7 @@ import {
   FILE_AAD, newId, sealFile, sealMessage, openMessage,
 } from "../js/seal.js";
 import { decryptPush, decryptPushB64 } from "../js/webpush.js";
+import { openLevel4, decide, glareWinner, FrameReader, chunks, LABEL } from "../js/signal.js";
 
 const results = [];
 const out = document.getElementById("out");
@@ -357,6 +358,79 @@ async function run() {
   for (const c of push.cases) {
     const pt = await decryptPushB64(c.body, c["ua-private"], c["ua-public"], c.auth);
     same(`push.json ${c.name}: the notice opens`, pt && new TextDecoder().decode(pt), c.plaintext);
+  }
+
+  // Level 4: calls (40) and the data channel (41).
+  const call = await load("call.json");
+  const nameOf = {};
+  for (const [name, held] of Object.entries(call.held)) nameOf[await kidOf(unb64u((await readKeySet(held)).root))] = name;
+  const open4 = async (c, postName, requests = {}) => {
+    const k = await xFromPrivate(hex(c["seal-private"]));
+    const post = typeof postName === "string" ? call.posts[postName] : postName;
+    const signerName = nameOf[call.payloads[postName]?.signer] || c.held;
+    return openLevel4(post, c.kid, k.privateKey, k.public, c.root, call.held[signerName], requests);
+  };
+  for (const c of call.cases) {
+    const name = `call.json ${c.name}`;
+    let got;
+    try {
+      got = await open4(c, c.post);
+    } catch (e) {
+      record(name, false, `refused: ${e.reason || e.message}`);
+      continue;
+    }
+    // Did this device make the offer? Its offer is among the posts it opens.
+    let made = false;
+    for (const other of Object.keys(call.posts)) {
+      let o;
+      try { o = await open4(c, other); } catch { continue; }
+      if (o.kind === "signal" && o.step === "offer" && o.call === got.call) made = o.signer === c.root && o.kid === c.kid;
+    }
+    const signerIsOwner = got.signer === c.root;
+    const does = decide({ step: got.step, signerIsOwner, madeOffer: made, urgency: call.posts[c.post].urgency,
+      signed: got.signed, now: c.now, busy: !!c.busy });
+    same(name, { direction: signerIsOwner ? "out" : "in", made, does },
+      { direction: c.direction, made: !!c["signed-offer"], does: c.outcome });
+  }
+  for (const c of call.replies) {
+    await accepted(`call.json ${c.name}`, () => open4(c, c.post, c.requests), c.outcome);
+  }
+  same("call.json glare: the lower call id wins", glareWinner(call.glare["alice-call"], call.glare["bob-call"]), call.glare.winner);
+  same("call.json glare: either order", glareWinner(call.glare["bob-call"], call.glare["alice-call"]), call.glare.winner);
+  const cref = await load("call-refused.json");
+  const asked = Object.fromEntries((call.payloads.request ? [[call.payloads.request.id, call.payloads.request.fields]] : []));
+  for (const c of cref.client) {
+    const requests = Array.isArray(c.requests) ? Object.fromEntries(c.requests.map((id) => [id, asked[id] || []])) : (c.requests || {});
+    await refused(`call-refused.json client ${c.name}`, c.reason, async () => {
+      const k = await xFromPrivate(hex(c["seal-private"]));
+      return openLevel4(c.post, c.kid, k.privateKey, k.public, c.root, call.held[c.held], requests);
+    });
+  }
+
+  const data = await load("data.json");
+  same("data.json label", data.label, LABEL);
+  const canon = (v) => JSON.stringify(v, (k, x) => (x && typeof x === "object" && !Array.isArray(x)
+    ? Object.fromEntries(Object.keys(x).sort().map((y) => [y, x[y]])) : x));
+  for (const c of data.cases) {
+    const reader = new FrameReader(data.held[c.held], c.root, c.requests || {});
+    const outs = [];
+    let bytes = null;
+    for (const f of c.frames) {
+      const r = await reader.read(typeof f === "string" ? f : unb64u(f.binary));
+      if (!r) continue;
+      if (r.bytes) bytes = r.bytes;
+      outs.push(r.show ? { show: r.show } : r.ignore ? { ignore: r.ignore } : { refuse: r.refuse });
+    }
+    const ok = canon(outs) === canon(c.outcome);
+    record(`data.json ${c.name}`, ok, ok ? "" : `got ${canon(outs).slice(0, 200)}, want ${canon(c.outcome).slice(0, 200)}`);
+    if (c.name === "file") same("data.json file: the bytes", bytes && b64u(bytes), data["file-bytes"]);
+  }
+  {
+    // Chunking: a file of 20,000 bytes goes as 16,384 and 3,616.
+    const sizes = [...chunks(new Uint8Array(20000))].map((x) => x.length);
+    same("41 section 4: chunks of 16,384 bytes but the last", sizes, [16384, 3616]);
+    same("41 section 4: a file of 0 bytes has no chunks", [...chunks(new Uint8Array(0))].length, 0);
+    same("41 section 4: a file of 32,768 bytes has two", [...chunks(new Uint8Array(32768))].map((x) => x.length), [16384, 16384]);
   }
 }
 

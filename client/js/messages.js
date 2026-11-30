@@ -1,10 +1,13 @@
 // Messages (30; 12 section 12): what is read, the keys a conversation needs, opening each
 // message, and sending. The screens draw from what this hands back.
 import { getKeys } from "./keystore.js";
-import { readKeySet } from "./keys.js";
+import { readKeySet, MESSAGE_MEMBERS } from "./keys.js";
 import { unb64u, Refused } from "./jose.js";
 import { newId, sealFile, sealMessage, openMessage, openFile, LATER } from "./seal.js";
+import { readSignal } from "./signal.js";
 import { HostError } from "./api.js";
+
+const KNOWN = ["text", "file", "request", "retract", "signal", "reply"];
 
 // -- read marks, kept on this device: the highest seq seen, per account and connection
 
@@ -70,13 +73,14 @@ export async function openOne(ctx, conn, ring, m) {
       if (!held) throw new Refused("device");
       const d = ring.rec.device;
       const got = await openMessage(m, d.kid, d.seal, unb64u(d.sealPublic), ring.myRoot, held, LATER);
-      shown = { kind: got.kind, signed: got.signed, device: got.device };
-      for (const k of ["text", "fields", "retracts", "file"]) if (k in got) shown[k] = got[k];
+      if (got.kind === "signal") readSignal(got);
+      shown = { kind: got.kind, signed: got.signed, device: got.device, kid: got.kid, signer: got.signer };
+      for (const k of MESSAGE_MEMBERS) if (k in got) shown[k] = got[k];
     } catch (e) {
       shown = { refused: e instanceof Refused ? e.reason : "form" };
     }
   }
-  if (!shown.refused && !["text", "file", "request", "retract"].includes(shown.kind)) shown.unknown = true;
+  if (!shown.refused && !KNOWN.includes(shown.kind)) shown.unknown = true;
   if (!(shown.refused === "no-keys")) opened.set(key, shown);
   return shown;
 }
@@ -103,6 +107,8 @@ export const REFUSED = {
   head: "an unknown seal",
   payload: "not a message",
   form: "malformed",
+  signal: "not a valid call",
+  reply: "answers nothing asked",
 };
 
 // -- sending
@@ -115,7 +121,7 @@ export async function buildBody(send, ring, what, urgency) {
   if (f.sealed) {
     if (!ring.canSeal) throw new Error("This device cannot seal.");
     const payload = { id, kind: what.kind };
-    for (const k of ["text", "fields", "retracts"]) if (what[k] != null && what[k] !== "") payload[k] = what[k];
+    for (const k of MESSAGE_MEMBERS) if (k !== "file" && what[k] != null && what[k] !== "") payload[k] = what[k];
     let box;
     if (what.file) {
       const bytes = new Uint8Array(await what.file.arrayBuffer());

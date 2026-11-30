@@ -1,11 +1,11 @@
 // The service worker keeps the app shell, so the app opens offline. It never caches what a host
 // says: the app keeps that itself (js/api.js), and every request to a host goes to the network.
-const SHELL = "htidp-shell-v3";
+const SHELL = "htidp-shell-v4";
 const FILES = [
   "./", "index.html", "app.css", "manifest.webmanifest",
   "js/main.js", "js/api.js", "js/ui.js", "js/card.js", "js/parts.js", "js/qr.js",
   "js/jose.js", "js/keys.js", "js/seal.js", "js/keystore.js", "js/mykeys.js", "js/contactkeys.js",
-  "js/messages.js", "js/policy.js", "js/push.js", "js/events.js",
+  "js/messages.js", "js/policy.js", "js/push.js", "js/events.js", "js/signal.js", "js/calls.js",
   "js/screens/signin.js", "js/screens/contacts.js", "js/screens/contact.js", "js/screens/connect.js",
   "js/screens/mycard.js", "js/screens/invites.js", "js/screens/account.js",
   "js/screens/keys.js", "js/screens/sign.js", "js/screens/vouches.js", "js/screens/org.js",
@@ -67,7 +67,13 @@ self.addEventListener("push", (e) => {
     try { n = e.data ? e.data.json() : null; } catch { n = null; }
     const map = await names();
     let title = "New message", tag = "htidp", url = "./#/m";
-    if (n?.connection) {
+    if (n?.connection && n.kind === "signal") {
+      // 32 section 2, 40 section 8: a call. The push says so before anything is opened.
+      const who = map?.names?.[n.connection];
+      title = who ? `Call from ${who}` : "Call";
+      tag = `htidp-call-${n.connection}`;
+      url = `./#/call/${encodeURIComponent(n.connection)}`;
+    } else if (n?.connection) {
       const who = map?.names?.[n.connection];
       title = who ? `New message from ${who}` : "New message";
       tag = `htidp-${n.connection}`;
