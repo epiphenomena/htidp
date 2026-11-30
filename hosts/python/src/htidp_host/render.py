@@ -26,6 +26,12 @@ LABELS = {
     "invite": "Invite URL", "also": "Also show", "except": "Never show", "petname": "Your name for them",
     "data": "Export (JSON)", "jws": "Key set", "new-root": "New root", "verified": "Verified",
     "root-kid": "Root", "chain": "Chain", "views": "Shown in",
+    # level 3
+    "use-view": "Use the view's policy", "may-send": "May send", "kinds": "Kinds", "urgency": "At most",
+    "kind": "Kind", "text": "Text", "file": "File", "file-name": "File name", "file-type": "File type",
+    "sealed": "Sealed", "retracts": "Message to take back", "fields": "Fields asked for",
+    "id": "Id", "on": "On", "renew": "New address", "message": "Message", "endpoint": "Endpoint",
+    "p256dh": "Public key", "auth": "Auth secret", "digest-times": "Digest times", "zone": "Time zone",
 }
 TEXTAREAS = {"note", "card", "keys", "data", "jws", "chain"}
 INPUT_TYPES = {"tel": "tel", "email": "email"}
@@ -149,6 +155,18 @@ def _control(name: str, f: dict, label: str, current, value, extra: dict) -> Mar
         label, name, type_attr, _attrs(f, extra), val)
 
 
+def json_member(name: str, value, depth: int = 0) -> Markup:
+    """Any JSON member by rules 3 to 5: an object holds its members, a list is one element per
+    item. Used for a sealed payload, which a page shows but cannot open."""
+    pad = Markup("  " * depth)
+    if isinstance(value, dict):
+        inner = Markup("\n").join(json_member(k, v, depth + 1) for k, v in value.items())
+        return Markup('{}<div data-member="{}">\n{}\n{}</div>').format(pad, name, inner, pad)
+    if isinstance(value, list):
+        return Markup("\n").join(json_member(name, v, depth) for v in value)
+    return pad + Markup("<p>") + member(name, value, "code") + Markup("</p>")
+
+
 def adr(name: str, value: dict) -> Markup:
     """An address entry's value: an object member of its parts (rule 4)."""
     def part(p):
@@ -165,7 +183,8 @@ class Pages:
         self.env = jinja2.Environment(loader=jinja2.FileSystemLoader(TEMPLATES), autoescape=True,
                                       trim_blocks=True, lstrip_blocks=True)
         self.env.globals.update(member=member, when=when, form=form, card=cards.render_card, adr=adr,
-                                option_member=option_member, entry_label=cards.entry_option_label)
+                                option_member=option_member, entry_label=cards.entry_option_label,
+                                json_member=json_member)
 
     def page(self, template: str, **context) -> str:
         return self.env.get_template(template).render(**context)

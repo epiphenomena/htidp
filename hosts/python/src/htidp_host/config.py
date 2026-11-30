@@ -15,6 +15,8 @@ class Config:
     accounts: dict[str, str] = field(default_factory=dict)  # account -> bearer token
     port: int = 8101
     side_max_age: int = 3600
+    events_wait: float = 25  # 32, section 4: how long one GET of the event stream stays open
+    vapid_sub: str = "mailto:operator@htidp.invalid"  # 32, section 2.1: the host's operator
 
     @property
     def secure(self) -> bool:
@@ -36,4 +38,6 @@ class Config:
             client_origins=[o.strip() for o in (env.get("HTIDP_CLIENT_ORIGIN") or "").split(",") if o.strip()],
             accounts=accounts,
             port=port,
+            events_wait=float(env.get("HTIDP_EVENTS_WAIT") or 25),
+            vapid_sub=env.get("HTIDP_VAPID_SUB") or "mailto:operator@htidp.invalid",
         )

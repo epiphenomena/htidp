@@ -6,9 +6,9 @@ profile below, so that one conformance suite and one client can start and use an
 
 | host       | language                     | state        |
 |------------|------------------------------|--------------|
-| `python/`  | Python, Starlette, sqlite3   | level 1      |
-| `ts/`      | TypeScript, Workers, D1      | level 1      |
-| `go/`      | Go, net/http, modernc SQLite | level 1      |
+| `python/`  | Python, Starlette, sqlite3   | level 3      |
+| `ts/`      | TypeScript, Workers, D1      | level 2      |
+| `go/`      | Go, net/http, modernc SQLite | level 2      |
 
 ## The host profile
 
@@ -36,7 +36,12 @@ token answers `303` and sets the session cookie (12, section 1). The suite's HTM
 through this form.
 
 **Rate limits.** With `HTIDP_DEV=1` a host raises or turns off its rate limits (10, section
-9), so a suite run never meets a `429`.
+9), so a suite run never meets a `429`. The contact form's limits (31, section 6) are the
+exception: they stay on, counted per form URL and client address, and the suite tests them.
+
+**Push.** With `HTIDP_DEV=1` a host also takes a push subscription whose endpoint is `http` to a
+loopback address, so the suite can stand in for the push service (decision 173). Never a real
+push service.
 
 **Conformance.** `cd suite && uv run pytest --hosts <name>` must pass. A failed SHOULD fails
 the suite too, where the suite README lists it: the conformance bar is higher than the

@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block body %}
+<body data-type="contact-sent">
+
+<h1>Sent to {{ member("name", r.name) }}</h1>
+<p><a rel="form" href="{{ r.links.form.href }}">Back to the form</a></p>
+
+</body>
+{% endblock %}

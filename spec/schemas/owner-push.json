@@ -8,7 +8,7 @@
     "type": { "const": "owner-push" },
     "id": { "type": "string", "pattern": "^[A-Za-z0-9_-]{1,64}$" },
     "name": { "type": "string", "minLength": 1, "maxLength": 40 },
-    "endpoint": { "type": "string", "pattern": "^https://", "maxLength": 2048 },
+    "endpoint": { "description": "https; a development host may take http to a loopback address (decision 173).", "type": "string", "pattern": "^https?://", "maxLength": 2048 },
     "added": { "$ref": "key-set.json#/$defs/time" },
     "links": { "allOf": [{ "$ref": "links.json" }, { "required": ["self"] }] },
     "actions": { "allOf": [{ "$ref": "actions.json" }, { "required": ["remove"] }] }

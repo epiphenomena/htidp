@@ -36,13 +36,31 @@ CREATE TABLE IF NOT EXISTS jobs (
 CREATE TABLE IF NOT EXISTS account_keys (account TEXT PRIMARY KEY, seed TEXT, jws TEXT);
 CREATE TABLE IF NOT EXISTS vouches (
     account TEXT, id TEXT, pos INTEGER, chain TEXT, views TEXT, PRIMARY KEY (account, id));
+CREATE TABLE IF NOT EXISTS messages (
+    account TEXT, conn TEXT, seq INTEGER, id TEXT, direction TEXT, kind TEXT, urgency TEXT, at REAL,
+    body TEXT, file TEXT, delivery TEXT, reason TEXT,
+    PRIMARY KEY (account, conn, seq), UNIQUE (account, conn, id));
+CREATE TABLE IF NOT EXISTS contact_forms (account TEXT PRIMARY KEY, secret TEXT, is_on INTEGER);
+CREATE TABLE IF NOT EXISTS requests (
+    account TEXT, id TEXT, name TEXT, tel TEXT, email TEXT, message TEXT, received REAL,
+    PRIMARY KEY (account, id));
+CREATE TABLE IF NOT EXISTS form_hits (form TEXT, who TEXT, at REAL);
+CREATE TABLE IF NOT EXISTS pushes (
+    account TEXT, id TEXT, name TEXT, endpoint TEXT, p256dh TEXT, auth TEXT, added REAL,
+    PRIMARY KEY (account, id));
+CREATE TABLE IF NOT EXISTS host_values (name TEXT PRIMARY KEY, value TEXT);
 """
 
-# Level 2 columns of a connection, added to a database made before them.
-LEVEL2_COLUMNS = {"peer_keys": "TEXT", "verified": "TEXT", "keys_fetched": "REAL"}
+# Columns added to tables made before them: level 2 on connections, level 3 on three tables.
+ADDED_COLUMNS = {
+    "connections": {"peer_keys": "TEXT", "verified": "TEXT", "keys_fetched": "REAL", "policy": "TEXT",
+                    "peer_inbox": "TEXT"},
+    "views": {"policy": "TEXT"},
+    "accounts": {"digest_times": "TEXT", "zone": "TEXT", "digest_count": "INTEGER", "next_digest": "REAL"},
+}
 
 JSON_COLUMNS = {"value", "entries", "also", "except_", "was", "theirs", "peer_actions", "data",
-                "peer_keys", "chain", "views"}
+                "peer_keys", "chain", "views", "policy", "peer_inbox", "digest_times", "body", "file"}
 
 
 def new_secret() -> str:
@@ -60,10 +78,11 @@ class Store:
         self.db = sqlite3.connect(path, check_same_thread=False, isolation_level=None)
         self.db.row_factory = sqlite3.Row
         self.db.executescript(SCHEMA)
-        have = {r[1] for r in self.db.execute("PRAGMA table_info(connections)")}
-        for col, kind in LEVEL2_COLUMNS.items():
-            if col not in have:
-                self.db.execute(f"ALTER TABLE connections ADD COLUMN {col} {kind}")
+        for table, columns in ADDED_COLUMNS.items():
+            have = {r[1] for r in self.db.execute(f"PRAGMA table_info({table})")}
+            for col, kind in columns.items():
+                if col not in have:
+                    self.db.execute(f"ALTER TABLE {table} ADD COLUMN {col} {kind}")
 
     # -- plumbing
 

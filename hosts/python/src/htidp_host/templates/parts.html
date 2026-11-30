@@ -17,6 +17,49 @@
 {{ form("remove", e.actions.remove, "Remove") }}
 {% endmacro %}
 
+{% macro policy(p, action) %}
+{% set kind_labels = {"text": "Text", "file": "Files", "request": "Requests for card details"} %}
+  <p>{% if p.policy %}Policy: {{ member("policy", p.policy) }}.
+    {% endif %}May send: {{ member("may-send", p["may-send"]) }}.
+    Kinds:
+{%- for k in p.kinds %}{% if not loop.first %},{% endif %}
+    <data data-member="kinds" value="{{ k }}">{{ kind_labels.get(k, k) }}</data>
+{%- else %} none{% endfor %}.
+    At most {{ member("urgency", p.urgency) }}.</p>
+{% if action %}
+{{ form("policy", action, "Save", current={"kinds": p.kinds, "urgency": p.urgency},
+        values={"may-send": p["may-send"]}) }}
+{% endif %}
+{% endmacro %}
+
+{% macro message(m, nested) %}
+  <h{{ 2 if nested else 1 }}>{{ title("Message " ~ member("seq", m.seq), m.links.self.href if nested) }}</h{{ 2 if nested else 1 }}>
+  <p>{{ member("direction", m.direction) }}, {{ member("kind", m.kind) }}, at {{ member("urgency", m.urgency) }},
+    {{ when("at", m.at) }}. Id {{ member("id", m.id, "code") }}.
+    <a rel="connection" href="{{ m.links.connection.href }}">Connection</a></p>
+{% if m.delivery %}
+  <p>Delivery: {{ member("delivery", m.delivery) }}{% if m.reason %} ({{ member("reason", m.reason) }}){% endif %}</p>
+{% endif %}
+{% if m.text is defined %}
+  <blockquote>{{ member("text", m.text) }}</blockquote>
+{% endif %}
+{% if m.retracts %}
+  <p>Takes back {{ member("retracts", m.retracts, "code") }}</p>
+{% endif %}
+{% if m.fields %}
+  <p>Asks for:{% for f in m.fields %} {{ member("fields", f, "code") }}{% endfor %}</p>
+{% endif %}
+{% if m.links.file %}
+  <p><a rel="file" href="{{ m.links.file.href }}">File</a></p>
+{% endif %}
+{% if m.sealed %}
+  <details>
+    <summary>Sealed</summary>
+{{ json_member("sealed", m.sealed, 2) }}
+  </details>
+{% endif %}
+{% endmacro %}
+
 {% macro view(v, nested, labels) %}
   <h2>View: {{ title(member("name", v.name), v.links.self.href if nested) }}</h2>
   <p>Id: {{ member("id", v.id, "code") }}</p>
@@ -30,6 +73,8 @@
   <p>No entries.</p>
 {% endif %}
 {{ form("update", v.actions["update"], "Save", current={"entries": v.entries}, values={"name": v.name}) }}
+  <h3>Messages from connections with this view</h3>
+{{ policy(v, v.actions.policy) }}
 {{ form("remove", v.actions.remove, "Remove this view") }}
 {% endmacro %}
 
@@ -125,6 +170,13 @@
     <li>Their side: <a rel="peer" href="{{ c.links.peer.href }}">{{ c.links.peer.href }}</a></li>
 {% endif %}
   </ul>
+{% endif %}
+{% if c.links.messages %}
+  <p><a rel="messages" href="{{ c.links.messages.href }}">Messages</a></p>
+{% endif %}
+{% if "may-send" in c %}
+  <h3>Messages from them</h3>
+{{ policy(c, c.actions.policy) }}
 {% endif %}
 {% set a = c.actions %}
 {% if a.approve %}

@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block body %}
+<body data-type="owner-request">
+
+<h1>Request from {{ member("name", r.name) }}</h1>
+<p><a rel="requests" href="{{ r.links.requests.href }}">Requests</a></p>
+<p>Id {{ member("id", r.id, "code") }}, received {{ when("received", r.received) }}.</p>
+{% if r.tel %}
+<p>Phone (as typed, unchecked): {{ member("tel", r.tel) }}</p>
+{% endif %}
+{% if r.email %}
+<p>Email (as typed, unchecked): {{ member("email", r.email) }}</p>
+{% endif %}
+<blockquote>{{ member("message", r.message, "span") }}</blockquote>
+
+{{ form("invite", r.actions.invite, "Make invite", labels={"view": "Invite with view"}) }}
+
+{{ form("delete", r.actions.delete, "Delete") }}
+
+</body>
+{% endblock %}

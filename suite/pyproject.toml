@@ -14,6 +14,8 @@ dependencies = [
     "mf2py>=2.0",
     # Level 2: the suite's own keys and signatures (harness/keys.py), and check.py's key readers.
     "pynacl",
+    # Level 3: AES-GCM and P-256 for sealing, opening pushes (RFC 8291) and checking VAPID (RFC 8292).
+    "pycryptodome>=3.20",
 ]
 
 [tool.uv]

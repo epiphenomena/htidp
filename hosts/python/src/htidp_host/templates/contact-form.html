@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block body %}
+<body data-type="contact-form">
+
+<h1>Contact {{ member("name", r.name) }}</h1>
+
+{{ form("send", r.actions.send, "Send", labels={"name": "Your name"},
+        hints={"name": {"autocomplete": "name"}, "tel": {"autocomplete": "tel"}, "email": {"autocomplete": "email"}}) }}
+
+</body>
+{% endblock %}

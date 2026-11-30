@@ -772,6 +772,46 @@ Decided while writing:
      messages are useless without the keys, and a move already starts each conversation afresh;
      adding them to export is a later step if wanted. (12 §12)
 
+### 2026-11-30 Step 11a: what the first level 3 host found
+
+173. **A development host takes a push endpoint that is `http` to a loopback address.** The
+     schemas for `owner-pushes_add` and `owner-push` allow `http` and say so. *Why:* the suite
+     must stand in for the push service and can only listen on loopback; 00 §11 already lets a
+     development host fetch loopback. A production host still answers `422` to anything but
+     `https`. (32 §1; hosts/README)
+174. **The contact form's limits stay on in development, counted per form URL and client
+     address.** *Why:* hosts/README lets a development host lift its rate limits so the suite
+     never meets a `429`, but 31 §6 is a MUST the suite has to test. Counting per form URL means
+     `renew` gives a fresh count, which is what lets one test run start clean. Only notes that are
+     taken count; a `422` does not. (31 §6)
+175. **A host fetches the peer's inbox after every `200` of the side, and again after a `304`.**
+     *Why:* the inbox's fields turn on whether the peer's host holds this owner's key set, which
+     the side does not show, so an unchanged side can hide a changed inbox. One more GET of a
+     small resource, signed and conditional, is cheap. (30 §3)
+176. **A side's `ETag` includes the level 3 state: whether the inbox link is shown.** *Why:* a
+     policy change adds or drops the `inbox` link without touching the card; a side whose tag did
+     not move would answer `304` and the peer would never learn. (30 §2.1, §3)
+177. **The secret-URL headers (`Cache-Control: private, no-cache`, `Referrer-Policy:
+     no-referrer`, `X-Robots-Tag: noindex`) apply to `/f/`, the contact form, as to `/c/` and
+     `/i/`.** *Why:* the form's URL holds a secret the owner can renew; a referrer would leak it
+     as it would a side's, and an owner who wants it found puts it on their own page. (31 §2;
+     00 §10)
+178. **The contact form's `send` returns nothing that names the note: `204`, or `303` to
+     `<form>/sent`, a page the same for every sender.** *Why:* 31 §4; a request id or a count in
+     the answer would tell a stranger how busy the owner's form is. (31 §4)
+179. **An inbox takes a JSON body, and also a form body with the same fields (`sealed` and `file`
+     as JSON strings).** *Why:* 00 §5 says every action takes both; host-to-host posts are JSON in
+     practice. Anything else is `415`. (30 §5)
+180. **Delivery retries start 5 seconds after the first failure and double, up to an hour,
+     until the 7 days of 30 §8 are up.** *Why:* the first retry should catch a peer that blinked;
+     doubling keeps a dead peer from costing much. `Retry-After` on a `429` wins, capped at an
+     hour. (30 §8)
+181. **A GET of `events` without `Accept: text/event-stream` answers `200 text/plain` at once.
+     With it, the Python host sends `retry: 1000`, then each notice, a comment line every 15
+     seconds, and ends the response after 25 seconds (`HTIDP_EVENTS_WAIT`).** *Why:* 32 §4 lets
+     the host choose; 15 seconds is well inside the 30 a proxy needs, and ending at 25 makes the
+     Python host behave as the Workers host must, so one client path is tested. (32 §4)
+
 ## Where the brief was changed, and why
 
 The brief is `bearings/steps/01-spec-level-1.md`. In six places the specification does not do
@@ -899,8 +939,14 @@ the brief allowed either as long as all three hosts can serve it. (171; 32 §4)
 - There are no HTML examples for `owner`, `owner-views`, `owner-invites` or the problem page. The checker's vCard reader handles the properties of 11 §7 only, and does
   not check parameter order or case beyond what it reads.
 - How an owner signs in is left to the host.
-- Level 3 is written but no host or client implements it; nothing in 30 to 32 has met a
-  second reader yet. The suite does not test it.
+- Level 3 runs on the Python host only (step 11a). The Workers and Go hosts skip the suite's
+  level 3 tests (`test_messages.py`, `test_contact_form.py`, `test_delivery.py`) until steps 11b
+  and 11c, so nothing in 30 to 32 has met a second host yet. The suite does not reach: the 7-day
+  give-up and its `timeout` reason; digest pushes at a digest hour, which would mean waiting for
+  one (the Python host's own tests move its clock instead); a push service answering `404` or
+  `410`; a peer that does not answer at all (the retry test uses a `503`); the 500-request cap
+  and the 50-a-day form limit; a `401` from the peer and the refetch
+  of its keys; a body near the 1,500,000-byte cap.
 - Messages have no forward secrecy and no padding. Hosts see who writes to whom, when, the kind,
   the urgency and the size. (30 §1, §11)
 - A page of 50 sealed messages at the caps is 1,362,000 bytes. Real messages are far smaller,

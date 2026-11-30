@@ -40,6 +40,13 @@ class FakeSide:
     keys: str | None = None  # level 2: the key set its keys link serves
     host: object | None = None  # level 2: a harness.keys.Key that signs its 200 answers
     sign: bool = True  # sign side and keys answers when `host` is set
+    inbox: dict | None = None  # level 3: the fields of its inbox's send; None: no inbox link
+    inbox_answers: list = field(default_factory=list)  # statuses for the next inbox posts, then 202
+
+    def inbox_body(self) -> dict:
+        href = self.url + "/inbox"
+        return {"type": "inbox", "links": {"self": {"href": href}, "connection": {"href": self.url}},
+                "actions": {"send": {"href": href, "fields": self.inbox}}}
 
     def body(self) -> dict:
         doc = {"type": "connection", "state": self.state, "name": self.name,
@@ -54,6 +61,8 @@ class FakeSide:
             doc["peer"] = self.peer
         if self.keys:
             doc["links"]["keys"] = {"href": self.url + "/keys"}
+        if self.inbox is not None and self.state == "active":
+            doc["links"]["inbox"] = {"href": self.url + "/inbox"}
         doc.update(self.extra)
         return doc
 
@@ -70,6 +79,7 @@ class FakePeer:
         self.port = free_port()
         self.base = f"http://127.0.0.1:{self.port}"
         self.sides: dict[str, FakeSide] = {}
+        self.push_status = 201  # what its push endpoints answer (RFC 8030 section 5)
         self.seen: list[Seen] = []
         self.lock = threading.Lock()
         peer = self
@@ -125,6 +135,19 @@ class FakePeer:
             content = json.dumps({"type": "keys", "jws": keyed.keys,
                                   "links": {"self": {"href": keyed.url + "/keys"}}}).encode()
             return 200, {**plain, **keyed.signed(200, content, self.base + path)}, content
+        boxed = self.sides.get(path.removesuffix("/inbox")) if path.endswith("/inbox") else None
+        if boxed is not None and boxed.inbox is not None and boxed.status == 200:
+            if method in ("GET", "HEAD"):
+                content = json.dumps(boxed.inbox_body()).encode()
+                return 200, {**plain, **boxed.signed(200, content, self.base + path)}, content
+            if method == "POST":
+                status = boxed.inbox_answers.pop(0) if boxed.inbox_answers else 202
+                if status >= 400:
+                    return status, {"Content-Type": "application/problem+json"}, \
+                        json.dumps({"title": "Refused", "status": status}).encode()
+                return status, {}, b""
+        if path.startswith("/push/") and method == "POST":
+            return self.push_status, {"Location": path + "/m/" + secrets.token_hex(4)}, b""
         for spath, s in self.sides.items():
             if path.startswith(spath + "/") and method == "POST":
                 if s.status != 200:
@@ -138,6 +161,15 @@ class FakePeer:
         path = urlsplit(side.url).path + suffix
         with self.lock:
             return [s for s in self.seen if s.path == path and (method is None or s.method == method)]
+
+    def push_endpoint(self) -> str:
+        """A stand-in for a browser's push service endpoint (RFC 8030): it takes any POST."""
+        return f"{self.base}/push/{secrets.token_urlsafe(12)}"
+
+    def pushes_to(self, endpoint: str) -> list[Seen]:
+        path = urlsplit(endpoint).path
+        with self.lock:
+            return [s for s in self.seen if s.path == path and s.method == "POST"]
 
 
 class Tripwire:

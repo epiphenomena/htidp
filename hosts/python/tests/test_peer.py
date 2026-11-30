@@ -67,7 +67,9 @@ async def test_etag_and_304(net, alice, bob):
     before = len(net.seen)
     r = await bob.post(b["actions"]["refresh"]["href"])
     assert r.status_code in (200, 303)
-    assert [s for s in net.seen[before:] if s[0] == "GET"] == [("GET", side)]
+    # The inbox is fetched again even on a 304: its fields follow keys the side does not show.
+    gets = [s for s in net.seen[before:] if s[0] == "GET"]
+    assert gets == [("GET", side), ("GET", side + "/inbox")]
     b2 = await refetch(bob, b)
     assert b2["theirs"]["card"] == b["theirs"]["card"]
     row = net.host(BOB).connection("bob", b["id"])

@@ -19,7 +19,9 @@ from .cards import BadCard
 from .config import Config
 from .fetch import Answer, Fetcher, FetchFailed, url_allowed
 from .keyed import Keyed, keyset
+from .messaging import F_DIGEST, Messaging
 from .store import Store, new_secret
+from . import inbox as I
 from .web import Problem, field_error
 
 ID = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
@@ -66,9 +68,10 @@ F_ADD_ENTRY = {"property": {"type": "text", "required": True, "max": 64},
 F_RENAME = {"petname": {"type": "text", "max": 80}}
 
 
-class Host(Keyed):
+class Host(Messaging, Keyed):
     def __init__(self, config: Config, fetcher: Fetcher, clock: Callable[[], float] | None = None,
                  sleep: Callable | None = None):
+        self.streams: dict = {}  # account: the queues of its open event streams
         self.config = config
         self.base = config.base_url
         self.store = Store(config.data_dir)
@@ -158,6 +161,8 @@ class Host(Keyed):
         if conn["state"] == "active":
             out["links"]["vcard"] = self.link(url + "/card.vcf")
         out["links"].update(self.side_level2_links(conn, url))
+        if self.inbox_shown(conn):
+            out["links"]["inbox"] = self.link(url + "/inbox")
         actions = {}
         if conn["peer"]:
             actions["changed"] = self.action(url + "/changed")
@@ -175,6 +180,9 @@ class Host(Keyed):
         marker = self.side_level2_marker(conn)
         if marker:
             core["level2"] = marker  # empty for an account without keys: its hash is as it was
+        marker = self.side_level3_marker(conn)
+        if marker:
+            core["level3"] = marker  # empty under the default policy
         return hashlib.sha256(json.dumps(core, sort_keys=True).encode()).hexdigest()
 
     def connection(self, account: str, id_: str):
@@ -192,7 +200,8 @@ class Host(Keyed):
                 "one_sided": 0, "created": now, "petname": None, "peer": None, "was": [], "invite": None,
                 "connect_side": None, "theirs": {}, "peer_etag": None, "peer_actions": {}, "checked": 1,
                 "check_started": None, "forwarded_to": None, "next_fetch": None, "fetch_delay": None,
-                "shown_hash": None, "peer_keys": None, "verified": None, "keys_fetched": None}
+                "shown_hash": None, "peer_keys": None, "verified": None, "keys_fetched": None,
+                "policy": None, "peer_inbox": None}
         conn.update(fields)
         conn["shown_hash"] = self.shown_hash(conn)
         self.store.insert("connections", conn)
@@ -282,8 +291,9 @@ class Host(Keyed):
         self.end_locally(conn, theirs=theirs)
 
     def end_locally(self, conn: dict, **changes) -> None:
-        self.save(conn, state="ended", next_fetch=None, **changes)
+        self.save(conn, state="ended", next_fetch=None, peer_inbox=None, **changes)
         self.store.drop_jobs(conn["account"], conn["id"], ("changed", "moved"))
+        self.end_messages(conn)
 
     def own_digests(self, conn: dict) -> set[str]:
         urls = [self.side_url(conn["secret"])] + list(conn["was"] or [])
@@ -351,6 +361,7 @@ class Host(Keyed):
             theirs = dict(conn["theirs"] or {})
             theirs["fetched"] = self.now()
             self.save(conn, theirs=theirs, next_fetch=self.now() + max_age(answer), fetch_delay=None)
+            await self.inbox_again(conn)
             return "ok", 304
         if answer.status == 410:
             self.side_ended_by_peer(conn)
@@ -457,12 +468,17 @@ class Host(Keyed):
         return None, status
 
     async def run_job(self, job: dict) -> None:
-        conn = self.connection(job["account"], job["conn"])
         kind = job["kind"]
         self.store.run("DELETE FROM jobs WHERE job = ?", job["job"])
+        if kind == "push":
+            await self.run_push(job)
+            return
+        conn = self.connection(job["account"], job["conn"])
         if conn is None or not conn["peer"]:
             return
-        if kind == "changed":
+        if kind == "deliver":
+            await self.run_deliver(conn, job)
+        elif kind == "changed":
             if conn["state"] == "ended" or conn["forwarded_to"]:
                 return
             await self.post_peer_action(conn, "changed")  # not retried (10, section 5.1)
@@ -528,6 +544,7 @@ class Host(Keyed):
         for conn in due:
             await self.read_peer(conn)
             done += 1
+        done += await self.run_digests()
         return done
 
     # ------------------------------------------------------------------------------------------
@@ -537,14 +554,19 @@ class Host(Keyed):
         return "/".join([self.owner_url(account), *path])
 
     def owner_json(self, account: str) -> dict:
-        return {"type": "owner", "name": self.owner_name(account),
+        return {"type": "owner", "name": self.owner_name(account), **self.owner_level3(account),
                 "links": {"self": self.link(self.u(account)), "card": self.link(self.u(account, "card")),
                           "views": self.link(self.u(account, "views")),
                           "invites": self.link(self.u(account, "invites")),
                           "connections": self.link(self.u(account, "connections")),
                           "keys": self.link(self.u(account, "keys")),
-                          "vouches": self.link(self.u(account, "vouches"))},
+                          "vouches": self.link(self.u(account, "vouches")),
+                          "requests": self.link(self.u(account, "requests")),
+                          "contact-form": self.link(self.u(account, "contact-form")),
+                          "pushes": self.link(self.u(account, "pushes")),
+                          "events": self.link(self.u(account, "events"))},
                 "actions": {"update": self.action(self.u(account, "update"), F_OWNER_UPDATE),
+                            "digest": self.action(self.u(account, "digest"), F_DIGEST),
                             "export": self.action(self.u(account, "export")),
                             "import": self.action(self.u(account, "import"), F_IMPORT)}}
 
@@ -573,10 +595,12 @@ class Host(Keyed):
         url = self.u(account, "views", view["id"])
         entries = [i for i in order if i in view["entries"]]
         return {"type": "owner-view", "id": view["id"], "name": view["name"], "entries": entries,
+                **self.view_policy_json(view),
                 "links": {"self": self.link(url)},
                 "actions": {"update": self.action(url + "/update", {
                     "name": {"type": "text", "max": 40},
                     "entries": {"type": "list", "options": self.entry_options(account)}}),
+                    "policy": self.action(url + "/policy", I.policy_fields()),
                     "remove": self.action(url + "/remove")}}
 
     def view_summary_json(self, view: dict, order: list[str]) -> dict:
@@ -643,6 +667,8 @@ class Host(Keyed):
             shown.append("approve")
         if state in ("pending", "active"):
             shown.append("share")
+        if state != "ended" and not conn["one_sided"]:
+            shown.append("policy")
         shown.append("rename")
         if state != "ended" and not conn["one_sided"]:
             shown.append("refresh")
@@ -689,15 +715,18 @@ class Host(Keyed):
                     "one-sided": bool(conn["one_sided"]), "created": iso(conn["created"])})
         if conn["was"]:
             out["was"] = conn["was"]
+        out.update(self.connection_policy_members(conn))
         links = {"self": self.link(url)}
         if conn["state"] != "ended":
             links["side"] = self.link(self.side_url(conn["secret"]))
             if conn["peer"]:
                 links["peer"] = self.link(conn["peer"])
+        if not conn["one_sided"]:
+            links["messages"] = self.link(url + "/messages")
         out["links"] = links
         shown = self.connection_actions_shown(conn)
         share = self.share_fields(account) if "share" in shown else None
-        fields = {"share": share, "rename": F_RENAME, "forward": F_SIDE}
+        fields = {"share": share, "rename": F_RENAME, "forward": F_SIDE, "policy": I.policy_fields(use_view=True)}
         if "verify" in shown:
             fields["verify"] = self.verify_fields(conn)
         out["actions"] = {name: self.action(f"{url}/{name}", fields.get(name)) for name in shown}
@@ -964,6 +993,7 @@ class Host(Keyed):
     def remove(self, conn: dict) -> None:
         self.store.run("DELETE FROM connections WHERE account = ? AND id = ?", conn["account"], conn["id"])
         self.store.drop_jobs(conn["account"], conn["id"])
+        self.forget_messages(conn)
         if not conn["forwarded_to"]:
             self.store.bury(conn["secret"])  # an ended side answers 410 for good
 

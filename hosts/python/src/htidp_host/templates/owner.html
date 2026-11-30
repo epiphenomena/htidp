@@ -10,10 +10,24 @@
   <li><a rel="connections" href="{{ r.links.connections.href }}">Connections</a></li>
   <li><a rel="keys" href="{{ r.links.get("keys").href }}">Keys</a></li>
   <li><a rel="vouches" href="{{ r.links.vouches.href }}">Vouches</a></li>
+{% if r.links.requests %}
+  <li><a rel="requests" href="{{ r.links.requests.href }}">Requests</a></li>
+  <li><a rel="contact-form" href="{{ r.links["contact-form"].href }}">Contact form</a></li>
+  <li><a rel="pushes" href="{{ r.links.pushes.href }}">Devices for notifications</a></li>
+  <li><a rel="events" href="{{ r.links.events.href }}">Events</a></li>
+{% endif %}
 </ul>
 
 <h2>Your name</h2>
 {{ form("update", r.actions["update"], "Save", values={"name": r.name}) }}
+
+{% if r.actions.digest %}
+<h2>Digest</h2>
+<p>At
+{%- for t in r["digest-times"] %}{% if not loop.first %},{% endif %} {{ member("digest-times", t) }}{% endfor %},
+  time zone {{ member("zone", r.zone) }}.</p>
+{{ form("digest", r.actions.digest, "Save", current={"digest-times": r["digest-times"]}, values={"zone": r.zone}) }}
+{% endif %}
 
 <h2>Moving</h2>
 {{ form("export", r.actions["export"], "Download an export") }}

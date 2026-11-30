@@ -21,6 +21,9 @@
 {% if r.links.vouches %}
 <p><a rel="vouches" href="{{ r.links.vouches.href }}">Vouches</a></p>
 {% endif %}
+{% if r.links.inbox %}
+<p><a rel="inbox" href="{{ r.links.inbox.href }}">Send a message</a></p>
+{% endif %}
 
 {% if r.actions.changed %}
 {{ form("changed", r.actions.changed, "Tell " ~ r.name ~ " your details changed") }}

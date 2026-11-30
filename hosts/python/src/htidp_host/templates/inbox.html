@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block body %}
+<body data-type="inbox">
+
+<h1>Inbox</h1>
+<p><a rel="connection" href="{{ r.links.connection.href }}">Connection</a></p>
+{% if r.actions.send.fields.sealed and r.actions.send.fields.sealed.required %}
+<p>Sealed: sending needs an app that holds keys.</p>
+{% endif %}
+
+{{ form("send", r.actions.send, "Send") }}
+
+</body>
+{% endblock %}

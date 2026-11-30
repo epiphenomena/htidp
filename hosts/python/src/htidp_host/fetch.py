@@ -129,6 +129,23 @@ class Fetcher:
         except TimeoutError:
             raise FetchFailed("timed out")
 
+    async def post_bytes(self, url: str, content: bytes, headers: dict) -> int:
+        """A push (32, section 2.1): bytes as they are, no redirect followed, only the status kept.
+        The endpoint was supplied by someone else, so the fetch rules hold."""
+        if not url_allowed(url, self.dev):
+            raise FetchFailed("the URL breaks the fetch rules")
+        request = httpx.Request("POST", url, content=content,
+                                headers={"User-Agent": USER_AGENT, "Accept-Encoding": "identity", **headers})
+        try:
+            async with asyncio.timeout(10):
+                response = await self.client.send(request, stream=True)
+                await response.aclose()
+        except TimeoutError:
+            raise FetchFailed("timed out")
+        except httpx.HTTPError as exc:
+            raise FetchFailed(f"no answer: {type(exc).__name__}")
+        return response.status_code
+
     async def _send(self, method: str, url: str, extra: dict, data: dict | None, signer=None) -> Answer:
         permanent = True
         content = None if data is None else json.dumps(data).encode("utf-8")

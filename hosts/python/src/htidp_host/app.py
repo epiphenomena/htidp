@@ -2,7 +2,8 @@
 
 URL layout (this host's own; the spec fixes none):
   /i/<secret>[/connect|/leave-card|/card.vcf]          an invite
-  /c/<secret>[/changed|/moved|/end|/card.vcf]          a side
+  /c/<secret>[/changed|/moved|/end|/card.vcf|/inbox]   a side
+  /f/<secret>[/send|/sent]                             the contact form
   /u/<account>/...                                     the owner interface
   /  /signin  /signout  /healthz  /static/style.css
 """
@@ -20,13 +21,15 @@ from urllib.parse import urlsplit
 import httpx
 from starlette.applications import Starlette
 from starlette.requests import Request
-from starlette.responses import Response
+from starlette.responses import Response, StreamingResponse
 from starlette.routing import Route
 
 from . import cards
 from .config import Config
 from .fetch import Fetcher
 from .host import F_IMPORT, Host
+from .inbox import INBOX_CAP
+from .messaging import F_DIGEST, F_FORM_SEND, F_FORM_UPDATE, F_PUSH_ADD, POST_MEMBERS
 from .render import Pages
 from .web import BODY_LIMIT, Body, Problem, etag_matches, etag_of, negotiate, parse_body, read_body, read_fields
 
@@ -40,7 +43,7 @@ IMPORT_LIMIT = 4 * 1024 * 1024 + BODY_LIMIT  # 12, import
 def short(path: str) -> str:
     """A path fit for a log: at most the first 6 characters of a secret (00, section 10)."""
     parts = path.split("/")
-    if len(parts) > 2 and parts[1] in ("i", "c"):
+    if len(parts) > 2 and parts[1] in ("i", "c", "f"):
         parts[2] = parts[2][:6] + "..."
     return "/".join(parts)
 
@@ -89,7 +92,7 @@ class App:
 
     def area_headers(self, request: Request) -> dict:
         path = request.url.path
-        if path.startswith(("/i/", "/c/")):
+        if path.startswith(("/i/", "/c/", "/f/")):
             return {"Cache-Control": "private, no-cache", "Referrer-Policy": "no-referrer",
                     "X-Robots-Tag": "noindex"}
         if path.startswith("/u/") or path in ("/", "/signin", "/signout"):
@@ -232,6 +235,8 @@ class App:
             return await self.invite_area(request, parts[1], parts[2:])
         if len(parts) >= 2 and parts[0] == "c":
             return await self.side_area(request, parts[1], parts[2:])
+        if len(parts) >= 2 and parts[0] == "f":
+            return await self.form_area(request, parts[1], parts[2:])
         if len(parts) >= 2 and parts[0] == "u":
             account = self.signed_in(request)
             if account is None:
@@ -307,11 +312,13 @@ class App:
 
     async def side_area(self, request: Request, secret: str, rest: list[str]) -> Response:
         host = self.host
-        if rest not in ([], ["card.vcf"], ["changed"], ["moved"], ["end"], ["keys"], ["vouches"]):
+        if rest not in ([], ["card.vcf"], ["changed"], ["moved"], ["end"], ["keys"], ["vouches"], ["inbox"]):
             raise Problem(404, "Nothing here.")
         level2 = rest in (["keys"], ["vouches"])
         conn = self.side_or_fail(secret, [] if level2 else rest)
         cache = f"private, max-age={self.config.side_max_age}"
+        if rest == ["inbox"]:
+            return await self.inbox(request, conn)
         if rest == [] or (level2 and conn["forwarded_to"]):
             if conn["forwarded_to"]:
                 # 20, section 8.1: keys and vouches answer as the side does; the new side is the
@@ -326,7 +333,8 @@ class App:
             url = host.side_url(conn["secret"])
             return self.resource(request, data, "connection.html", title=conn["name"], cache=cache,
                                  vcard=cards.vcard(data["card"], conn["name"]) if active else None,
-                                 vcard_name=conn["name"], salt=host.side_level2_marker(conn),
+                                 vcard_name=conn["name"],
+                                 salt=host.side_level2_marker(conn) + host.side_level3_marker(conn),
                                  sign=lambda body: host.response_signature(conn["account"], 200, body, url))
         if level2:
             links = host.side_json(conn)["links"]
@@ -368,6 +376,55 @@ class App:
             fields = await read(F_SIDE)
             await host.side_moved(conn, fields)
         return self.done(request, 204, location=None, html_to=side)
+
+    async def form_area(self, request: Request, secret: str, rest: list[str]) -> Response:
+        """31, sections 3 and 4: the contact form, for people with no host."""
+        host = self.host
+        if rest not in ([], ["send"], ["sent"]):
+            raise Problem(404, "Nothing here.")
+        row = host.form_by_secret(secret)
+        if rest == []:
+            self.method(request, GET)
+            return self.resource(request, host.form_json(row), "contact-form.html", title=host.owner_name(row["account"]))
+        if rest == ["sent"]:
+            self.method(request, GET)
+            return self.resource(request, host.form_sent_json(row), "contact-sent.html", title="Sent")
+        self.method(request, ("POST",))
+        client = request.client.host if request.client else ""
+        host.form_limit(row, client)
+        got = await Reader(request)(F_FORM_SEND)
+        host.take_note(row, client, got)
+        return self.done(request, 204, html_to=host.form_url(row["secret"]) + "/sent")
+
+    async def inbox(self, request: Request, conn: dict) -> Response:
+        """30, sections 3 and 5, in the order of 20, section 9.3. 404 and 410 came before."""
+        host = self.host
+        if not host.inbox_shown(conn):
+            raise Problem(404, "Nothing here.")
+        url = host.inbox_url(conn)
+        if request.method in GET:
+            data = host.inbox_json(conn)
+            return self.resource(request, data, "inbox.html", title="Send a message",
+                                 cache=f"private, max-age={self.config.side_max_age}",
+                                 salt=host.side_level2_marker(conn),
+                                 sign=lambda body: host.response_signature(conn["account"], 200, body, url))
+        self.method(request, GET + ("POST",))
+        read = Reader(request, INBOX_CAP)
+        raw = await read.raw()
+        if host.keyed(conn):
+            await host.check_signed(conn, "POST", url, request.headers, raw)
+        body = await read.body()
+        if body.kind == "json" and not isinstance(body.data, dict):
+            raise Problem(400, "The body must be a JSON object.")
+        host.take_message(conn, host.inbox_post_body(conn, body))
+        side = host.side_url(conn["secret"])
+        if negotiate(request.headers.get("accept")) == "html":
+            headers = self.area_headers(request)
+            headers["Location"] = side
+            return Response(status_code=303, headers=headers)
+        headers = self.area_headers(request)
+        self.vary(request, headers)
+        return Response(status_code=202, headers=headers)
 
     # ------------------------------------------------------------------------------------------
     # Signing in (12, section 1)
@@ -435,7 +492,8 @@ class App:
         return {"labels": {o["value"]: o["label"] for o in host.entry_options(account)},
                 "views": {o["value"]: o["label"] for o in host.view_options(account)},
                 "card_url": host.u(account, "card"), "views_url": host.u(account, "views"),
-                "invites_url": host.u(account, "invites"), "connections_url": host.u(account, "connections")}
+                "invites_url": host.u(account, "invites"), "connections_url": host.u(account, "connections"),
+                "pushes_url": host.u(account, "pushes")}
 
     def owner_page(self, request: Request, account: str, data: dict, template: str, title: str) -> Response:
         return self.resource(request, data, template, title=title, context=self.owner_context(account))
@@ -460,7 +518,166 @@ class App:
             return await self.keys_area(request, account, rest[1:])
         if head == "vouches":
             return await self.vouches_area(request, account, rest[1:])
+        if head == "digest" and len(rest) == 1:
+            self.method(request, ("POST",))
+            host.set_digest(account, await Reader(request)(F_DIGEST))
+            return self.done(request, 200, host.owner_json(account), html_to=host.u(account))
+        if head == "contact-form":
+            return await self.contact_form_area(request, account, rest[1:])
+        if head == "requests":
+            return await self.requests_area(request, account, rest[1:])
+        if head == "pushes":
+            return await self.pushes_area(request, account, rest[1:])
+        if head == "events" and len(rest) == 1:
+            self.method(request, GET)
+            return await self.events(request, account)
         raise Problem(404, "Nothing here.")
+
+    # -- level 3 (31 and 32)
+
+    async def contact_form_area(self, request: Request, account: str, rest: list[str]) -> Response:
+        host = self.host
+        if rest == []:
+            self.method(request, GET)
+            return self.owner_page(request, account, host.owner_form_json(account), "owner-contact-form.html",
+                                   "Contact form")
+        if rest != ["update"]:
+            raise Problem(404, "Nothing here.")
+        self.method(request, ("POST",))
+        host.update_form(account, await Reader(request)(F_FORM_UPDATE))
+        return self.done(request, 200, host.owner_form_json(account), html_to=host.u(account, "contact-form"))
+
+    async def requests_area(self, request: Request, account: str, rest: list[str]) -> Response:
+        host = self.host
+        list_url = host.u(account, "requests")
+        if rest == []:
+            self.method(request, GET)
+            return self.owner_page(request, account, host.requests_json(account), "owner-requests.html", "Requests")
+        r = host.request_row(account, rest[0])
+        if r is None or len(rest) > 2 or (len(rest) == 2 and rest[1] not in ("invite", "delete")):
+            raise Problem(404, "No such request.")
+        if len(rest) == 1:
+            self.method(request, GET)
+            return self.owner_page(request, account, host.request_json(r), "owner-request.html", r["name"])
+        self.method(request, ("POST",))
+        read = Reader(request)
+        if rest[1] == "invite":
+            got = await read(host.request_json(r)["actions"]["invite"]["fields"])
+            data = host.owner_invite_json(host.invite_from_request(r, got))
+            url = data["links"]["self"]["href"]
+            return self.done(request, 201, data, location=url, html_to=url)
+        await read.drain()
+        host.delete_request(r)
+        return self.done(request, 204, html_to=list_url)
+
+    async def pushes_area(self, request: Request, account: str, rest: list[str]) -> Response:
+        host = self.host
+        list_url = host.u(account, "pushes")
+        if rest == []:
+            self.method(request, GET)
+            return self.owner_page(request, account, host.pushes_json(account), "owner-pushes.html",
+                                   "Devices for notifications")
+        if rest == ["add"]:
+            self.method(request, ("POST",))
+            data = host.push_json(host.add_push(account, await Reader(request)(F_PUSH_ADD)))
+            return self.done(request, 201, data, location=data["links"]["self"]["href"], html_to=list_url)
+        p = host.push(account, rest[0])
+        if p is None or len(rest) > 2 or (len(rest) == 2 and rest[1] != "remove"):
+            raise Problem(404, "No such subscription.")
+        if len(rest) == 1:
+            self.method(request, GET)
+            return self.owner_page(request, account, host.push_json(p), "owner-push.html", p["name"] or p["id"])
+        self.method(request, ("POST",))
+        await Reader(request).drain()
+        host.remove_push(p)
+        return self.done(request, 204, html_to=list_url)
+
+    async def events(self, request: Request, account: str) -> Response:
+        """32, section 4: a stream of notices, held open up to events_wait seconds (a long poll)."""
+        host = self.host
+        headers = self.area_headers(request)
+        self.vary(request, headers)
+        if "text/event-stream" not in (request.headers.get("accept") or ""):
+            body = b"This URL is the event stream of your notices. Ask for text/event-stream.\n"
+            return self.send(request, 200, body, "text/plain; charset=utf-8", headers)
+        queue = host.open_stream(account)
+        wait = self.config.events_wait
+
+        async def stream():
+            loop = asyncio.get_running_loop()
+            end = loop.time() + wait
+            try:
+                yield b"retry: 1000\n: open\n\n"
+                while True:
+                    left = end - loop.time()
+                    if left <= 0:
+                        return
+                    try:
+                        notice = await asyncio.wait_for(queue.get(), timeout=min(left, 15))
+                    except TimeoutError:
+                        yield b": still here\n\n"
+                        continue
+                    line = json.dumps(notice, ensure_ascii=False, separators=(",", ":"))
+                    yield f"event: notice\ndata: {line}\n\n".encode("utf-8")
+            finally:
+                host.close_stream(account, queue)
+
+        headers["Cache-Control"] = "no-store"
+        headers["X-Accel-Buffering"] = "no"
+        if request.method == "HEAD":
+            host.close_stream(account, queue)
+            return Response(status_code=200, headers=headers, media_type="text/event-stream")
+        return StreamingResponse(stream(), status_code=200, headers=headers, media_type="text/event-stream")
+
+    async def messages_area(self, request: Request, conn: dict, rest: list[str]) -> Response:
+        """12, section 12."""
+        host = self.host
+        account = conn["account"]
+        url = host.messages_url(conn)
+        if conn["one_sided"]:
+            raise Problem(404, "A one-sided connection has no conversation.")
+        if rest == []:
+            self.method(request, GET)
+            q = request.query_params
+            try:
+                before = int(q["before"]) if "before" in q else None
+                after = int(q["after"]) if "after" in q else None
+            except ValueError:
+                raise Problem(404, "No such page.")
+            data = host.messages_json(conn, before, after)
+            return self.owner_page(request, account, data, "owner-messages.html", "Messages")
+        if rest == ["send"]:
+            self.method(request, ("POST",))
+            read = Reader(request, INBOX_CAP)
+            body = await read.body()
+            fields = host.send_fields(conn)
+            if fields is None:
+                raise Problem(409, "Their host takes no messages from you now.")
+            if body.kind == "json":
+                if not isinstance(body.data, dict):
+                    raise Problem(400, "The body must be a JSON object.")
+                post = {k: body.data[k] for k in POST_MEMBERS if k in body.data}
+            else:
+                got = read_fields(fields, body)
+                post = {k: v for k, v in got.items() if v not in ("", [], None)}
+            status, m = host.owner_send(conn, post)
+            data = host.message_json(conn, m)
+            return self.done(request, status, data, location=data["links"]["self"]["href"] if status == 201 else None,
+                             html_to=url)
+        m = host.message(conn, rest[0])
+        if m is None or len(rest) > 2 or (len(rest) == 2 and (rest[1] != "file" or m["file"] is None)):
+            raise Problem(404, "No such message.")
+        self.method(request, GET)
+        if len(rest) == 1:
+            return self.owner_page(request, account, host.message_json(conn, m), "owner-message.html",
+                                   f"Message {m['seq']}")
+        body = json.dumps(m["file"], separators=(",", ":")).encode("utf-8")
+        headers = self.area_headers(request)
+        self.vary(request, headers)
+        headers["ETag"] = etag_of("file", body)
+        if etag_matches(request, headers["ETag"]):
+            return Response(status_code=304, headers=headers)
+        return self.send(request, 200, body, "application/json", headers)
 
     async def keys_area(self, request: Request, account: str, rest: list[str]) -> Response:
         """12, section 9."""
@@ -561,13 +778,16 @@ class App:
             data = host.view_json(host.create_view(account, fields))
             return self.done(request, 201, data, location=data["links"]["self"]["href"], html_to=views_url)
         view = host.view(account, rest[0])
-        if view is None or len(rest) > 2 or (len(rest) == 2 and rest[1] not in ("update", "remove")):
+        if view is None or len(rest) > 2 or (len(rest) == 2 and rest[1] not in ("update", "remove", "policy")):
             raise Problem(404, "No such view.")
         if len(rest) == 1:
             self.method(request, GET)
             return self.owner_page(request, account, host.view_json(view), "owner-view.html", view["name"])
         self.method(request, ("POST",))
         read = Reader(request)
+        if rest[1] == "policy":
+            fields = await read(host.view_json(view)["actions"]["policy"]["fields"])
+            return self.done(request, 200, host.view_json(host.set_view_policy(view, fields)), html_to=views_url)
         if rest[1] == "update":
             fields = await read(host.view_json(view)["actions"]["update"]["fields"])
             return self.done(request, 200, host.view_json(host.update_view(view, fields)), html_to=views_url)
@@ -598,7 +818,7 @@ class App:
         host.revoke_invite(inv)
         return self.done(request, 204, html_to=invites_url)
 
-    CONNECTION_ACTIONS = ("approve", "share", "rename", "refresh", "verify", "end", "remove", "forward")
+    CONNECTION_ACTIONS = ("approve", "share", "policy", "rename", "refresh", "verify", "end", "remove", "forward")
 
     async def connections_area(self, request: Request, account: str, rest: list[str]) -> Response:
         host = self.host
@@ -621,6 +841,8 @@ class App:
             url = data["links"]["self"]["href"]
             return self.done(request, 201, data, location=url, html_to=url)
         conn = host.connection(account, rest[0])
+        if conn is not None and len(rest) >= 2 and rest[1] == "messages":
+            return await self.messages_area(request, conn, rest[2:])
         if conn is None or len(rest) > 2 or (len(rest) == 2 and rest[1] not in self.CONNECTION_ACTIONS):
             raise Problem(404, "No such connection.")
         title = conn["petname"] or (conn["theirs"] or {}).get("name") or conn["id"]
@@ -649,6 +871,8 @@ class App:
             host.approve(conn)
         elif name == "share":
             host.share(conn, got)
+        elif name == "policy":
+            host.set_connection_policy(conn, got)
         elif name == "rename":
             host.rename(conn, got)
         elif name == "refresh":

@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block body %}
+<body data-type="owner-push">
+
+<p><a href="{{ pushes_url }}">Push</a></p>
+<h1>Push: {% if r.name %}{{ member("name", r.name) }}{% else %}device{% endif %}</h1>
+<p>Id {{ member("id", r.id, "code") }}, added {{ when("added", r.added) }}.</p>
+<p>Endpoint {{ member("endpoint", r.endpoint, "code") }}</p>
+
+{{ form("remove", r.actions.remove, "Remove") }}
+
+</body>
+{% endblock %}

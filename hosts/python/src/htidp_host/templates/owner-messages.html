@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% import "parts.html" as parts %}
+{% block body %}
+<body data-type="owner-messages">
+
+<h1><a rel="connection" href="{{ r.links.connection.href }}">Messages</a></h1>
+{% if r.links.earlier %}
+<p><a rel="earlier" href="{{ r.links.earlier.href }}">Earlier</a></p>
+{% endif %}
+
+<ol>
+{% for m in r.messages %}
+  <li data-member="messages" data-type="owner-message">
+    {{ parts.message(m, true) }}
+  </li>
+{% endfor %}
+</ol>
+{% if r.links.later %}
+<p><a rel="later" href="{{ r.links.later.href }}">Later</a></p>
+{% endif %}
+
+{% if r.actions.send %}
+<h2>Send</h2>
+{{ form("send", r.actions.send, "Send") }}
+{% endif %}
+
+</body>
+{% endblock %}
