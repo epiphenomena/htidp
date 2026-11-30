@@ -7,7 +7,7 @@ home: wally
 zmx: w.htidp
 waiting_on: []
 blocked: []
-next: [step 14c Go host level 4 (running), 15 level 4 client]
+next: [step 15 level 4 client (running), then review the whole for what to tighten before a push]
 ---
 ## Upkeep
 - README / CLAUDE.md: when how to build, run or test changes.
@@ -24,11 +24,11 @@ next: [step 14c Go host level 4 (running), 15 level 4 client]
 - [x] 13 Spec: signal kind, devices, relay credentials, data channel, card replies
 - [x] 14a Python host and level 4 suite
 - [x] 14b Workers host
-- [ ] 14c Go host
+- [x] 14c Go host
 - [ ] 15 Client: calls, video, companion mode, the "send your address" form
 
 ### Yours, when you choose
-- [ ] Push to GitHub (nothing pushed since 2025-12-29)
+- [ ] Push to GitHub (nothing pushed since 2025-12-29). History holds a 22 MB Go binary (hosts/go/go, steps 8c and 11c, now untracked); decide whether to strip it from the unpushed commits first
 - [ ] Deploy the Workers host and client to a public address
 - [ ] Relay (TURN) credentials for calls across networks
 
@@ -62,6 +62,7 @@ next: [step 14c Go host level 4 (running), 15 level 4 client]
 ## Inbox
 
 ## Done
+- 2026-11-30 Step 14c: level 4 on the Go host; all three hosts at level 4; suite 382 passed, 5 skipped on every host and pair
 - 2026-11-30 Step 14b: level 4 on the Workers host; keyed hosts post changed (224); suite ts 382/5, go 368/19
 - 2026-11-30 Step 14a: level 4 on the Python host; suite 380 passed, 5 skipped (python); ts and go 366 passed, 19 skipped
 - 2026-11-30 Step 13: level 4 spec (40 calls, 41 data); check.py 339 passed; decisions 189-219
