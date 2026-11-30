@@ -32,7 +32,8 @@ func (a *App) ownerRes(acct *Account) *Res {
 		{"invites", o + "/invites", "Invites"}, {"connections", o + "/connections", "Contacts"},
 		{"keys", o + "/keys", "Keys"}, {"vouches", o + "/vouches", "Vouches"},
 		{"requests", o + "/requests", "Requests"}, {"contact-form", o + "/contact-form", "Contact form"},
-		{"pushes", o + "/pushes", "Devices"}, {"events", o + "/events", "Events"}}
+		{"pushes", o + "/pushes", "Devices"}, {"events", o + "/events", "Events"},
+		{"ice-servers", o + "/ice-servers", "Relay servers"}}
 	hours := []Opt{}
 	for _, h := range digestHours {
 		hours = append(hours, Opt{h, h})

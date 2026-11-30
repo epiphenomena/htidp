@@ -21,6 +21,7 @@ import (
 
 const (
 	deliveryGiveUp = 7 * 86400 // 30 §8
+	signalGiveUp   = 60        // 40 §6
 	firstGap       = 5
 	mostGap        = 3600
 	mostPushes     = 20
@@ -706,8 +707,9 @@ func (a *App) messagesPath(q *Q, c *Conn, rest []string) {
 		}
 		m := a.storeMessage(c, post, "out")
 		a.notice(c.Account, a.messageNotice(c, m, "hold"))
-		if !a.st.hasJob("deliver", c.Account, c.ID) {
-			a.addJob(&Job{Kind: "deliver", Account: c.Account, Conn: c.ID, Due: now()})
+		lane := laneOf(m.Kind)
+		if !a.st.hasJob(lane, c.Account, c.ID) {
+			a.addJob(&Job{Kind: lane, Account: c.Account, Conn: c.ID, Due: now()})
 		}
 		q.created(a.messageRes(c, m), url)
 		return
@@ -745,15 +747,31 @@ func (a *App) endMessages(c *Conn) {
 		a.setDelivery(c, m, "failed", "410")
 	}
 	a.st.deleteJobs("deliver", c.Account, c.ID)
+	a.st.deleteJobs("deliver-signal", c.Account, c.ID)
 }
 
 func (a *App) forgetMessages(c *Conn) {
 	a.st.exec(`DELETE FROM messages WHERE account = ? AND conn = ?`, c.Account, c.ID)
 }
 
-// jobDeliver is 30 §8: it posts each message still sent, in seq order. One deliver job per
-// connection; it is rescheduled after a failure that may pass, and dropped when none is left.
+// laneOf is the delivery lane of a kind, and the kind of its job (decision 221): signals go in
+// their own lane, so that a call never waits behind a text in backoff, nor a text behind a call.
+func laneOf(kind string) string {
+	if kind == "signal" {
+		return "deliver-signal"
+	}
+	return "deliver"
+}
+
+// jobDeliver is 30 §8 and 40 §6: it posts each message of its lane still sent, in seq order,
+// one at a time. One job per lane per connection; it is rescheduled after a failure that may
+// pass, never past the give-up time of the message it waits on, and dropped when none is left.
+// The job's tries are those of the first message of the lane: a later one is not tried before it.
 func (a *App) jobDeliver(j *Job) {
+	which, giveUp := `kind != 'signal'`, int64(deliveryGiveUp)
+	if j.Kind == "deliver-signal" {
+		which, giveUp = `kind = 'signal'`, signalGiveUp
+	}
 	attempt := j.Tries
 	for {
 		a.mu.Lock()
@@ -768,14 +786,14 @@ func (a *App) jobDeliver(j *Job) {
 			a.mu.Unlock()
 			return
 		}
-		ms := a.messagesWhere(`account = ? AND conn = ? AND direction = 'out' AND delivery = 'sent' ORDER BY seq LIMIT 1`, c.Account, c.ID)
+		ms := a.messagesWhere(`account = ? AND conn = ? AND direction = 'out' AND delivery = 'sent' AND `+which+` ORDER BY seq LIMIT 1`, c.Account, c.ID)
 		if len(ms) == 0 {
 			a.st.deleteJob(j.ID)
 			a.mu.Unlock()
 			return
 		}
 		m := ms[0]
-		if now()-m.At >= deliveryGiveUp {
+		if now()-m.At >= giveUp {
 			a.setDelivery(c, m, "failed", "timeout")
 			attempt = 0
 			a.mu.Unlock()
@@ -800,7 +818,7 @@ func (a *App) jobDeliver(j *Job) {
 			if gap < 0 {
 				gap = backoff(attempt, firstGap, mostGap)
 			}
-			a.st.rescheduleJob(j.ID, now()+gap, attempt+1)
+			a.st.rescheduleJob(j.ID, nextTry(now(), gap, m.At, giveUp), attempt+1)
 			a.mu.Unlock()
 			return
 		}
@@ -810,6 +828,10 @@ func (a *App) jobDeliver(j *Job) {
 		a.refetchPeer(j.Account, j.Conn)
 	}
 }
+
+// nextTry is when a message is tried again: after the gap, but never past its give-up time, so
+// that a signal is failed at 60 seconds and not later (40 §6).
+func nextTry(t, gap, at, giveUp int64) int64 { return min(t+gap, at+giveUp) }
 
 // postMessage is one try: the peer's status, 0 for no answer, and the wait it asked for or -1.
 // Unlocked.
@@ -850,7 +872,9 @@ func (a *App) postMessage(acct, id string, m *Message) (int, int64) {
 // Notices (32 §2) and the event stream (32 §4)
 
 func (a *App) messageNotice(c *Conn, m *Message, urgency string) Obj {
-	return Obj{{"type", "notice"}, {"connection", c.ID}, {"urgency", urgency}, {"seq", m.Seq}, {"at", rfc(now())}}
+	// 32 §2: kind, so that a device woken by a push knows a call is coming (40 §5).
+	return Obj{{"type", "notice"}, {"connection", c.ID}, {"urgency", urgency}, {"seq", m.Seq}, {"kind", m.Kind},
+		{"at", rfc(now())}}
 }
 
 // messageCame is what a message taken into my inbox does: a notice, and a push or a count
@@ -1158,8 +1182,13 @@ func (a *App) jobPush(j *Job) {
 	json.Unmarshal([]byte(j.Body), &pj)
 	var n struct {
 		Urgency string `json:"urgency"`
+		Kind    string `json:"kind"`
 	}
 	json.Unmarshal(pj.Notice, &n)
+	ttl := pushTTL
+	if n.Kind == "signal" {
+		ttl = signalTTL
+	}
 	a.mu.Lock()
 	a.st.deleteJob(j.ID)
 	var subs []*Push
@@ -1182,7 +1211,7 @@ func (a *App) jobPush(j *Job) {
 		if err != nil {
 			continue
 		}
-		headers, err := pushHeaders(vapid, p.Endpoint, n.Urgency, sub, now())
+		headers, err := pushHeaders(vapid, p.Endpoint, n.Urgency, sub, now(), ttl)
 		if err != nil {
 			continue
 		}

@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"time"
 	"unicode/utf8"
 )
@@ -48,7 +49,11 @@ func hashOf(b []byte) string {
 	return hex.EncodeToString(h[:])
 }
 
-func now() int64 { return time.Now().Unix() }
+// clockAhead is how far the dev clock has been moved, in milliseconds: only by POST /dev/clock,
+// with HTIDP_DEV=1 (decision 220).
+var clockAhead atomic.Int64
+
+func now() int64 { return time.Now().Add(time.Duration(clockAhead.Load()) * time.Millisecond).Unix() }
 
 // rfc writes a time as 00 §13 says: UTC, whole seconds, Z.
 func rfc(t int64) Time {

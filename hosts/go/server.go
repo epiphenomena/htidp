@@ -34,6 +34,8 @@ type App struct {
 	streams    map[string]map[chan []byte]bool
 	eventsWait time.Duration
 	vapidSub   string
+
+	relay Relay // level 4: the relay servers given to the owner's client (40 §9)
 }
 
 const sessionCookie = "htidp_session"
@@ -122,6 +124,8 @@ func (a *App) ServeHTTP(rw http.ResponseWriter, r *http.Request) {
 		if r.Method == "GET" {
 			w.Write([]byte(stylesheet))
 		}
+	case path == "/dev/clock" && a.dev:
+		a.devClock(q)
 	case path == "/":
 		a.root(q)
 	case path == "/signin":
@@ -140,6 +144,39 @@ func (a *App) ServeHTTP(rw http.ResponseWriter, r *http.Request) {
 }
 
 // methods answers 405 when the method is not one of these.
+// devClock is the host profile's dev clock (hosts/README.md, decision 220): it moves this
+// host's time forward, so that a test of a 60-second rule need not wait 60 seconds.
+func (a *App) devClock(q *Q) {
+	if !q.post() {
+		return
+	}
+	raw, ok := q.readRaw(4096)
+	if !ok {
+		return
+	}
+	var got map[string]any
+	if len(raw) == 0 {
+		raw = []byte("{}")
+	}
+	if json.Unmarshal(raw, &got) != nil {
+		q.problem(400, "The body is not a JSON object.")
+		return
+	}
+	n, ok := got["advance"].(float64)
+	if !ok || n < 0 || n > 7*86400 {
+		q.invalidField("advance", "0 to 604800 seconds.")
+		return
+	}
+	clockAhead.Add(int64(n * 1000))
+	q.w.Header().Set("Cache-Control", "no-store")
+	b, _ := json.Marshal(map[string]any{"now": rfc(now())})
+	q.raw(200, b, "application/json")
+	select {
+	case a.kick <- struct{}{}:
+	default:
+	}
+}
+
 func (q *Q) methods(allowed ...string) bool {
 	for _, m := range allowed {
 		if q.r.Method == m {

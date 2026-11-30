@@ -539,7 +539,7 @@ func (a *App) runJob(j *Job) {
 		a.jobEnd(j)
 	case "moved":
 		a.jobMoved(j)
-	case "deliver":
+	case "deliver", "deliver-signal":
 		a.jobDeliver(j)
 	case "push":
 		a.jobPush(j)

@@ -127,7 +127,7 @@ func TestPolicy(t *testing.T) {
 	var fields map[string]any
 	json.Unmarshal(raw, &fields)
 	ip := policyOfFields(fields)
-	if !slices.Equal(ip.Kinds, []string{"text", "file"}) || ip.Urgency != "interrupt" || !ip.Keyed {
+	if !slices.Equal(ip.Kinds, []string{"text", "file", "reply"}) || ip.Urgency != "interrupt" || !ip.Keyed {
 		t.Errorf("read back: %+v", ip)
 	}
 	var us []string
@@ -197,7 +197,7 @@ func TestPushCases(t *testing.T) {
 		if pt, err := pushDecrypt(body, ua, b(t, c["auth"])); err != nil || string(pt) != c["plaintext"] {
 			t.Errorf("%s: decrypt %v", c["name"], err)
 		}
-		h, err := pushHeaders(newPushPrivate(), "https://push.example/send/x", "interrupt", "mailto:a@a.example", now())
+		h, err := pushHeaders(newPushPrivate(), "https://push.example/send/x", "interrupt", "mailto:a@a.example", now(), pushTTL)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -212,12 +212,15 @@ func TestPushCases(t *testing.T) {
 func TestVAPID(t *testing.T) {
 	vapid := newPushPrivate()
 	at := int64(1_800_000_000)
-	h, err := pushHeaders(vapid, "https://push.example:8443/send/x", "digest", "mailto:a@a.example", at)
+	h, err := pushHeaders(vapid, "https://push.example:8443/send/x", "digest", "mailto:a@a.example", at, pushTTL)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if h["Urgency"] != "normal" {
-		t.Error("urgency")
+	if h["Urgency"] != "normal" || h["TTL"] != "86400" {
+		t.Error("urgency or TTL")
+	}
+	if s, _ := pushHeaders(vapid, "https://push.example/x", "interrupt", "mailto:a@a.example", at, signalTTL); s["TTL"] != "60" || s["Urgency"] != "high" {
+		t.Errorf("signal push: %v", s)
 	}
 	m := regexp.MustCompile(`^vapid t=([^,]+), k=(.+)$`).FindStringSubmatch(h["Authorization"])
 	if m == nil || m[2] != b64u(vapid.PublicKey().Bytes()) || len(b(t, m[2])) != 65 {

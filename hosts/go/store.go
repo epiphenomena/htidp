@@ -40,12 +40,14 @@ CREATE TABLE IF NOT EXISTS requests (account TEXT, id TEXT, name TEXT, tel TEXT,
 CREATE TABLE IF NOT EXISTS pushes (account TEXT, id TEXT, name TEXT, endpoint TEXT, p256dh TEXT, auth TEXT,
   added INTEGER, PRIMARY KEY (account, id));
 CREATE TABLE IF NOT EXISTS host_values (name TEXT PRIMARY KEY, value TEXT);
+CREATE TABLE IF NOT EXISTS ice (account TEXT PRIMARY KEY, turn_id TEXT, held TEXT);
 `
 
 // Levels 2 and 3 came after level 1 databases were made: their tables are added to an older
 // file by CREATE TABLE IF NOT EXISTS, and a connection's later fields (keys, policy, the peer's
 // inbox) are optional members of its JSON, so an older file opens as it is. Retry times of
-// delivery are the due times of deliver jobs.
+// delivery are the due times of deliver jobs, one job for each lane (decision 221). Level 4
+// adds only the ice table: the account's relay id and the list of relay servers last given out.
 
 type Store struct {
 	db *sql.DB

@@ -63,7 +63,8 @@ func main() {
 	defer stop()
 	app := &App{base: base, origin: u.Scheme + "://" + u.Host, dev: dev, clients: clients, st: st,
 		f: newFetcher(dev), ctx: ctx, kick: make(chan struct{}, 1), inflight: map[int64]bool{},
-		streams: map[string]map[chan []byte]bool{}, eventsWait: 25 * time.Second, vapidSub: os.Getenv("HTIDP_VAPID_SUB")}
+		streams: map[string]map[chan []byte]bool{}, eventsWait: 25 * time.Second, vapidSub: os.Getenv("HTIDP_VAPID_SUB"),
+		relay: relayFromEnv(os.Getenv)}
 	if s, err := strconv.ParseFloat(os.Getenv("HTIDP_EVENTS_WAIT"), 64); err == nil && s > 0 {
 		app.eventsWait = time.Duration(s * float64(time.Second))
 	}

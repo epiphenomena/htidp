@@ -13,6 +13,7 @@ import (
 	"encoding/json"
 	"errors"
 	"net/url"
+	"strconv"
 )
 
 // Web Push from the standard library (32 §2.1): RFC 8291 message encryption with aes128gcm
@@ -104,8 +105,14 @@ func newPushPrivate() *ecdh.PrivateKey {
 	return k
 }
 
+const (
+	pushTTL   = 86400
+	signalTTL = 60
+)
+
 // pushHeaders are the headers of one push: the encoding, TTL, Urgency, and VAPID (RFC 8292).
-func pushHeaders(vapid *ecdh.PrivateKey, endpoint, urgency, sub string, now int64) (map[string]string, error) {
+// ttl is pushTTL, or signalTTL for a signal: a call is over before a day is (32 §2.1, 40 §8).
+func pushHeaders(vapid *ecdh.PrivateKey, endpoint, urgency, sub string, now int64, ttl int) (map[string]string, error) {
 	u, err := url.Parse(endpoint)
 	if err != nil || u.Scheme == "" || u.Host == "" {
 		return nil, errors.New("not a URL")
@@ -136,7 +143,7 @@ func pushHeaders(vapid *ecdh.PrivateKey, endpoint, urgency, sub string, now int6
 	return map[string]string{
 		"Content-Encoding": "aes128gcm",
 		"Content-Type":     "application/octet-stream",
-		"TTL":              "86400",
+		"TTL":              strconv.Itoa(ttl),
 		"Urgency":          level,
 		"Authorization":    "vapid t=" + input + "." + b64u(sig) + ", k=" + b64u(vapid.PublicKey().Bytes()),
 	}, nil

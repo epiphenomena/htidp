@@ -90,7 +90,7 @@ var memberLabels = map[string]string{
 	"direction": "Direction", "delivery": "Delivery", "reason": "Reason", "sealed": "Sealed",
 	"text": "Text", "fields": "Fields", "retracts": "Retracts", "message": "Message", "tel": "Phone",
 	"email": "Email", "received": "Received", "added": "Added", "kind": "Kind", "at": "At",
-	"count": "Count",
+	"count": "Count", "ice-servers": "Relay servers", "urls": "URLs", "username": "User", "credential": "Password",
 }
 
 func labelOf(name string) string {

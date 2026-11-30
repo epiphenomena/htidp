@@ -12,7 +12,7 @@ import (
 // digest times (32 §3).
 
 var urgencies = []string{"hold", "digest", "interrupt"} // lowest first
-var policyKinds = []string{"text", "file", "request"}
+var policyKinds = []string{"text", "file", "request", "signal"}
 var cardFields = []string{"name", "nickname", "photo", "tel", "email", "url", "adr", "org", "job-title", "bday", "note", "impp"}
 var messageIDRE = regexp.MustCompile(`^[A-Za-z0-9_-]{22,64}$`)
 
@@ -24,8 +24,9 @@ const (
 	pageSize  = 50
 )
 
-var kindLabels = map[string]string{"text": "Text", "file": "Files", "request": "Requests for card details"}
-var sendKindLabels = map[string]string{"text": "Text", "file": "File", "request": "Request", "retract": "Retract"}
+var kindLabels = map[string]string{"text": "Text", "file": "Files", "request": "Requests for card details", "signal": "Calls"}
+var sendKindLabels = map[string]string{"text": "Text", "file": "File", "request": "Request", "signal": "Call",
+	"reply": "Reply", "retract": "Retract"}
 var urgencyLabels = map[string]string{"interrupt": "Interrupt", "digest": "Digest", "hold": "Hold"}
 
 // Policy is what a contact may send (30 §2.1).
@@ -121,7 +122,17 @@ func policyChange(cur Policy, got map[string]any) (Policy, string) {
 
 // sendFields are the fields of an inbox's `send` (30 §3).
 func sendFields(p Policy, keyed bool) []*Field {
-	kinds := append(slices.Clone(p.Kinds), "retract")
+	// 40 §5: signal only when listed and keyed; reply on every keyed connection.
+	kinds := []string{}
+	for _, k := range p.Kinds {
+		if k != "signal" || keyed {
+			kinds = append(kinds, k)
+		}
+	}
+	if keyed {
+		kinds = append(kinds, "reply")
+	}
+	kinds = append(kinds, "retract")
 	var ko []Opt
 	for _, k := range kinds {
 		ko = append(ko, Opt{k, sendKindLabels[k]})
@@ -262,8 +273,10 @@ func checkPost(p InboxPolicy, v any, devices map[string]bool) *Refusal {
 	if id, ok := body["id"].(string); !ok || !messageIDRE.MatchString(id) {
 		return &Refusal{422, "id", "Not a message id."}
 	}
+	// Step 2 as 40 §5 changes it: reply on every keyed connection; signal and reply only keyed.
 	kind, ok := body["kind"].(string)
-	if !ok || !(slices.Contains(p.Kinds, kind) || kind == "retract") {
+	if !ok || !(slices.Contains(p.Kinds, kind) || kind == "retract" || (kind == "reply" && p.Keyed)) ||
+		((kind == "signal" || kind == "reply") && !p.Keyed) {
 		return &Refusal{422, "kind", "Not a kind this contact may send."}
 	}
 	urgency, ok := body["urgency"].(string)

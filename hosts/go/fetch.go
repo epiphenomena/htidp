@@ -84,7 +84,7 @@ type Fetcher struct {
 }
 
 func newFetcher(dev bool) *Fetcher {
-	f := &Fetcher{dev: dev, agent: "htidp-go/1 (level 2)"}
+	f := &Fetcher{dev: dev, agent: "htidp-go/1 (level 4)"}
 	dialer := &net.Dialer{
 		Timeout: 5 * time.Second,
 		Control: func(network, address string, _ syscall.RawConn) error {

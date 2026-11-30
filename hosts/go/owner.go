@@ -36,6 +36,9 @@ func (a *App) ownerPath(q *Q, name string, rest []string) {
 	case len(rest) == 1 && rest[0] == "events":
 		a.eventsPath(q)
 		return
+	case len(rest) == 1 && rest[0] == "ice-servers":
+		a.iceServersPath(q) // may ask Cloudflare, so not under the lock
+		return
 	}
 	a.locked(func() {
 		switch rest[0] {
@@ -654,7 +657,7 @@ func (a *App) connsPath(q *Q, rest []string) {
 }
 
 func (a *App) dropJobs(c *Conn) {
-	for _, k := range []string{"check", "fetch", "changed", "end", "moved", "deliver"} {
+	for _, k := range []string{"check", "fetch", "changed", "end", "moved", "deliver", "deliver-signal"} {
 		a.st.deleteJobs(k, c.Account, c.ID)
 	}
 }
