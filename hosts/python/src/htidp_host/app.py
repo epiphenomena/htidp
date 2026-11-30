@@ -27,11 +27,11 @@ from starlette.routing import Route
 from . import cards
 from .config import Config
 from .fetch import Fetcher
-from .host import F_IMPORT, Host
+from .host import F_IMPORT, Host, iso
 from .inbox import INBOX_CAP
 from .messaging import F_DIGEST, F_FORM_SEND, F_FORM_UPDATE, F_PUSH_ADD, POST_MEMBERS
 from .render import Pages
-from .web import BODY_LIMIT, Body, Problem, etag_matches, etag_of, negotiate, parse_body, read_body, read_fields
+from .web import BODY_LIMIT, Body, Problem, etag_matches, field_error, etag_of, negotiate, parse_body, read_body, read_fields
 
 log = logging.getLogger("htidp")
 STATIC = Path(__file__).parent / "static"
@@ -213,6 +213,21 @@ class App:
             log.exception("error on %s %s", request.method, short(request.url.path))
             return self.problem(request, Problem(500, "Something broke on this host."))
 
+    async def dev_clock(self, request: Request) -> Response:
+        """The host profile's dev clock (hosts/README.md; decision 220): moves this host's time
+        forward, so that a test of a 60-second rule need not wait 60 seconds."""
+        self.method(request, ("POST",))
+        try:
+            got = json.loads(await request.body() or b"{}")
+        except ValueError:
+            raise Problem(400, "The body is not JSON.")
+        advance = got.get("advance") if isinstance(got, dict) else None
+        if isinstance(advance, bool) or not isinstance(advance, (int, float)) or not 0 <= advance <= 7 * 86400:
+            raise field_error("advance", "0 to 604800 seconds.")
+        self.host.clock_offset += float(advance)
+        body = json.dumps({"now": iso(self.host.now())}).encode()
+        return self.send(request, 200, body, "application/json", {"Cache-Control": "no-store"})
+
     async def dispatch(self, request: Request) -> Response:
         path = request.url.path
         parts = [p for p in path.split("/") if p]
@@ -221,6 +236,8 @@ class App:
         if path == "/static/style.css":
             body = (STATIC / "style.css").read_bytes()
             return self.send(request, 200, body, "text/css", {"Cache-Control": "public, max-age=3600"})
+        if path == "/dev/clock" and self.config.dev:
+            return await self.dev_clock(request)
         if path == "/signin":
             return await self.signin(request)
         if path == "/signout":
@@ -531,6 +548,10 @@ class App:
         if head == "events" and len(rest) == 1:
             self.method(request, GET)
             return await self.events(request, account)
+        if head == "ice-servers" and len(rest) == 1:
+            self.method(request, GET)
+            return self.resource(request, await host.ice_servers_json(account), "owner-ice-servers.html",
+                                 title="Relay servers", context=self.owner_context(account), cache="no-store")
         raise Problem(404, "Nothing here.")
 
     # -- level 3 (31 and 32)

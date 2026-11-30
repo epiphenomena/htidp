@@ -28,6 +28,7 @@ log = logging.getLogger("htidp")
 
 DAY = 86400
 DELIVERY_GIVE_UP = 7 * DAY  # 30, section 8
+SIGNAL_GIVE_UP = 60  # 40, section 6
 FIRST_GAP = 5
 MOST_GAP = 3600
 MOST_PUSHES = 20
@@ -168,7 +169,7 @@ class Messaging:
     def take_message(self, conn: dict, post: dict) -> None:
         """30, section 5, from 422 on. Stores the message, or finds it already stored."""
         policy = dict(self.policy_in_force(conn), keyed=self.keyed(conn))
-        refused = I.check(policy, post, self.owner_devices(conn["account"]))
+        refused = I.check_inbox(policy, post, self.owner_devices(conn["account"]))
         if refused is not None:
             status, name, why = refused
             if status == 422:
@@ -234,7 +235,6 @@ class Messaging:
             return
         self.save(conn, peer_inbox={"url": href, "href": send["href"], "etag": answer.headers.get("etag"),
                                     "fields": send["fields"]})
-
     async def inbox_again(self, conn: dict) -> None:
         """After a 304 of their side: their inbox may still have changed, since its fields follow
         whether their host holds my key set (30, section 3)."""
@@ -340,6 +340,11 @@ class Messaging:
                 return 200, m
             raise Problem(409, "A message with this id is already held, with another body.")
         m = self.store_message(conn, post, "out")
+        if m["kind"] != "signal":
+            # As before level 4: a new message sets off a try of the one ahead of it at once. A
+            # signal keeps its own lane's schedule of tries (40, section 6).
+            self.store.run("UPDATE messages SET next_try = NULL WHERE account = ? AND conn = ? AND direction = 'out' "
+                           "AND delivery = 'sent' AND kind != 'signal'", conn["account"], conn["id"])
         self.notice(conn["account"], self.message_notice(conn, m, "hold"))
         self.store.add_job("deliver", conn["account"], conn["id"], self.now(), fold=True)
         return 201, m
@@ -361,36 +366,52 @@ class Messaging:
         self.store.run("DELETE FROM messages WHERE account = ? AND conn = ?", conn["account"], conn["id"])
 
     async def run_deliver(self, conn: dict, job: dict) -> None:
-        """30, section 8: post each message still sent, in seq order."""
-        attempt = (job.get("data") or {}).get("attempt", 0)
+        """30, section 8, and 40, section 6: post each message still sent, in seq order, in two
+        lanes. Signals go one at a time and are tried for 60 seconds; every other kind goes one at a
+        time and is tried for 7 days. Neither lane waits on the other (decision 221)."""
+        wake = []
+        for lane in ("signal", "other"):
+            when = await self.deliver_lane(conn, lane)
+            if when is None and self.connection(conn["account"], conn["id"]) is None:
+                return
+            if when is not None:
+                wake.append(when)
+        if wake and self.connection(conn["account"], conn["id"]) is not None:
+            self.store.add_job("deliver", conn["account"], conn["id"], min(wake), fold=True)
+
+    async def deliver_lane(self, conn: dict, lane: str) -> float | None:
+        """Post the lane's messages until one must wait; the time it waits for, or None."""
+        which = "kind = 'signal'" if lane == "signal" else "kind != 'signal'"
+        give_up = SIGNAL_GIVE_UP if lane == "signal" else DELIVERY_GIVE_UP
         while True:
             conn = self.connection(conn["account"], conn["id"])
             if conn is None:
-                return
+                return None
             if conn["state"] == "ended":
                 self.end_messages(conn)
-                return
-            m = self.store.one("SELECT * FROM messages WHERE account = ? AND conn = ? AND direction = 'out' "
-                               "AND delivery = 'sent' ORDER BY seq LIMIT 1", conn["account"], conn["id"])
+                return None
+            m = self.store.one(f"SELECT * FROM messages WHERE account = ? AND conn = ? AND direction = 'out' "
+                               f"AND delivery = 'sent' AND {which} ORDER BY seq LIMIT 1", conn["account"], conn["id"])
             if m is None:
-                return
-            if self.now() - m["at"] >= DELIVERY_GIVE_UP:
+                return None
+            if self.now() - m["at"] >= give_up:
                 self.set_delivery(conn, m, "failed", "timeout")
-                attempt = 0
                 continue
+            if m["next_try"] is not None and m["next_try"] > self.now():
+                return m["next_try"]
             status, wait = await self.post_message(conn, m)
             if status is not None and 200 <= status < 300:
                 self.set_delivery(conn, m, "delivered")
-                attempt = 0
                 continue
             if status is None or status in (401, 429) or status >= 500:
-                gap = wait if wait is not None else min(FIRST_GAP * 2 ** attempt, MOST_GAP)
-                self.store.insert("jobs", {"kind": "deliver", "account": conn["account"], "conn": conn["id"],
-                                           "due": self.now() + gap, "attempt": attempt + 1,
-                                           "data": {"attempt": attempt + 1}})
-                return
+                tries = m["tries"] or 0
+                gap = wait if wait is not None else min(FIRST_GAP * 2 ** tries, MOST_GAP)
+                # Never past the give-up time, so that a signal is failed at 60 seconds, not later.
+                when = min(self.now() + gap, m["at"] + give_up)
+                self.store.update("messages", {"account": m["account"], "conn": m["conn"], "seq": m["seq"]},
+                                  {"tries": tries + 1, "next_try": when})
+                return when
             self.set_delivery(conn, m, "failed", str(status))
-            attempt = 0
             await self.refetch_peer(conn)
 
     async def post_message(self, conn: dict, m: dict) -> tuple[int | None, int | None]:
@@ -417,7 +438,8 @@ class Messaging:
     # Notices (32, section 2)
 
     def message_notice(self, conn: dict, m: dict, urgency: str) -> dict:
-        return {"type": "notice", "connection": conn["id"], "urgency": urgency, "seq": m["seq"], "at": _iso(self.now())}
+        return {"type": "notice", "connection": conn["id"], "urgency": urgency, "seq": m["seq"], "kind": m["kind"],
+                "at": _iso(self.now())}
 
     def message_came(self, conn: dict, m: dict) -> None:
         account = conn["account"]
@@ -466,8 +488,9 @@ class Messaging:
         for r in rows:
             try:
                 sealed = webpush.encrypt(body, unb64u(r["p256dh"]), unb64u(r["auth"]))
+                ttl = webpush.SIGNAL_TTL if data["notice"].get("kind") == "signal" else webpush.TTL
                 headers = webpush.headers(vapid, r["endpoint"], data["notice"]["urgency"], self.config.vapid_sub,
-                                          self.now())
+                                          self.now(), ttl)
                 status = await self.fetcher.post_bytes(r["endpoint"], sealed, headers)
             except FetchFailed as exc:
                 status = exc.status

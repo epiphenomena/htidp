@@ -97,6 +97,10 @@ not there yet.
   `test_vcard.py`: vCards (11 §7). `test_move.py`: export, import on a third host, forward, `moved`.
   `test_fetch.py`: a host outside development mode refuses loopback.
   `test_aa_expiry_start.py` and `test_zz_expiry.py`: the 60 s invite, started first and checked last.
+  `test_calls.py`: level 4 (40, 41 §5): the policy's `signal`, a call between two hosts, the
+  inbox's refusals, replies, the order and 60 s of signals by the dev clock, and `ice-servers`
+  on a host started with `HTIDP_STUN_URLS`, `HTIDP_TURN_URLS` and `HTIDP_TURN_SECRET`. It skips
+  on a host whose owner has no `ice-servers` link.
 
 ## Not covered
 

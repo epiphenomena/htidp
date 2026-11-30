@@ -21,6 +21,7 @@ from .keys import b64u, unb64u
 
 RECORD_SIZE = 4096
 TTL = 86400
+SIGNAL_TTL = 60  # 32, section 2.1: a call is over before a day is
 
 
 def _hmac(key: bytes, data: bytes) -> bytes:
@@ -128,9 +129,10 @@ def vapid_verifies(public: bytes, token: str) -> dict | None:
         return None
 
 
-def headers(vapid_private: bytes, endpoint: str, urgency: str, sub: str, now: float | None = None) -> dict:
+def headers(vapid_private: bytes, endpoint: str, urgency: str, sub: str, now: float | None = None,
+            ttl: int = TTL) -> dict:
     """32 section 2.1, step 2."""
     token = vapid_jwt(vapid_private, endpoint, sub, now)
     return {"Content-Encoding": "aes128gcm", "Content-Type": "application/octet-stream",
-            "TTL": str(TTL), "Urgency": "high" if urgency == "interrupt" else "normal",
+            "TTL": str(ttl), "Urgency": "high" if urgency == "interrupt" else "normal",
             "Authorization": f"vapid t={token}, k={b64u(public_bytes(private_key(vapid_private)))}"}

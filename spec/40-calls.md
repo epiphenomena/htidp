@@ -157,6 +157,9 @@ The sender's host posts signals as 30, section 8, says, with two changes:
 - **Sixty seconds.** It tries a signal for 60 seconds from when it stored it, not 7 days. With the
   gaps of decision 180 that is tries at 0, 5, 15 and 35 seconds; then the signal is `failed` with
   `reason` `timeout`. A call that cannot be set up in a minute is not worth setting up late.
+- **Two lanes.** Signals and every other kind do not wait on each other: the host MUST NOT hold
+  a signal back for a message of another kind still being tried, nor the reverse. Each lane
+  keeps its own `seq` order (decision 221).
 
 ## 7. Many devices, and glare
 

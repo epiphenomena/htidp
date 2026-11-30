@@ -111,8 +111,10 @@ def test_add_view_update_remove(alice, bob, visitor, request):
     clear(alice)
 
 
-def theirs_vouches(c, conn):
-    return c.refetch(conn)["theirs"].get("vouches")
+def theirs_vouches(c, conn, agree: bool = False):
+    """While the peer's change is still arriving, the two forms may be read either side of it;
+    poll without `agree`, then read once with it when the list has settled."""
+    return c.get(conn.self_url, agree=agree)["theirs"].get("vouches")
 
 
 def test_theirs_vouches(alice, bob, request):
@@ -129,15 +131,17 @@ def test_theirs_vouches(alice, bob, request):
     add(alice, three, views=[p.view["id"]])
     got = flows.poll(lambda: theirs_vouches(bob, p.b) == three or None, 60,
                      what="theirs.vouches at Bob's host after changed")
-    assert got
+    assert theirs_vouches(bob, p.b, agree=True) == three
     _, one = chain_of_1(o, role="Support")
     add(alice, one, views=[p.view["id"]])
     flows.poll(lambda: (lambda v: v is not None and sorted(v) == sorted(one + three) and len(v) == 4 or None)(
         theirs_vouches(bob, p.b)), 60, what="both chains in theirs.vouches")
+    assert sorted(theirs_vouches(bob, p.b, agree=True)) == sorted(one + three)
 
     clear(alice)
     flows.poll(lambda: theirs_vouches(bob, p.b) is None or None, 60,
                what="theirs.vouches gone once Alice's side has no vouches link")
+    assert theirs_vouches(bob, p.b, agree=True) is None
 
 
 def test_refused_chains(alice):

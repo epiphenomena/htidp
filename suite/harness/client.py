@@ -404,7 +404,9 @@ class Checker:
         errs = []
         url = str(r.request.url)
         cc = r.headers.get("cache-control", "").lower()
-        if "private" not in cc or "no-cache" not in cc:
+        # ice-servers alone carries no-store instead (12 §1, 40 §9; decision 223).
+        ice = url.rstrip("/").endswith("/ice-servers") and cc == "no-store"
+        if ("private" not in cc or "no-cache" not in cc) and not ice:
             errs.append(f"{url} -> {r.status_code}: owner response without Cache-Control: private, no-cache "
                         f"(12 §1); has {cc!r}")
         if r.headers.get("referrer-policy", "").lower() != "no-referrer":

@@ -14,6 +14,7 @@ import time
 from typing import Callable
 
 from . import cards
+from .calls import Calls
 from . import keys as K
 from .cards import BadCard
 from .config import Config
@@ -68,7 +69,7 @@ F_ADD_ENTRY = {"property": {"type": "text", "required": True, "max": 64},
 F_RENAME = {"petname": {"type": "text", "max": 80}}
 
 
-class Host(Messaging, Keyed):
+class Host(Calls, Messaging, Keyed):
     def __init__(self, config: Config, fetcher: Fetcher, clock: Callable[[], float] | None = None,
                  sleep: Callable | None = None):
         self.streams: dict = {}  # account: the queues of its open event streams
@@ -78,11 +79,12 @@ class Host(Messaging, Keyed):
         self.fetcher = fetcher
         self.clock = clock or time.time
         self.sleep = sleep or asyncio.sleep
+        self.clock_offset = 0.0  # moved only by POST /dev/clock, with HTIDP_DEV=1 (decision 220)
         for account, token in config.accounts.items():
             self.store.ensure_account(account, token)
 
     def now(self) -> float:
-        return float(int(self.clock()))
+        return float(int(self.clock() + self.clock_offset))
 
     # ------------------------------------------------------------------------------------------
     # URLs (the layout is this host's own; the spec fixes none)
@@ -564,11 +566,22 @@ class Host(Messaging, Keyed):
                           "requests": self.link(self.u(account, "requests")),
                           "contact-form": self.link(self.u(account, "contact-form")),
                           "pushes": self.link(self.u(account, "pushes")),
-                          "events": self.link(self.u(account, "events"))},
+                          "events": self.link(self.u(account, "events")),
+                          "ice-servers": self.link(self.u(account, "ice-servers"))},
                 "actions": {"update": self.action(self.u(account, "update"), F_OWNER_UPDATE),
                             "digest": self.action(self.u(account, "digest"), F_DIGEST),
                             "export": self.action(self.u(account, "export")),
                             "import": self.action(self.u(account, "import"), F_IMPORT)}}
+
+    async def ice_servers_json(self, account: str) -> dict:
+        """40, section 9."""
+        servers, expires = await self.ice_servers(account)
+        out = {"type": "owner-ice-servers", "ice-servers": servers}
+        if expires is not None:
+            out["expires"] = iso(expires)
+        out["links"] = {"self": self.link(self.u(account, "ice-servers")), "owner": self.link(self.u(account))}
+        out["actions"] = {}
+        return out
 
     def entry_json(self, entry: dict) -> dict:
         account = entry["account"]

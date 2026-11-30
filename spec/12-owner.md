@@ -15,7 +15,8 @@ How an owner proves who they are is the host's business. Whatever the host does:
 - A request that is not signed in gets `401` in the JSON form, with a `WWW-Authenticate` header.
   In the HTML form the host MAY answer `303` to its sign-in page instead.
 - Every owner response carries `Cache-Control: private, no-cache` and `Referrer-Policy:
-  no-referrer`.
+  no-referrer`. The one exception is `ice-servers` (40, section 9), which carries
+  `Cache-Control: no-store` instead, since it holds a live credential.
 - A host that signs HTML requests in by cookie MUST refuse a POST whose `Origin` header names
   another origin, or use a hidden form token (00, section 4, rule 10), or both. A refused POST is
   treated as not signed in: `401`. A POST with no `Origin` header is not refused for that alone;

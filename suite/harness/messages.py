@@ -133,6 +133,45 @@ def sealed(sender: K.Person, receiver: K.Person, kind: str = "text", urgency: st
     return post
 
 
+CALL = json.loads((check.VECTORS / "call.json").read_text(encoding="utf-8"))
+CALL_REFUSED = json.loads((check.VECTORS / "call-refused.json").read_text(encoding="utf-8"))
+
+
+def signal(sender: K.Person, receiver: K.Person, step: str = "offer", urgency: str = "interrupt", *,
+           call: str | None = None, media: list[str] | None = None) -> dict:
+    """A sealed signal (40, section 3), its SDP from the vectors' own: an offer of audio, video and
+    data, or an answer, or a hangup."""
+    vector = CALL["payloads"]["offer" if step == "offer" else "answer" if step == "answer" else "hangup"]
+    members = {"call": call or K.b64u(secrets.token_bytes(16)), "step": step}
+    if step == "offer":
+        members["media"] = media or vector["media"]
+    if "sdp" in vector and step in ("offer", "answer"):
+        members["sdp"] = vector["sdp"]
+    if step == "hangup":
+        members["seconds"] = 0
+    return sealed(sender, receiver, "signal", urgency, **members)
+
+
+def reply(sender: K.Person, receiver: K.Person, replies: str, urgency: str = "digest") -> dict:
+    """A sealed reply to a card request (41, section 5)."""
+    return sealed(sender, receiver, "reply", urgency, replies=replies,
+                  properties={"tel": ["+15555550100"]})
+
+
+def level4(c: Client) -> str:
+    """Skip at once on a host whose owner shows no ice-servers link; else that link."""
+    return owner_link(c, "ice-servers")
+
+
+def advance(c: Client, seconds: float) -> None:
+    """The host profile's dev clock (hosts/README.md, decision 220): move the host's time forward."""
+    r = c.request("POST", c.base + "/dev/clock", accept=JSON, content=json.dumps({"advance": seconds}).encode(),
+                  headers={"Content-Type": JSON}, auth=False, check=False)
+    if r.status_code == 404:
+        pytest.skip(f"{c.base}: the host has no dev clock (hosts/README.md)")
+    assert r.status_code == 200, f"POST /dev/clock answered {r.status_code}: {r.text[:200]}"
+
+
 def open_sealed(s: dict, person: K.Person) -> dict:
     """What the receiver's client does first: open the seal and read the payload, unchecked."""
     d = person.devices[0]
@@ -244,7 +283,7 @@ class Device:
         return json.loads(check.webpush_open(body, self.private, self.auth))
 
 
-def vapid_errors(headers: dict, endpoint: str, vapid: str) -> list[str]:
+def vapid_errors(headers: dict, endpoint: str, vapid: str, ttl: str = "86400") -> list[str]:
     """RFC 8292 and 32 section 2.1: the Authorization header of one push."""
     from Crypto.Hash import SHA256
     from Crypto.PublicKey import ECC
@@ -285,6 +324,6 @@ def vapid_errors(headers: dict, endpoint: str, vapid: str) -> list[str]:
         errs.append(f"sub {claims.get('sub')!r} is not a mailto: or https: URL")
     if h.get("content-encoding") != "aes128gcm":
         errs.append(f"Content-Encoding {h.get('content-encoding')!r}, not aes128gcm")
-    if h.get("ttl") != "86400":
-        errs.append(f"TTL {h.get('ttl')!r}, not 86400")
+    if h.get("ttl") != ttl:
+        errs.append(f"TTL {h.get('ttl')!r}, not {ttl}")
     return errs

@@ -56,11 +56,13 @@ ADDED_COLUMNS = {
     "connections": {"peer_keys": "TEXT", "verified": "TEXT", "keys_fetched": "REAL", "policy": "TEXT",
                     "peer_inbox": "TEXT"},
     "views": {"policy": "TEXT"},
-    "accounts": {"digest_times": "TEXT", "zone": "TEXT", "digest_count": "INTEGER", "next_digest": "REAL"},
+    "accounts": {"digest_times": "TEXT", "zone": "TEXT", "digest_count": "INTEGER", "next_digest": "REAL",
+                 "turn_id": "TEXT", "ice": "TEXT"},
+    "messages": {"tries": "INTEGER", "next_try": "REAL"},
 }
 
 JSON_COLUMNS = {"value", "entries", "also", "except_", "was", "theirs", "peer_actions", "data",
-                "peer_keys", "chain", "views", "policy", "peer_inbox", "digest_times", "body", "file"}
+                "peer_keys", "chain", "views", "policy", "peer_inbox", "digest_times", "body", "file", "ice"}
 
 
 def new_secret() -> str:

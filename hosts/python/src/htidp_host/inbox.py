@@ -8,7 +8,8 @@ import re
 from .keys import is_kid, unb64u
 
 URGENCY = ["hold", "digest", "interrupt"]  # lowest first
-POLICY_KINDS = ["text", "file", "request"]
+POLICY_KINDS = ["text", "file", "request", "signal"]  # signal: level 4 (40, section 5)
+KEYED_ONLY = ("signal", "reply")
 DEFAULT_POLICY = {"may-send": True, "kinds": ["text"], "urgency": "digest"}
 MESSAGE_ID_RE = re.compile(r"^[A-Za-z0-9_-]{22,64}$")
 CARD_FIELDS = ["name", "nickname", "photo", "tel", "email", "url", "adr", "org", "job-title", "bday",
@@ -19,8 +20,9 @@ INBOX_CAP = 1500000
 MAX_TEXT = 2000
 PAGE = 50
 
-KIND_LABELS = {"text": "Text", "file": "Files", "request": "Requests for card details"}
-SEND_KIND_LABELS = {"text": "Text", "file": "File", "request": "Request", "retract": "Retract"}
+KIND_LABELS = {"text": "Text", "file": "Files", "request": "Requests for card details", "signal": "Calls"}
+SEND_KIND_LABELS = {"text": "Text", "file": "File", "request": "Request", "signal": "Call", "reply": "Reply",
+                    "retract": "Retract"}
 URGENCY_LABELS = {"interrupt": "Interrupt", "digest": "Digest", "hold": "Hold"}
 
 
@@ -62,8 +64,9 @@ def policy_change(current: dict, got: dict) -> dict | str:
 
 
 def send_fields(policy: dict, keyed: bool) -> dict:
-    """The fields of an inbox's `send` (30, section 3)."""
-    kinds = policy["kinds"] + ["retract"]
+    """The fields of an inbox's `send` (30, section 3; 40, section 5): `signal` only when the policy
+    lists it and the connection is keyed, `reply` on every keyed connection."""
+    kinds = [k for k in policy["kinds"] if keyed or k not in KEYED_ONLY] + (["reply"] if keyed else []) + ["retract"]
     top = URGENCY.index(policy["urgency"])
     fields = {
         "id": {"type": "text", "required": True, "max": 64},
@@ -160,6 +163,17 @@ def check(policy: dict, body, devices: set) -> tuple[int, str, str] | None:
         if kind == "retract" and not (isinstance(body.get("retracts"), str) and MESSAGE_ID_RE.match(body["retracts"])):
             return 422, "retracts", "Not a message id."
     return None
+
+
+def check_inbox(policy: dict, body, devices: set) -> tuple[int, str, str] | None:
+    """40 section 5: the receiver's check, 30 section 5 with step 2 changed. A signal or reply needs
+    a keyed connection, and a reply is taken there without the policy naming it."""
+    # Step 2 of 30 section 5, after the id: unkeyed, neither kind is taken; keyed, reply always is.
+    if policy["keyed"]:
+        kinds = policy["kinds"] + ["reply"]
+    else:
+        kinds = [k for k in policy["kinds"] if k not in KEYED_ONLY]
+    return check(dict(policy, kinds=kinds), body, devices)
 
 
 def same_body(a: dict, b: dict) -> bool:

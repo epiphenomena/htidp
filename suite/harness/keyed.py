@@ -81,10 +81,13 @@ def theirs_keys(c: Client, conn: Res) -> dict | None:
 
 
 def wait_theirs_keys(c: Client, conn: Res, pred, timeout: float = 15, what: str = "theirs.keys") -> dict:
+    """Poll in the run's form alone, since the two forms may be read either side of the change;
+    once `pred` holds, read once more with both forms, which must then agree."""
     def got():
-        k = theirs_keys(c, conn)
+        k = c.get(conn.self_url, agree=False)["theirs"].get("keys")
         return k if k and pred(k) else None
-    return flows.poll(got, timeout, what=what)
+    flows.poll(got, timeout, what=what)
+    return flows.poll(lambda: (lambda k: k if k and pred(k) else None)(theirs_keys(c, conn)), 5, what=what)
 
 
 def side_get(visitor: Client, url: str):

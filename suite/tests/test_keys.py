@@ -357,6 +357,13 @@ def test_keyed_move(three, people, visitor, run):
 
     alice.act(alice.refetch(p.a), "forward", {"side": new.link("side")})
     # C posts moved signed with its own host key; Bob's host reads the new side's keys and takes it.
-    b = flows.poll(lambda: (lambda x: x if x.link("peer") == new.link("side") else None)(bob.refetch(p.b)), 30,
-                   what="Bob's host taking the new side after a signed moved")
+    # The key set may land a moment after the new peer, from a refresh in the background; wait for
+    # both in JSON alone, so that the HTML and JSON reads below do not straddle it.
+    def moved():
+        x = bob.request("GET", p.b.self_url, accept=JSON).json()
+        return (((x.get("links") or {}).get("peer") or {}).get("href") == new.link("side")
+                and ((x.get("theirs") or {}).get("keys") or {}).get("jws") == moved_set)
+    flows.poll(moved, 30, what="Bob's host taking the new side and its key set after a signed moved")
+    b = bob.refetch(p.b)
+    assert b.link("peer") == new.link("side")
     assert b["theirs"]["keys"]["jws"] == moved_set

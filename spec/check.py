@@ -2273,13 +2273,12 @@ def open_level4(post: dict, kid: str, seal_private: bytes, root: str, held: str,
 
 
 def inbox_answer_4(policy: dict, body, seen: list, my_devices: set) -> int:
-    """40 section 5: 30 section 5 with step 2 changed."""
-    if isinstance(body, dict) and body.get("kind") in ("signal", "reply"):
-        if not policy["keyed"]:
-            return 422
-        if body["kind"] == "reply":
-            policy = policy | {"kinds": policy["kinds"] + ["reply"]}
-    return inbox_answer(policy, body, seen, my_devices)
+    """40 section 5: 30 section 5 with step 2 changed. Step 1, the id, still comes first."""
+    if policy["keyed"]:
+        kinds = policy["kinds"] + ["reply"]
+    else:
+        kinds = [k for k in policy["kinds"] if k not in ("signal", "reply")]
+    return inbox_answer(policy | {"kinds": kinds}, body, seen, my_devices)
 
 
 def what_the_device_does(step: str, signer_is_owner: bool, made_offer: bool, urgency: str, signed: str, now: str,

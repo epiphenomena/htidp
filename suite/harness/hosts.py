@@ -29,8 +29,10 @@ def free_port() -> int:
 class Host:
     """One running host: `hosts/<kind>/run` on a free port, with fresh data and three accounts."""
 
-    def __init__(self, kind: str, label: str, dev: bool = True, logdir: Path | None = None):
+    def __init__(self, kind: str, label: str, dev: bool = True, logdir: Path | None = None,
+                 env: dict | None = None):
         self.kind = kind
+        self.env = dict(env or {})  # more of the profile's variables, e.g. the relay's (40, section 9)
         self.label = label  # e.g. "A" for Alice's host, for messages
         self.dev = dev
         self.port = free_port()
@@ -54,6 +56,7 @@ class Host:
         })
         if self.dev:
             env["HTIDP_DEV"] = "1"
+        env.update(self.env)
         self._logfile = open(self.log, "wb")
         # A session of its own, so that stopping it stops whatever `run` started under it.
         self.proc = subprocess.Popen([str(run)], env=env, stdout=self._logfile, stderr=subprocess.STDOUT,

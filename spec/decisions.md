@@ -970,6 +970,31 @@ Decided while writing:
      `message.json` must still refuse an inbox file without a key. A first draft loosened
      `message.json` to cover both, which let a keyless inbox file through the schema. (41 §4)
 
+### 2026-11-30 Step 14a: what the first level 4 host found
+
+220. **The host profile has a dev clock: with `HTIDP_DEV=1`, `POST <base>/dev/clock` with
+     `{"advance": seconds}` (0 to 604,800) moves the host's time forward and answers `200` with
+     `{"now": ...}` and `Cache-Control: no-store`; without `HTIDP_DEV` it is `404`.** *Why:* the
+     suite must test the 60 seconds of a signal (40 §6) on a real host without waiting a minute
+     per run, and a host's clock is the one thing a black-box test cannot reach. Forward only,
+     so time never runs back on stored rows; a test moves it by 60 seconds in all, well inside the
+     300-second window of signed requests (20 §9.4), and moves it last. (hosts/README.md)
+221. **A sender's host keeps two lanes per connection: signals in one, every other kind in the
+     other. Each lane goes in `seq` order, one at a time, and neither waits on the other.** *Why:*
+     40 §6 orders a connection's signals among themselves; 30 §8 asks only that a host SHOULD
+     keep `seq` order. One lane for both would let a text stuck on its 7-day retry hold up a call
+     for a week, and a call that waited behind it would fail at 60 seconds without one try. A
+     signal and a text are never about each other, so nothing is lost by letting them pass. (40
+     §6; 30 §8)
+222. **A host may keep an account's `ice-servers` list and give it again until half its life is
+     gone; it reads Cloudflare's `iceServers` as one object or a list.** *Why:* the two forms of
+     the page must agree (00 §4), which a fresh credential per request breaks, and a remote API
+     should not be asked on every read. Half the life leaves a client at least 12 hours of use.
+     Cloudflare's documentation has shown both shapes. (40 §9)
+223. **`ice-servers` is the one owner resource with `Cache-Control: no-store` instead of `private,
+     no-cache`.** *Why:* it holds a live credential, which no cache, even the browser's, should
+     keep. 12 §1 now names it as the one exception. (40 §9; 12 §1)
+
 ## Where the brief was changed, and why
 
 The brief is `bearings/steps/01-spec-level-1.md`. In six places the specification does not do
@@ -1147,13 +1172,27 @@ Step 13 (`bearings/steps/13-spec-calls.md`) is changed in four places:
 - A push cannot be taken back: a phone whose app is closed may ring after another device
   answered, until it opens. (40 §8)
 - A device clock more than 60 seconds off shows every call as missed. (196)
-- How an operator configures a relay, a shared secret or Cloudflare's key is left to the hosts
-  (step 14). The Cloudflare path has no vector: its credentials come from its API.
+- The host profile names optional variables for a relay: STUN URLs, TURN URLs with a shared
+  secret, or a Cloudflare key (hosts/README.md). A host may take others. The Cloudflare path
+  has no vector: its credentials come from its API.
 - Signals have no forward secrecy: a stolen device key reads old SDPs and addresses. The callee
   learns the caller's addresses unless a relay is forced; the relay sees both addresses and the
   volume. (40 §13)
 - The binding of media to person holds only when the client hands the signed SDP to the browser
   unchanged; nothing outside the client can check that. (40 §4)
-- The suite does not test level 4 yet; 40 and 41 are checked by vectors only. The SDPs are
-  written by hand in the shape Chrome gives, not taken from a browser.
+- Level 4 runs on the Python host only (step 14a). The Workers and Go hosts skip the suite's
+  `test_calls.py` until steps 14b and 14c. The suite tests the policy's `signal`, a sealed
+  offer, answer and hangup between two hosts with the offer's push (`kind`, `TTL: 60`), the
+  inbox cases of call-refused.json, a reply with no policy entry, signal order and the 60-second
+  timeout by the dev clock (220), and `ice-servers` empty and with a shared secret. It does not
+  reach: the Cloudflare path (a fake in the host's own tests only, never the real API); decline,
+  busy and glare, which are the client's (40 §7); the event stream's `kind` (the host's own tests
+  only); the data channel (41), which no host sees. The SDPs are written by hand in the shape
+  Chrome gives, not taken from a browser.
+- A host that comes to hold the peer's key set turns its inbox from plain to sealed, but its side
+  does not change and nothing tells the peer. A peer that read that inbox a moment before keeps it
+  plain until its next fetch of the side (up to `max-age`, an hour) or an owner's `refresh`, and
+  until then cannot send. Step 14a met this between the Python and Workers hosts, in 2 of 6
+  runs of a test that watched for it; the suite's call tests `refresh` both sides once keyed. A fix would post `changed`
+  when a connection becomes keyed, in every host at once (58). (30 §3, 175)
 - Export carries no messages, policies, requests or push subscriptions. (172)

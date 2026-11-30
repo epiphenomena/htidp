@@ -17,6 +17,12 @@ class Config:
     side_max_age: int = 3600
     events_wait: float = 25  # 32, section 4: how long one GET of the event stream stays open
     vapid_sub: str = "mailto:operator@htidp.invalid"  # 32, section 2.1: the host's operator
+    # 40, section 9: relay servers. None set: an empty list.
+    stun_urls: list[str] = field(default_factory=list)
+    turn_urls: list[str] = field(default_factory=list)
+    turn_secret: str = ""
+    cf_turn_key_id: str = ""
+    cf_turn_token: str = ""
 
     @property
     def secure(self) -> bool:
@@ -40,4 +46,9 @@ class Config:
             port=port,
             events_wait=float(env.get("HTIDP_EVENTS_WAIT") or 25),
             vapid_sub=env.get("HTIDP_VAPID_SUB") or "mailto:operator@htidp.invalid",
+            stun_urls=(env.get("HTIDP_STUN_URLS") or "").split(),
+            turn_urls=(env.get("HTIDP_TURN_URLS") or "").split(),
+            turn_secret=env.get("HTIDP_TURN_SECRET") or "",
+            cf_turn_key_id=env.get("HTIDP_CF_TURN_KEY_ID") or "",
+            cf_turn_token=env.get("HTIDP_CF_TURN_TOKEN") or "",
         )

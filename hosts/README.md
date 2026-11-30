@@ -6,7 +6,7 @@ profile below, so that one conformance suite and one client can start and use an
 
 | host       | language                     | state        |
 |------------|------------------------------|--------------|
-| `python/`  | Python, Starlette, sqlite3   | level 3      |
+| `python/`  | Python, Starlette, sqlite3   | level 4      |
 | `ts/`      | TypeScript, Workers, D1      | level 3      |
 | `go/`      | Go, net/http, modernc SQLite | level 3      |
 
@@ -25,6 +25,23 @@ on `SIGTERM` or `SIGINT`. It writes its log to standard error.
 | `HTIDP_DEV`           | `1` allows `http` URLs and fetches to loopback addresses (00, section 11). Unset in production. |
 | `HTIDP_CLIENT_ORIGIN` | The origin of the client, for CORS on the owner interface. May be a comma list.           |
 | `HTIDP_ACCOUNTS`      | `alice:token1,bob:token2`. Accounts created at start, if missing, with these bearer tokens. |
+
+**Relay servers (level 4).** Optional. A level 4 host reads these for `ice-servers` (40, section
+9); with none set it answers an empty list. The suite starts a host with the first three.
+
+| variable                | meaning                                                                         |
+|-------------------------|---------------------------------------------------------------------------------|
+| `HTIDP_STUN_URLS`       | STUN URLs, separated by spaces, e.g. `stun:turn.example:3478`.                  |
+| `HTIDP_TURN_URLS`       | TURN URLs, separated by spaces, for a server that takes the shared secret.      |
+| `HTIDP_TURN_SECRET`     | That shared secret (coturn's `static-auth-secret`).                             |
+| `HTIDP_CF_TURN_KEY_ID`  | A Cloudflare Realtime TURN key id, with `HTIDP_CF_TURN_TOKEN`, its API token.   |
+| `HTIDP_CF_TURN_TOKEN`   | The token for that key.                                                         |
+
+**Dev clock.** With `HTIDP_DEV=1` a level 4 host answers `POST <base>/dev/clock` with a JSON body
+`{"advance": seconds}`, 0 to 604,800: it moves its own time forward by that much and answers
+`200` with `{"now": "<RFC 3339 time>"}` and `Cache-Control: no-store` (decision 220). Without
+`HTIDP_DEV` the path is `404`. The suite uses it for the 60 seconds of a signal (40, section 6);
+a host without it skips that test.
 
 **Owner.** `GET <base>/` with `Authorization: Bearer <token>` answers that account's owner
 resource (12, section 3), or redirects to it. Without a token, an HTML request gets the sign-in

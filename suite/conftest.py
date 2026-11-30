@@ -56,8 +56,8 @@ class Hosts:
         self.logdir = logdir
         self.started: list[Host] = []
 
-    def start(self, kind: str, label: str, dev: bool = True) -> Host:
-        h = Host(kind, label, dev=dev, logdir=self.logdir)
+    def start(self, kind: str, label: str, dev: bool = True, env: dict | None = None) -> Host:
+        h = Host(kind, label, dev=dev, logdir=self.logdir, env=env)
         self.started.append(h)
         return h.start()
 

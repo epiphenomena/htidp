@@ -105,6 +105,7 @@ class FakePeer:
     def __init__(self):
         self.answers: dict[str, tuple[int, dict, bytes]] = {}
         self.posts: list[tuple[str, bytes]] = []
+        self.headers: list[dict] = []  # of each post, in step with posts
 
     def set(self, path: str, status: int = 200, body=b"", headers: dict | None = None) -> None:
         if isinstance(body, (dict, list)):
@@ -122,6 +123,7 @@ class FakePeer:
                 break
         if scope["method"] == "POST":
             self.posts.append((scope["path"], body))
+            self.headers.append({k.decode().lower(): v.decode() for k, v in scope["headers"]})
         status, headers, content = self.answers.get(scope["path"], (404, {}, b""))
         await send({"type": "http.response.start", "status": status,
                     "headers": [(k.encode(), v.encode()) for k, v in headers.items()]})
