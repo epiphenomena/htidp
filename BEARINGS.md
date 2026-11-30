@@ -7,7 +7,7 @@ home: wally
 zmx: w.htidp
 waiting_on: []
 blocked: []
-next: [step 14b Workers host and keyed-inbox fix in all hosts (running), 14c Go, 15 level 4 client]
+next: [step 14c Go host level 4 (running), 15 level 4 client]
 ---
 ## Upkeep
 - README / CLAUDE.md: when how to build, run or test changes.
@@ -23,7 +23,7 @@ next: [step 14b Workers host and keyed-inbox fix in all hosts (running), 14c Go,
 ### Level 4 calls and data
 - [x] 13 Spec: signal kind, devices, relay credentials, data channel, card replies
 - [x] 14a Python host and level 4 suite
-- [ ] 14b Workers host
+- [x] 14b Workers host
 - [ ] 14c Go host
 - [ ] 15 Client: calls, video, companion mode, the "send your address" form
 
@@ -62,6 +62,7 @@ next: [step 14b Workers host and keyed-inbox fix in all hosts (running), 14c Go,
 ## Inbox
 
 ## Done
+- 2026-11-30 Step 14b: level 4 on the Workers host; keyed hosts post changed (224); suite ts 382/5, go 368/19
 - 2026-11-30 Step 14a: level 4 on the Python host; suite 380 passed, 5 skipped (python); ts and go 366 passed, 19 skipped
 - 2026-11-30 Step 13: level 4 spec (40 calls, 41 data); check.py 339 passed; decisions 189-219
 - 2026-11-30 Step 11a: level 3 on the Python host; suite 364 passed, 3 skipped (python); level 3 tests skip on ts and go
