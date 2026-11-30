@@ -84,7 +84,7 @@ type Fetcher struct {
 }
 
 func newFetcher(dev bool) *Fetcher {
-	f := &Fetcher{dev: dev, agent: "htidp-go/1 (level 1)"}
+	f := &Fetcher{dev: dev, agent: "htidp-go/1 (level 2)"}
 	dialer := &net.Dialer{
 		Timeout: 5 * time.Second,
 		Control: func(network, address string, _ syscall.RawConn) error {
@@ -124,6 +124,24 @@ var errTooLarge = errors.New("the answer is larger than 64 KiB")
 // Do sends one request. body may be nil. A failure to get an answer is an error; any status
 // is an answer.
 func (f *Fetcher) Do(ctx context.Context, method, target string, body any, etag string) (*Answer, error) {
+	return f.Signed(ctx, nil, method, target, body, etag)
+}
+
+// Signer gives the headers that sign one request (20 §9.1).
+type Signer func(method, uri string, body []byte) http.Header
+
+// setSignature puts a signature on req, replacing any from an earlier hop.
+func setSignature(req *http.Request, sign Signer, body []byte) {
+	for _, k := range []string{"Signature", "Signature-Input", "Content-Digest"} {
+		req.Header.Del(k)
+	}
+	for k, v := range sign(req.Method, req.URL.String(), body) {
+		req.Header[k] = v
+	}
+}
+
+// Signed is Do with each hop signed by sign, when sign is not nil.
+func (f *Fetcher) Signed(ctx context.Context, sign Signer, method, target string, body any, etag string) (*Answer, error) {
 	if err := checkURL(target, f.dev, false); err != nil {
 		return nil, err
 	}
@@ -157,6 +175,13 @@ func (f *Fetcher) Do(ctx context.Context, method, target string, body any, etag 
 			}
 			req.Header.Del("Cookie")
 			req.Header.Del("Authorization")
+			if sign != nil {
+				var sent []byte
+				if req.Method == http.MethodPost {
+					sent = payload // 307 and 308 send the body again
+				}
+				setSignature(req, sign, sent)
+			}
 			return nil
 		},
 	}
@@ -176,6 +201,9 @@ func (f *Fetcher) Do(ctx context.Context, method, target string, body any, etag 
 	}
 	if etag != "" {
 		req.Header.Set("If-None-Match", etag)
+	}
+	if sign != nil {
+		setSignature(req, sign, payload)
 	}
 	resp, err := client.Do(req)
 	if err != nil {

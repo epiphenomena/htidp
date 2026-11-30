@@ -26,7 +26,8 @@ func (a *App) ownerRes(acct *Account) *Res {
 	r := &Res{Type: "owner", Title: acct.OwnerName}
 	r.Members.Put("name", acct.OwnerName)
 	r.Links = []Link{{"self", o, ""}, {"card", o + "/card", "Card"}, {"views", o + "/views", "Views"},
-		{"invites", o + "/invites", "Invites"}, {"connections", o + "/connections", "Contacts"}}
+		{"invites", o + "/invites", "Invites"}, {"connections", o + "/connections", "Contacts"},
+		{"keys", o + "/keys", "Keys"}, {"vouches", o + "/vouches", "Vouches"}}
 	r.Actions = []*Action{
 		{Name: "update", Href: o + "/update", Prefill: true, Fields: []*Field{req(text("name", "Your name", 80))}},
 		{Name: "export", Href: o + "/export"},
@@ -198,6 +199,9 @@ func (a *App) connSummary(c *Conn) *Res {
 	}
 	t.Add("fetched", rfc(c.Theirs.Fetched))
 	r.Members.Put("theirs", t)
+	if c.heldKeys() != nil {
+		r.Members.Put("verified", verifiedOf(c))
+	}
 	if len(c.Was) > 0 {
 		r.Members.Put("was", IDs(c.Was))
 	}
@@ -219,7 +223,15 @@ func (a *App) connRes(c *Conn, entries []*Entry, views []*View) *Res {
 	t.Add("note", c.Theirs.Note)
 	t.Add("card", c.Theirs.Card)
 	t.Add("fetched", rfc(c.Theirs.Fetched))
+	keyed := c.heldKeys() != nil
+	if keyed {
+		t.Put("keys", theirsKeys(c))
+	}
 	r.Members.Put("theirs", t)
+	if keyed {
+		r.Members.Put("verified", verifiedOf(c))
+		r.Members.Add("safety-number", a.safetyNumberOf(c))
+	}
 	r.Members.Add("petname", c.Petname)
 	r.Members.Put("view", c.View)
 	r.Members.Put("also", IDs(c.Also))
@@ -247,6 +259,9 @@ func (a *App) connRes(c *Conn, entries []*Entry, views []*View) *Res {
 	r.Actions = append(r.Actions, rename)
 	if !c.ended() && !c.OneSided {
 		r.Actions = append(r.Actions, &Action{Name: "refresh", Href: self + "/refresh"})
+	}
+	if !c.ended() && keyed {
+		r.Actions = append(r.Actions, &Action{Name: "verify", Href: self + "/verify", Fields: verifyFields(c)})
 	}
 	if live {
 		r.Actions = append(r.Actions, &Action{Name: "end", Href: self + "/end"})
@@ -315,6 +330,7 @@ func (a *App) sideRes(c *Conn) *Res {
 	if card != nil {
 		r.Links = append(r.Links, Link{"vcard", self + "/card.vcf", ""})
 	}
+	r.Links = append(r.Links, a.level2(c.Account).sideLinks(c.View, self)...)
 	if hasPeer {
 		r.Actions = append(r.Actions, &Action{Name: "changed", Href: self + "/changed"},
 			&Action{Name: "moved", Href: self + "/moved", Fields: []*Field{req(urlField("side", "New URL of the other side"))}})

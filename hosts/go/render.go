@@ -79,6 +79,10 @@ var memberLabels = map[string]string{
 	"peer": "Peer", "expires": "Open until", "url": "Invite URL", "review": "Review", "uses-left": "Uses left",
 	"property": "Property", "value": "Value", "label": "Label", "entries": "Entries", "status": "Status",
 	"title": "Title", "detail": "Detail", "field": "Field", "peer-status": "Their host answered",
+	"jws": "Key set", "seq": "Sequence", "root-kid": "Root key", "host-key": "Host key", "host-kid": "Host key id",
+	"verified": "Verified", "safety-number": "Safety number", "org": "Organization", "role": "Role",
+	"until": "Until", "chain": "Chain", "views": "Views", "vouches": "Vouches", "keys": "Keys",
+	"conflict": "Conflicting key set", "offered": "Offered key set",
 }
 
 func labelOf(name string) string {
@@ -220,6 +224,7 @@ var actionLabels = map[string]string{
 	"accept": "Accept", "approve": "Approve", "share": "Save", "rename": "Rename", "refresh": "Fetch their card now",
 	"end": "End this connection", "forward": "Forward", "export": "Download a copy", "import": "Import",
 	"connect": "Connect", "leave-card": "Send", "changed": "Tell this side it changed", "moved": "Moved",
+	"verify": "Save", "publish": "Publish", "add": "Add",
 }
 
 func writeForm(b *strings.Builder, a *Action, members Obj) {

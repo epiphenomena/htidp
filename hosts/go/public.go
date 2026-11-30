@@ -76,7 +76,11 @@ func (a *App) connect(q *Q, i *Invite, dead bool) {
 		q.post()
 		return
 	}
-	f, ok := q.body(maxBody, false)
+	raw, ok := q.readRaw(maxBody)
+	if !ok {
+		return
+	}
+	f, ok := q.parse(raw)
 	if !ok {
 		return
 	}
@@ -93,6 +97,11 @@ func (a *App) connect(q *Q, i *Invite, dead bool) {
 	}
 	if dead {
 		q.problem(410, "This invite is spent, expired or revoked.")
+		return
+	}
+	// 20 §8.2: 422 for a keys field that fails, then 401 for a connect it does not sign.
+	theirKeys, ok := a.connectKeys(q, f, raw, a.inviteURL(i.Secret)+"/connect")
+	if !ok {
 		return
 	}
 	if side != "" && !f.has("side") {
@@ -116,7 +125,10 @@ func (a *App) connect(q *Q, i *Invite, dead bool) {
 	c := &Conn{Account: i.Account, ID: a.st.newID(i.Account), Secret: secret(), State: state, Name: i.Name,
 		View: i.View, Also: []string{}, Except: []string{}, Created: now(), Invite: i.ID, Peer: side,
 		Theirs: Theirs{Name: name, Note: note}}
-	c.Shown = hashOf(a.sideJSON(c))
+	if theirKeys != nil {
+		hold(c, theirKeys)
+	}
+	c.Shown = a.sideShown(c)
 	a.st.putConn(c)
 	// The first check waits 2 s: Bob's host cannot show the peer before it has read this answer,
 	// and a check made at once would only find no peer and wait for the next try.
@@ -213,8 +225,10 @@ func (a *App) sidePath(q *Q, sec string, rest []string) {
 		q.problem(404, "No such resource.")
 		return
 	}
+	level2 := sub == "keys" || sub == "vouches"
 	if c.Forward != "" {
-		if sub != "" {
+		// 20 §8.1: keys and vouches answer as the side does; the new side's links lead on.
+		if sub != "" && !level2 {
 			q.problem(404, "This side has moved.")
 			return
 		}
@@ -239,6 +253,8 @@ func (a *App) sidePath(q *Q, sec string, rest []string) {
 		}
 		q.w.Header().Set("Cache-Control", "private, max-age=3600")
 		res := a.sideRes(c)
+		q.salt = a.level2(c.Account).marker(c.View)
+		q.sign = a.responseSigner(c.Account, self)
 		var vc []byte
 		if card := res.Members.getCard(); card != nil {
 			vc = vcard(card, c.Name)
@@ -255,40 +271,76 @@ func (a *App) sidePath(q *Q, sec string, rest []string) {
 		q.w.Header().Set("Cache-Control", "private, max-age=3600")
 		q.w.Header().Set("Content-Disposition", `attachment; filename="`+vcardName(c.Name)+`"`)
 		q.raw(200, vcard(a.sideCard(c), c.Name), "text/vcard; charset=utf-8")
-	case "changed":
-		if !hasPeer {
+	case "keys", "vouches":
+		l2 := a.level2(c.Account)
+		href := ""
+		for _, l := range l2.sideLinks(c.View, self) {
+			if l.Rel == sub {
+				href = l.Href
+			}
+		}
+		if href == "" {
+			q.problem(404, "No such resource.")
+			return
+		}
+		if !q.get() {
+			return
+		}
+		q.w.Header().Set("Cache-Control", "private, max-age=3600")
+		q.salt = l2.marker(c.View)
+		q.sign = a.responseSigner(c.Account, href)
+		if sub == "keys" {
+			q.show(l2.keysRes(self))
+		} else {
+			q.show(l2.vouchesRes(c.View, self))
+		}
+	case "changed", "end", "moved":
+		if sub != "end" && !hasPeer {
 			q.problem(404, "No such resource.")
 			return
 		}
 		if !q.post() {
 			return
 		}
-		if _, ok := q.body(maxBody, true); !ok {
+		// 413 before 401: the digest needs the body (20 §9.3).
+		raw, ok := q.readRaw(maxBody)
+		if !ok {
 			return
 		}
-		a.fetchSoon(c)
-		q.none(self)
-	case "end":
-		if !q.post() {
+		movedTo := ""
+		if sub == "moved" {
+			if b, err := parseBody(q.r, raw); err == nil {
+				if s, ok := b.fields().raw("side"); ok {
+					movedTo, _ = s.(string)
+					movedTo = strings.TrimSpace(movedTo)
+				}
+			}
+		}
+		if why := a.checkSigned(c, http.MethodPost, self+"/"+sub, q.r.Header, raw, movedTo); why != "" {
+			q.problemWith(401, "Sign this request with your host key ("+why+").", problemOpts{signature: true})
 			return
 		}
-		if _, ok := q.body(maxBody, true); !ok {
+		if c = a.st.connBySecret(sec); c == nil || c.ended() || c.Forward != "" {
+			q.problem(410, "This connection has ended.")
 			return
 		}
-		c.Theirs.State = "ended"
-		a.endMine(c, false)
-		q.none(self)
-	case "moved":
-		if !hasPeer {
-			q.problem(404, "No such resource.")
-			return
+		switch sub {
+		case "changed":
+			a.fetchSoon(c)
+			q.none(self)
+		case "end":
+			c.Theirs.State = "ended"
+			a.endMine(c, false)
+			q.none(self)
+		case "moved":
+			f, ok := q.parse(raw)
+			if !ok {
+				return
+			}
+			locked = false
+			a.mu.Unlock()
+			a.movedReceive(q, c, f)
 		}
-		if !q.post() {
-			return
-		}
-		locked = false
-		a.mu.Unlock()
-		a.movedReceive(q, c)
 	default:
 		q.problem(404, "No such resource.")
 	}

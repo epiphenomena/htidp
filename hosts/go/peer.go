@@ -5,6 +5,7 @@ import (
 	"log"
 	"net/http"
 	"net/url"
+	"strings"
 	"time"
 )
 
@@ -25,6 +26,9 @@ func parseSide(body []byte) *sideDoc {
 		return nil
 	}
 	d := &sideDoc{hrefs: hrefsOf(m)}
+	if k := keysLink(body); k != "" {
+		d.hrefs["keys"] = k // 20 §8.1: a link, kept with the action hrefs
+	}
 	d.state, _ = m["state"].(string)
 	d.name, _ = m["name"].(string)
 	d.peer, _ = m["peer"].(string)
@@ -154,7 +158,7 @@ func (a *App) touched(acct string) {
 		if c.ended() || c.Forward != "" || c.Peer == "" || c.OneSided {
 			continue
 		}
-		h := hashOf(a.sideJSON(c))
+		h := a.sideShown(c)
 		if h == c.Shown {
 			continue
 		}
@@ -176,6 +180,7 @@ func (a *App) accept(q *Q) {
 		return
 	}
 	invite, _ := f.Text("invite", 2048, true)
+	invite, _, _ = strings.Cut(invite, "#") // 20 §10.3: #k= is for the client, never sent
 	if invite != "" && !f.has("invite") {
 		if err := checkURL(invite, a.dev, true); err != nil {
 			f.fail("invite", "Not a URL that may be fetched: "+err.Error()+".")
@@ -190,6 +195,8 @@ func (a *App) accept(q *Q) {
 		f.fail("view", "No such view.")
 	}
 	owner := a.fresh(q)
+	sign := a.signer(acct)
+	mine := a.st.ownerKeys(acct)
 	a.mu.Unlock()
 	if errs := f.Errs(); len(errs) > 0 {
 		q.invalid(errs)
@@ -199,7 +206,7 @@ func (a *App) accept(q *Q) {
 		name = owner.OwnerName
 	}
 	ctx := a.ctx
-	ans, err := a.f.Do(ctx, http.MethodGet, invite, nil, "")
+	ans, err := a.f.Signed(ctx, sign, http.MethodGet, invite, nil, "")
 	if err != nil {
 		q.problem(502, "The invite could not be fetched: "+err.Error()+".")
 		return
@@ -231,12 +238,15 @@ func (a *App) accept(q *Q) {
 	if note != "" {
 		body["note"] = note
 	}
+	if mine != nil {
+		body["keys"] = mine.JWS // 20 §8.2
+	}
 	var res *Answer
 	for try := 0; try < 3; try++ {
 		if try > 0 {
 			time.Sleep(time.Duration(try) * time.Second)
 		}
-		res, err = a.f.Do(ctx, http.MethodPost, connectHref, body, "")
+		res, err = a.f.Signed(ctx, sign, http.MethodPost, connectHref, body, "")
 		if err == nil && res.Status < 500 {
 			break
 		}
@@ -263,6 +273,21 @@ func (a *App) accept(q *Q) {
 			peer = ""
 		}
 	}
+	var sideBody []byte
+	defer func() {
+		if sideBody == nil {
+			return
+		}
+		// After the lock is let go: the inviter's key set (20 §8.2), then the answer.
+		a.afterSide200(acct, c.ID, sideBody)
+		a.locked(func() {
+			if c := a.st.connAny(acct, c.ID); c != nil {
+				q.created(a.connRes(c, a.st.entries(acct), a.st.views(acct)), "")
+			} else {
+				q.problem(502, "The connection ended while it was being made.")
+			}
+		})
+	}()
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	if peer == "" {
@@ -285,14 +310,19 @@ func (a *App) accept(q *Q) {
 	c.Peer = peer
 	c.Hidden = false
 	next := now() + 1
-	if d := parseSide(res.Body); d != nil {
+	d := parseSide(res.Body)
+	if d != nil {
 		a.applyDoc(c, &Answer{Header: res.Header}, d)
 		next = a.nextFetch(c)
 	}
-	c.Shown = hashOf(a.sideJSON(c))
+	c.Shown = a.sideShown(c)
 	a.st.putConn(c)
 	if !c.ended() {
 		a.scheduleFetch(c, next)
+	}
+	if d != nil {
+		sideBody = res.Body // answered by the deferred function, after the keys are read
+		return
 	}
 	q.created(a.connRes(c, a.st.entries(acct), a.st.views(acct)), "")
 }
@@ -321,8 +351,26 @@ func (a *App) refresh(q *Q, id string) {
 		return
 	}
 	peer, etag := c.Peer, c.ETag
+	sign := a.signer(acct)
 	a.mu.Unlock()
-	ans, err := a.f.Do(a.ctx, http.MethodGet, peer, nil, etag)
+	ans, err := a.f.Signed(a.ctx, sign, http.MethodGet, peer, nil, etag)
+	if err == nil && ans.Status == 200 && !a.answerSigned(acct, id, ans) {
+		err = errUnsigned
+	}
+	var after func()
+	defer func() {
+		if after == nil {
+			return
+		}
+		after()
+		a.locked(func() {
+			if c := a.st.conn(acct, id); c != nil {
+				q.changed(a.connRes(c, a.st.entries(acct), a.st.views(acct)), "")
+			} else {
+				q.problem(404, "No such connection.")
+			}
+		})
+	}()
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	c = a.st.conn(acct, id)
@@ -331,7 +379,16 @@ func (a *App) refresh(q *Q, id string) {
 		return
 	}
 	oldPeer := c.Peer
-	switch a.applyFetch(c, ans, err) {
+	outcome := a.applyFetch(c, ans, err)
+	if outcome == "ok" {
+		// 20 §8.1, and 12 refresh: their side may be as it was while their key set is not.
+		if ans.Status == 200 {
+			after = func() { a.afterSide200(acct, id, ans.Body) }
+		} else if href := c.Hrefs["keys"]; href != "" {
+			after = func() { a.fetchKeys(acct, id, href) }
+		}
+	}
+	switch outcome {
 	case "gone":
 		c.Theirs.State = "ended"
 		a.endMine(c, false)
@@ -353,15 +410,20 @@ func (a *App) refresh(q *Q, id string) {
 		q.problemWith(502, "Their side could not be fetched.", o)
 		return
 	}
+	if after != nil {
+		return // answered by the deferred function, after the keys are read
+	}
 	q.changed(a.connRes(c, a.st.entries(acct), a.st.views(acct)), "")
 }
 
+type unsignedError struct{}
+
+func (unsignedError) Error() string { return "their side is not signed by a host key of their key set" }
+
+var errUnsigned error = unsignedError{}
+
 // movedReceive is 10 §7, at the receiver. Called without the lock.
-func (a *App) movedReceive(q *Q, c *Conn) {
-	f, ok := q.body(maxBody, false)
-	if !ok {
-		return
-	}
+func (a *App) movedReceive(q *Q, c *Conn, f *Fields) {
 	side, _ := f.Text("side", 2048, true)
 	if side != "" && !f.has("side") {
 		if err := checkURL(side, a.dev, true); err != nil {
@@ -377,16 +439,31 @@ func (a *App) movedReceive(q *Q, c *Conn) {
 		q.none(self)
 		return
 	}
-	ans, err := a.f.Do(a.ctx, http.MethodGet, side, nil, "")
 	a.mu.Lock()
-	defer a.mu.Unlock()
-	c = a.st.connBySecret(c.Secret)
+	sign := a.signer(c.Account)
+	a.mu.Unlock()
+	acct, id := c.Account, c.ID
+	ans, err := a.f.Signed(a.ctx, sign, http.MethodGet, side, nil, "")
 	var d *sideDoc
 	if err == nil && ans.Status == 200 {
 		d = parseSide(ans.Body)
 	}
+	a.mu.Lock()
+	c = a.st.connBySecret(c.Secret)
 	if c == nil || c.ended() || c.Forward != "" || d == nil || !a.mine(c, d.peer) {
+		a.mu.Unlock()
 		q.problem(409, "The new side does not name this side as its peer.")
+		return
+	}
+	a.mu.Unlock()
+	if !a.answerSigned(acct, id, ans) {
+		q.problem(409, "The new side is not signed by a host key of their key set.")
+		return
+	}
+	a.mu.Lock()
+	if c = a.st.connBySecret(c.Secret); c == nil || c.ended() || c.Forward != "" {
+		a.mu.Unlock()
+		q.problem(410, "This connection has ended.")
 		return
 	}
 	c.Peer = side
@@ -395,7 +472,9 @@ func (a *App) movedReceive(q *Q, c *Conn) {
 	a.st.deleteJobs("check", c.Account, c.ID)
 	a.st.putConn(c)
 	a.scheduleFetch(c, a.nextFetch(c))
-	a.touched(c.Account)
+	a.mu.Unlock()
+	a.afterSide200(acct, id, ans.Body)
+	a.locked(func() { a.touched(acct) })
 	q.none(self)
 }
 
@@ -486,11 +565,24 @@ var checkGapsDev = []int64{1, 1, 2, 3, 5, 10, 20, 30, 60}
 func (a *App) jobCheck(j *Job) {
 	a.mu.Lock()
 	c := a.live(j)
+	var sign Signer
+	if c != nil {
+		sign = a.signer(c.Account)
+	}
 	a.mu.Unlock()
 	if c == nil {
 		return
 	}
-	ans, err := a.f.Do(a.ctx, http.MethodGet, c.Peer, nil, "")
+	ans, err := a.f.Signed(a.ctx, sign, http.MethodGet, c.Peer, nil, "")
+	if err == nil && ans.Status == 200 && !a.answerSigned(j.Account, j.Conn, ans) {
+		err = errUnsigned // 20 §9.4: a failed fetch
+	}
+	var after []byte
+	defer func() {
+		if after != nil {
+			a.afterSide200(j.Account, j.Conn, after)
+		}
+	}()
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	if c = a.live(j); c == nil {
@@ -513,6 +605,7 @@ func (a *App) jobCheck(j *Job) {
 			a.st.deleteJob(j.ID)
 			a.st.putConn(c)
 			a.scheduleFetch(c, a.nextFetch(c))
+			after = ans.Body
 			if c.Peer != oldPeer {
 				a.touched(c.Account)
 			}
@@ -538,11 +631,24 @@ func (a *App) jobCheck(j *Job) {
 func (a *App) jobFetch(j *Job) {
 	a.mu.Lock()
 	c := a.live(j)
+	var sign Signer
+	if c != nil {
+		sign = a.signer(c.Account)
+	}
 	a.mu.Unlock()
 	if c == nil {
 		return
 	}
-	ans, err := a.f.Do(a.ctx, http.MethodGet, c.Peer, nil, c.ETag)
+	ans, err := a.f.Signed(a.ctx, sign, http.MethodGet, c.Peer, nil, c.ETag)
+	if err == nil && ans.Status == 200 && !a.answerSigned(j.Account, j.Conn, ans) {
+		err = errUnsigned // 20 §9.4: a failed fetch
+	}
+	var after []byte
+	defer func() {
+		if after != nil {
+			a.afterSide200(j.Account, j.Conn, after)
+		}
+	}()
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	if c = a.live(j); c == nil {
@@ -554,6 +660,9 @@ func (a *App) jobFetch(j *Job) {
 		c.Theirs.State = "ended"
 		a.endMine(c, false)
 	case "ok":
+		if ans.Status == 200 {
+			after = ans.Body
+		}
 		a.st.putConn(c)
 		a.scheduleFetch(c, a.nextFetch(c))
 		if c.Peer != oldPeer {
@@ -573,8 +682,8 @@ func (a *App) jobFetch(j *Job) {
 }
 
 // learnHref GETs their side for the href of one of its actions.
-func (a *App) learnHref(peer, action string) string {
-	ans, err := a.f.Do(a.ctx, http.MethodGet, peer, nil, "")
+func (a *App) learnHref(sign Signer, acct, id, peer, action string) string {
+	ans, err := a.f.Signed(a.ctx, sign, http.MethodGet, peer, nil, "")
 	if err != nil || ans.Status != 200 {
 		return ""
 	}
@@ -582,14 +691,19 @@ func (a *App) learnHref(peer, action string) string {
 	if json.Unmarshal(ans.Body, &m) != nil || m["type"] != "connection" {
 		return ""
 	}
+	a.afterSide200(acct, id, ans.Body)
 	return hrefsOf(m)[action]
 }
 
-// post sends an action with no fields, or with body, learning its href when needed; a 404
-// sends it once more to the href a fresh GET shows (10 §7).
-func (a *App) postAction(peer, href, action string, body any) (*Answer, error) {
+// post sends an action with no fields, or with body, signed, learning its href when needed. A
+// 404 (10 §7), or a 401 that asks for a signature their keys can check (20 §9.3), sends it once
+// more to the href a fresh GET shows, after their keys are read again.
+func (a *App) postAction(acct, id, peer, href, action string, body any) (*Answer, error) {
+	a.mu.Lock()
+	sign := a.signer(acct)
+	a.mu.Unlock()
 	if href == "" {
-		href = a.learnHref(peer, action)
+		href = a.learnHref(sign, acct, id, peer, action)
 	}
 	if href == "" {
 		return nil, errNoHref
@@ -597,10 +711,10 @@ func (a *App) postAction(peer, href, action string, body any) (*Answer, error) {
 	if body == nil {
 		body = map[string]any{}
 	}
-	ans, err := a.f.Do(a.ctx, http.MethodPost, href, body, "")
-	if err == nil && ans.Status == 404 {
-		if h := a.learnHref(peer, action); h != "" && h != href {
-			return a.f.Do(a.ctx, http.MethodPost, h, body, "")
+	ans, err := a.f.Signed(a.ctx, sign, http.MethodPost, href, body, "")
+	if err == nil && (ans.Status == 401 || ans.Status == 404) {
+		if h := a.learnHref(sign, acct, id, peer, action); h != "" && (h != href || ans.Status == 401) {
+			return a.f.Signed(a.ctx, sign, http.MethodPost, h, body, "")
 		}
 	}
 	return ans, err
@@ -627,13 +741,13 @@ func (a *App) jobChanged(j *Job) {
 	if href == "" {
 		href = j.Body
 	}
-	a.postAction(c.Peer, href, "changed", nil)
+	a.postAction(c.Account, c.ID, c.Peer, href, "changed", nil)
 }
 
 // jobEnd posts end, trying up to 3 times over an hour (10 §6). It needs no connection: the
 // owner may have removed it already.
 func (a *App) jobEnd(j *Job) {
-	ans, err := a.postAction(j.Target, j.Body, "end", nil)
+	ans, err := a.postAction(j.Account, j.Conn, j.Target, j.Body, "end", nil)
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	if err == nil && (ans.Status < 300 || ans.Status == 404 || ans.Status == 410) {
@@ -659,7 +773,7 @@ func (a *App) jobMoved(j *Job) {
 	if c == nil {
 		return
 	}
-	ans, err := a.postAction(c.Peer, c.Hrefs["moved"], "moved", map[string]any{"side": a.sideURL(c.Secret)})
+	ans, err := a.postAction(c.Account, c.ID, c.Peer, c.Hrefs["moved"], "moved", map[string]any{"side": a.sideURL(c.Secret)})
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	if c = a.live(j); c == nil {

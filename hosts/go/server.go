@@ -40,6 +40,8 @@ type Q struct {
 	form Form
 	acct *Account
 	nav  []Nav
+	salt string                   // joins the body in the ETag: what a side follows but does not show
+	sign func([]byte) http.Header // signs a 200 JSON answer (20 §9.4)
 }
 
 type statusWriter struct {
@@ -169,11 +171,19 @@ func (q *Q) resource(res *Res, vc []byte, filename string) {
 // raw writes a 200 body with its ETag, or 304 when If-None-Match names it.
 func (q *Q) raw(status int, body []byte, ctype string) {
 	tag := etagOf(body)
+	if q.salt != "" {
+		tag = etagOf(append(append([]byte{}, body...), q.salt...))
+	}
 	h := q.w.Header()
 	h.Set("ETag", tag)
 	if status == 200 && etagMatch(q.r.Header.Get("If-None-Match"), tag) {
 		q.w.WriteHeader(304)
 		return
+	}
+	if status == 200 && ctype == "application/json" && q.sign != nil {
+		for k, v := range q.sign(body) {
+			h[k] = v
+		}
 	}
 	h.Set("Content-Type", ctype)
 	h.Set("Content-Length", strconv.Itoa(len(body)))
@@ -240,6 +250,7 @@ func (q *Q) none(htmlLoc string) {
 type problemOpts struct {
 	errs       []FieldError
 	peerStatus int
+	signature  bool // a 401 that asks for a signed request (20 §9.3), not a sign-in
 }
 
 func (q *Q) problem(status int, detail string) { q.problemWith(status, detail, problemOpts{}) }
@@ -254,7 +265,10 @@ func (q *Q) problemWith(status int, detail string, o problemOpts) {
 	title := http.StatusText(status)
 	h := q.w.Header()
 	h.Del("ETag")
-	if status == 401 && q.form == JSON {
+	if o.signature {
+		h.Set("WWW-Authenticate", "Signature")
+		h.Set("Accept-Signature", `htidp=("@method" "@target-uri" "content-digest");keyid`)
+	} else if status == 401 && q.form == JSON {
 		h.Set("WWW-Authenticate", `Bearer realm="htidp"`)
 	}
 	var body []byte
@@ -273,7 +287,7 @@ func (q *Q) problemWith(status int, detail string, o problemOpts) {
 		}
 		body, _ = json.Marshal(p)
 		h.Set("Content-Type", "application/problem+json")
-	} else if status == 401 {
+	} else if status == 401 && !o.signature {
 		body = signInPage(q.a.base)
 		h.Set("Content-Type", "text/html; charset=utf-8")
 	} else {
@@ -322,6 +336,28 @@ func (q *Q) body(limit int64, noFields bool) (*Fields, bool) {
 		return (&Body{vals: map[string]any{}}).fields(), true
 	}
 	b, err := readBody(q.r, limit)
+	if err != nil {
+		be := err.(*bodyError)
+		q.problem(be.status, be.detail)
+		return nil, false
+	}
+	return b.fields(), true
+}
+
+// readRaw reads the body's bytes, answering 413 or 400 when it cannot.
+func (q *Q) readRaw(limit int64) ([]byte, bool) {
+	raw, err := readRaw(q.r, limit)
+	if err != nil {
+		be := err.(*bodyError)
+		q.problem(be.status, be.detail)
+		return nil, false
+	}
+	return raw, true
+}
+
+// parse reads fields from a body read by readRaw.
+func (q *Q) parse(raw []byte) (*Fields, bool) {
+	b, err := parseBody(q.r, raw)
 	if err != nil {
 		be := err.(*bodyError)
 		q.problem(be.status, be.detail)

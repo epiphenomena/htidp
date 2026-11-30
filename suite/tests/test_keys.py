@@ -321,6 +321,8 @@ def test_keyed_move(three, people, visitor, run):
         keyed.owner_keys(c)  # skips on a level 1 host
     a_o, b_o = keyed.keyed(alice), keyed.keyed(bob)
     p = flows.connect_pair(alice, bob, "kmove")
+    # The move below changes the peer Bob's side names; Alice's check must pass first (10 §3 step 5).
+    flows.wait_checked(alice, p.a)
     keyed.wait_theirs_keys(alice, p.a, lambda k: True)
     keyed.wait_theirs_keys(bob, p.b, lambda k: True)
     alice.act(alice.refetch(p.a), "verify", {"verified": "safety-number", "root-kid": b_o.person.kid})

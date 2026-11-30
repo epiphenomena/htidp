@@ -26,7 +26,13 @@ CREATE TABLE IF NOT EXISTS conns (account TEXT, id TEXT, secret TEXT UNIQUE, seq
 CREATE TABLE IF NOT EXISTS gone (secret TEXT PRIMARY KEY);
 CREATE TABLE IF NOT EXISTS jobs (id INTEGER PRIMARY KEY AUTOINCREMENT, kind TEXT, account TEXT, conn TEXT, target TEXT,
   body TEXT, due INTEGER, tries INTEGER, until_ INTEGER);
+CREATE TABLE IF NOT EXISTS account_keys (account TEXT PRIMARY KEY, seed TEXT NOT NULL, key TEXT NOT NULL, jws TEXT);
+CREATE TABLE IF NOT EXISTS vouches (account TEXT, id TEXT, pos INTEGER, chain TEXT, views TEXT, PRIMARY KEY (account, id));
 `
+
+// Level 2 came after level 1 databases were made: the two tables above are added to an older
+// file by CREATE TABLE IF NOT EXISTS, and a connection's level 2 fields are optional members of
+// its JSON, so an older file opens as it is.
 
 type Store struct {
 	db *sql.DB
@@ -324,7 +330,20 @@ type Conn struct {
 	MaxAge   int64             `json:"max_age,omitempty"`  // seconds
 	Failures int               `json:"failures,omitempty"` // fetches failed in a row
 	Shown    string            `json:"shown,omitempty"`    // hash of my side's JSON when the peer was last told
-	Hrefs    map[string]string `json:"hrefs,omitempty"`    // their side's action URLs, as last fetched
+	Hrefs    map[string]string `json:"hrefs,omitempty"`    // their side's action URLs and keys link, as last fetched
+
+	PeerKeys    *PeerKeys `json:"peer_keys,omitempty"`    // their key set as held (20 §8.3)
+	Verified    string    `json:"verified,omitempty"`     // no, safety-number, in-person
+	KeysFetched int64     `json:"keys_fetched,omitempty"` // when their keys were last read, for the gap of 20 §9.2
+}
+
+// PeerKeys is a peer's key set as held, with a conflict or a new root on offer (20 §8.3).
+type PeerKeys struct {
+	JWS      string `json:"jws,omitempty"`
+	Conflict string `json:"conflict,omitempty"`
+	Offered  string `json:"offered,omitempty"`
+	Href     string `json:"href,omitempty"`
+	ETag     string `json:"etag,omitempty"`
 }
 
 type Theirs struct {

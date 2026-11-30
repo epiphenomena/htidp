@@ -87,6 +87,15 @@ const maxBody = 64 << 10
 
 // readBody reads the body. limit is the largest size allowed.
 func readBody(r *http.Request, limit int64) (*Body, error) {
+	raw, err := readRaw(r, limit)
+	if err != nil {
+		return nil, err
+	}
+	return parseBody(r, raw)
+}
+
+// readRaw reads the bytes of a body: a signed request is checked against them (20 §9.3).
+func readRaw(r *http.Request, limit int64) ([]byte, error) {
 	raw, err := io.ReadAll(io.LimitReader(r.Body, limit+1))
 	if err != nil {
 		return nil, &bodyError{400, "The body could not be read."}
@@ -94,6 +103,10 @@ func readBody(r *http.Request, limit int64) (*Body, error) {
 	if int64(len(raw)) > limit {
 		return nil, &bodyError{413, "The body is too large."}
 	}
+	return raw, nil
+}
+
+func parseBody(r *http.Request, raw []byte) (*Body, error) {
 	b := &Body{vals: map[string]any{}, lists: map[string]bool{}, repeats: map[string]int{}}
 	if len(bytes.TrimSpace(raw)) == 0 {
 		return b, nil

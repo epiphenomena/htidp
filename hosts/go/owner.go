@@ -53,6 +53,12 @@ func (a *App) ownerPath(q *Q, name string, rest []string) {
 		case "connections":
 			a.connsPath(q, rest[1:])
 			return
+		case "keys":
+			a.keysPath(q, rest[1:])
+			return
+		case "vouches":
+			a.vouchesPath(q, rest[1:])
+			return
 		}
 		q.problem(404, "No such resource.")
 	})
@@ -388,6 +394,12 @@ func (a *App) viewsPath(q *Q, rest []string) {
 			}
 		}
 		a.st.deleteView(acct, v.ID)
+		for _, vo := range a.st.vouches(acct) {
+			if contains(vo.Views, v.ID) {
+				vo.Views = without(vo.Views, v.ID)
+				a.st.putVouch(acct, vo)
+			}
+		}
 		q.none(list)
 	default:
 		q.problem(404, "No such resource.")
@@ -498,12 +510,16 @@ func (a *App) connsPath(q *Q, rest []string) {
 	}
 	action := rest[1]
 	switch action {
-	case "approve", "share", "rename", "end", "remove", "forward":
+	case "approve", "share", "rename", "end", "remove", "forward", "verify":
 	default:
 		q.problem(404, "No such resource.")
 		return
 	}
 	if !q.post() {
+		return
+	}
+	if action == "verify" {
+		a.verifyConn(q, c)
 		return
 	}
 	noFields := action == "approve" || action == "end" || action == "remove"
@@ -606,6 +622,9 @@ func (a *App) endMine(c *Conn, tell bool) {
 
 func (a *App) exportDump(acct *Account) Obj {
 	d := Obj{{"type", "export"}, {"exported", rfc(now())}, {"name", acct.OwnerName}}
+	if ks := a.st.ownerKeys(acct.Name); ks != nil {
+		d.Put("keys", ks.JWS)
+	}
 	ents := []Obj{}
 	for _, e := range a.st.entries(acct.Name) {
 		o := Obj{{"id", e.ID}, {"property", e.Property}, {"value", e.jsonValue()}}
@@ -643,10 +662,24 @@ func (a *App) exportDump(acct *Account) Obj {
 		t.Add("note", c.Theirs.Note)
 		t.Add("card", c.Theirs.Card)
 		t.Add("fetched", rfc(c.Theirs.Fetched))
+		keys := theirsKeys(c)
+		if keys != nil {
+			t.Put("keys", keys)
+		}
 		o.Put("theirs", t)
+		if keys != nil {
+			o.Put("verified", verifiedOf(c))
+		}
 		conns = append(conns, o)
 	}
 	d.Put("connections", conns)
+	if vs := a.st.vouches(acct.Name); len(vs) > 0 {
+		out := []Obj{}
+		for _, v := range vs {
+			out = append(out, Obj{{"id", v.ID}, {"chain", IDs(v.Chain)}, {"views", IDs(v.Views)}})
+		}
+		d.Put("vouches", out)
+	}
 	return d
 }
 
@@ -719,6 +752,28 @@ func (a *App) importDump(q *Q) {
 		v.Entries = mapList(v.Entries)
 		a.st.putView(acct, v)
 	}
+	if d.keys != nil {
+		// 12 §8: a key set already published here stays when it is the dump's root with a
+		// higher seq; otherwise the dump's is served at once.
+		held := a.st.ownerKeys(acct)
+		if !(held != nil && held.RootText == d.keys.RootText && held.Seq > d.keys.Seq) {
+			a.st.setOwnerJWS(acct, d.keys.JWS)
+		}
+	}
+	for _, v := range a.st.vouches(acct) {
+		a.st.deleteVouch(acct, v.ID)
+	}
+	for i, v := range d.vouches {
+		if a.st.claimID(acct, v.ID) {
+			ids[v.ID] = v.ID
+		} else {
+			ids[v.ID] = a.st.newVouchID(acct)
+		}
+		v.ID = ids[v.ID]
+		v.Pos = i + 1
+		v.Views = mapList(v.Views)
+		a.st.putVouch(acct, v)
+	}
 	for _, c := range d.conns {
 		c.Account = acct
 		c.ID = claim(c.ID)
@@ -728,7 +783,7 @@ func (a *App) importDump(q *Q) {
 		c.Secret = secret()
 		c.Checked = true
 		a.st.putConn(c)
-		c.Shown = hashOf(a.sideJSON(c))
+		c.Shown = a.sideShown(c)
 		a.st.putConn(c)
 		if c.Peer != "" && !c.OneSided {
 			a.addJob(&Job{Kind: "moved", Account: acct, Conn: c.ID, Due: now(), Until: now() + 7*86400})
@@ -743,6 +798,8 @@ type dump struct {
 	entries []*Entry
 	views   []*View
 	conns   []*Conn
+	keys    *KeySet
+	vouches []*Vouch
 }
 
 // parseDump checks an export dump (schemas/export.json). It gives the dump, or nil and why.
@@ -899,8 +956,85 @@ func parseDump(v any, dev bool) (*dump, string) {
 			if t, ok := parseRFC(str(th, "fetched")); ok {
 				c.Theirs.Fetched = t
 			}
+			// Level 2 (12 §8): the key sets held of the peer, each checked as on the wire.
+			if raw, present := th["keys"]; present {
+				held, ok := raw.(map[string]any)
+				if !ok || str(held, "jws") == "" {
+					return nil, "connection " + c.ID + ": theirs.keys holds a jws"
+				}
+				for _, name := range []string{"jws", "conflict", "offered"} {
+					if v, present := held[name]; present {
+						if _, err := readKeySet(v); err != nil {
+							return nil, "connection " + c.ID + ": theirs.keys." + name + ": the key set fails 20, section 7.3: " + refusedReason(err)
+						}
+					}
+				}
+				verified := "no"
+				if v, present := o["verified"]; present {
+					verified, _ = v.(string)
+				}
+				if !verifiedValue(verified) {
+					return nil, "connection " + c.ID + ": verified is no, safety-number or in-person"
+				}
+				c.PeerKeys = &PeerKeys{JWS: str(held, "jws"), Conflict: str(held, "conflict"), Offered: str(held, "offered")}
+				c.Verified = verified
+			}
 		}
 		d.conns = append(d.conns, c)
+	}
+	// The owner's key set, and the vouches, each checked as add does.
+	var mine *KeySet
+	if raw, present := m["keys"]; present {
+		ks, err := readKeySet(raw)
+		if err != nil {
+			return nil, "keys: the key set fails 20, section 7.3: " + refusedReason(err)
+		}
+		mine = ks
+		d.keys = ks
+	}
+	if raw, present := m["vouches"]; present {
+		list, ok := raw.([]any)
+		if !ok || len(list) > mostVouches {
+			return nil, "vouches: a list of at most 8"
+		}
+		seenV := map[string]bool{}
+		for _, it := range list {
+			o, ok := it.(map[string]any)
+			id := ""
+			if ok {
+				id, ok = o["id"].(string)
+			}
+			if !ok || seenV[id] {
+				return nil, "a vouch without a unique id"
+			}
+			seenV[id] = true
+			if mine == nil {
+				return nil, "vouch " + id + ": a vouch needs the dump's keys"
+			}
+			if _, err := vouchShape(o["chain"], mine.RootKid); err != nil {
+				return nil, "vouch " + id + ": the chain fails 21, section 4.3: " + refusedReason(err)
+			}
+			vids, ok := strs(o, "views")
+			if _, present := o["views"]; !present {
+				ok = false
+			}
+			for _, x := range vids {
+				ok = ok && views[x]
+			}
+			if !ok {
+				return nil, "vouch " + id + ": refers to a view the dump does not hold"
+			}
+			v := &Vouch{ID: id, Views: []string{}}
+			for _, s := range o["chain"].([]any) {
+				v.Chain = append(v.Chain, s.(string))
+			}
+			for _, x := range vids {
+				if !contains(v.Views, x) {
+					v.Views = append(v.Views, x)
+				}
+			}
+			d.vouches = append(d.vouches, v)
+		}
 	}
 	return d, ""
 }
