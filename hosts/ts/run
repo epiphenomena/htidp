@@ -1,0 +1,73 @@
+#!/usr/bin/env bash
+# Start the Workers host under `wrangler dev`, in the foreground, all local. Settings come from
+# the environment (hosts/README.md). Nothing here talks to Cloudflare's servers.
+set -euo pipefail
+here="$(dirname "$(readlink -f "$0")")"
+cd "$here"
+
+: "${PORT:?PORT must be set}"
+: "${HTIDP_BASE_URL:?HTIDP_BASE_URL must be set}"
+
+export WRANGLER_SEND_METRICS=false   # no usage reports
+export CLOUDFLARE_CF_FETCH_ENABLED=false   # no fetch of request.cf data from Cloudflare
+export NO_UPDATE_NOTIFIER=1
+export WRANGLER_LOG=${WRANGLER_LOG:-warn}
+
+if [ ! -x node_modules/.bin/wrangler ]; then
+  echo "run: installing node modules" >&2
+  npm install --no-audit --no-fund --loglevel=error >&2
+fi
+
+tmp=""
+if [ -n "${HTIDP_DATA:-}" ]; then
+  data="$HTIDP_DATA"
+  mkdir -p "$data"
+else
+  tmp="$(mktemp -d -t htidp-ts-XXXXXX)"
+  data="$tmp"
+fi
+state="$data/wrangler"
+vars="$data/htidp.env"
+
+# The profile's variables become Worker vars. Values are single-quoted for the env file.
+q() { printf "'%s'" "${1//\'/}"; }
+{
+  echo "HTIDP_BASE_URL=$(q "$HTIDP_BASE_URL")"
+  echo "HTIDP_DEV=$(q "${HTIDP_DEV:-}")"
+  echo "HTIDP_CLIENT_ORIGIN=$(q "${HTIDP_CLIENT_ORIGIN:-}")"
+  echo "HTIDP_ACCOUNTS=$(q "${HTIDP_ACCOUNTS:-}")"
+} >"$vars"
+chmod 600 "$vars"
+
+pids=()
+cleanup() {
+  trap - TERM INT EXIT
+  for p in "${pids[@]}"; do kill -TERM "$p" 2>/dev/null || true; done
+  for p in "${pids[@]}"; do wait "$p" 2>/dev/null || true; done
+  # workerd may outlive wrangler by a moment; it runs in our process group.
+  pkill -TERM -g "$(ps -o pgid= $$ | tr -d ' ')" -f workerd 2>/dev/null || true
+  [ -n "$tmp" ] && rm -rf "$tmp"
+  exit 0
+}
+trap cleanup TERM INT EXIT
+
+npx --no-install wrangler d1 migrations apply htidp --local --persist-to "$state" -y >&2
+
+npx --no-install wrangler dev \
+  --port "$PORT" --ip 127.0.0.1 \
+  --env-file "$vars" \
+  --persist-to "$state" \
+  --test-scheduled \
+  --show-interactive-dev-session=false \
+  --inspector-port 0 \
+  --log-level warn >&2 </dev/null &
+pids+=($!)
+
+# Cron Triggers do not fire under `wrangler dev`; call the scheduled handler every 2 s instead.
+(
+  until curl -sf -o /dev/null "http://127.0.0.1:$PORT/healthz"; do sleep 0.5; done
+  while sleep 2; do curl -s -o /dev/null "http://127.0.0.1:$PORT/__scheduled" || true; done
+) &
+pids+=($!)
+
+wait "${pids[0]}"

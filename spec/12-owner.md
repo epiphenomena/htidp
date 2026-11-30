@@ -18,7 +18,8 @@ How an owner proves who they are is the host's business. Whatever the host does:
   no-referrer`.
 - A host that signs HTML requests in by cookie MUST refuse a POST whose `Origin` header names
   another origin, or use a hidden form token (00, section 4, rule 10), or both. A refused POST is
-  treated as not signed in: `401`.
+  treated as not signed in: `401`. A POST with no `Origin` header is not refused for that alone;
+  the session cookie is `SameSite=Lax`, which a cross-site POST does not carry.
 
 The proof-of-concept hosts in this repository all do the following, and a client MAY rely on it
 with them:
@@ -68,7 +69,8 @@ Rules for all of them:
   `If-None-Match`; there is no push at this level. A client SHOULD NOT poll one resource more
   often than once in 5 seconds.
 - An id (00, section 13) names its item for as long as the item lives and is never used again.
-- An unknown item URL answers `404`.
+- An unknown item URL answers `404`. So does any owner URL of another account, to an owner who
+  is signed in: one account's URLs, the card's included, are never another's.
 - Any change that alters what a peer would see on a side (an entry, a view, a connection's
   `share`) takes effect on that side at once: its `ETag` changes, and the host posts `changed` to
   the peer (10, section 5.1).
@@ -97,7 +99,9 @@ The entry resource. Schema [schemas/owner.json](schemas/owner.json), example
 | `name` | string | The owner's name for themselves. 1 to 80 characters.                        |
 
 `name` is the default `name` of new invites and sides, and the `name` of a card that has no
-`name` entry (11, section 6). A new host sets it when the owner is set up.
+`name` entry (11, section 6). A new host sets it when the owner is set up; the hosts in this
+repository start it from the account's name in `HTIDP_ACCOUNTS` (hosts/README.md); a client
+SHOULD NOT rely on its exact form.
 
 Links: `self`, `card`, `views`, `invites`, `connections`. All required.
 

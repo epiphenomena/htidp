@@ -55,6 +55,10 @@ docs/_build/
 # mypy
 .mypy_cache/
 
+# Node and wrangler
+node_modules/
+.wrangler/
+
 # Go
 htidp-server
 *.exe

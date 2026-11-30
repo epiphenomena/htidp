@@ -348,7 +348,10 @@ POST of an action to another host, follows these rules.
 2. The host resolves the name and MUST refuse to connect when the address is loopback, private
    (10/8, 172.16/12, 192.168/16, fc00::/7), link-local (169.254/16, fe80::/10), carrier-grade NAT
    (100.64/10), unspecified or multicast. The check is on the address the connection is made to,
-   not on an earlier lookup. In development mode loopback is allowed.
+   not on an earlier lookup. In development mode loopback is allowed. A host whose platform
+   resolves and connects for it, out of its sight (a Cloudflare Worker), meets this rule by
+   refusing loopback names and address literals in these ranges, and by running only where the
+   platform itself does not reach these ranges; its README says so.
 3. Timeouts: 5 seconds to connect, 10 seconds for the whole exchange.
 4. A response body over 64 KiB (65,536 bytes) is refused, whatever `Content-Length` says.
 5. At most 3 redirects are followed, and each target passes rules 1 and 2. A POST follows only

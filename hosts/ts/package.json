@@ -1,0 +1,20 @@
+{
+  "name": "htidp-host-ts",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "check": "tsc --noEmit -p . && tsc --noEmit -p test",
+    "test": "node --test test/*.test.ts",
+    "dev": "./run"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "5.20261129.1",
+    "@types/node": "24.10.1",
+    "typescript": "5.9.3",
+    "wrangler": "4.169.1"
+  },
+  "allowScripts": {
+    "esbuild@0.28.2": true,
+    "workerd@1.20261127.1": true
+  }
+}

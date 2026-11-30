@@ -184,7 +184,8 @@ the URL of Alice's side (section 4.2).
 It tries again with growing gaps, at least 5 times over at least 10 minutes (for example after
 5 s, 30 s, 2 min, 10 min, 1 h). If 24 hours pass without the digest being found, the connection is
 ended. "Ended" here is section 6: Alice's side answers `410`. The use of the invite is not given
-back.
+back. A connection ended by the check posts no `end`: the side it would post to was never shown
+to be the other end of this one.
 
 This check ties the two sides together. It also bounds what a liar can do: a `connect` naming
 somebody else's URL as `side` costs that URL a handful of GET requests, and gets a connection
@@ -313,7 +314,9 @@ Until the check of step 5 has passed, Alice's host goes by the table in that ste
 
 A `card` that breaks the rules of 11, section 1, or its limits, is not stored: the host keeps the
 rest of what the first row says, and holds no card for the peer until a later fetch brings a good
-one. A `state` it does not know is stored as `pending`. Neither makes the fetch fail.
+one. A `state` it does not know is stored as `pending`. A `name` longer than 80 characters is cut
+to its first 80; a missing or empty one keeps the name the host held. None of these makes the
+fetch fail.
 
 After a failed fetch the host keeps its last copy, does not treat the connection as ended, and
 tries again later: SHOULD after 1 minute, doubling to at most 24 hours. The owner can see how

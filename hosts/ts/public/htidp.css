@@ -1,0 +1,72 @@
+/* The one stylesheet of the Workers host. The pages carry no script. */
+:root {
+  --bg: #fbfaf7;
+  --fg: #1f2328;
+  --muted: #5b6470;
+  --line: #d9d6cf;
+  --accent: #1c5d99;
+  --card: #ffffff;
+  --bad: #a3261b;
+  color-scheme: light dark;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #17191c;
+    --fg: #e6e3dd;
+    --muted: #a0a7b0;
+    --line: #353a40;
+    --accent: #7db3e8;
+    --card: #1f2226;
+    --bad: #f08a7e;
+  }
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0 auto;
+  max-width: 42rem;
+  padding: 1rem 1rem 3rem;
+  background: var(--bg);
+  color: var(--fg);
+  font: 16px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+a { color: var(--accent); }
+h1 { font-size: 1.6rem; margin: 0.5rem 0 1rem; }
+h2 { font-size: 1.15rem; margin: 1.5rem 0 0.5rem; }
+nav { display: flex; flex-wrap: wrap; gap: 0.25rem 1rem; padding-bottom: 0.5rem; border-bottom: 1px solid var(--line); }
+nav a { text-decoration: none; }
+dl { display: grid; grid-template-columns: max-content 1fr; gap: 0.25rem 1rem; }
+dt { color: var(--muted); }
+dd { margin: 0; overflow-wrap: anywhere; }
+ul { padding-left: 1.25rem; }
+.h-card { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 0.75rem 1rem; margin: 1rem 0; }
+.h-card p { margin: 0.25rem 0; overflow-wrap: anywhere; }
+.h-card .p-name { font-weight: 600; font-size: 1.1rem; }
+.p-label { color: var(--muted); font-size: 0.9rem; }
+.u-photo { border-radius: 50%; object-fit: cover; }
+form { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 0.75rem 1rem; margin: 1rem 0; }
+form h2 { margin-top: 0; }
+label { display: block; margin: 0.5rem 0 0.15rem; }
+input[type="text"], input[type="url"], input[type="email"], input[type="tel"], input[type="number"],
+input[type="password"], input:not([type]), select, textarea {
+  width: 100%;
+  padding: 0.4rem 0.5rem;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--bg);
+  color: var(--fg);
+  font: inherit;
+}
+textarea { min-height: 6rem; }
+fieldset { border: 1px solid var(--line); border-radius: 6px; margin: 0.5rem 0; }
+fieldset label { display: inline-flex; gap: 0.35rem; margin: 0.15rem 1rem 0.15rem 0; }
+button {
+  margin-top: 0.75rem;
+  padding: 0.45rem 1rem;
+  border: 0;
+  border-radius: 6px;
+  background: var(--accent);
+  color: var(--bg);
+  font: inherit;
+  cursor: pointer;
+}
+body[data-type="problem"] h1 { color: var(--bad); }

@@ -285,6 +285,43 @@ HTML.
     the list holds no card, so a rule that preferred the card's name showed one name in the
     list and another on the contact screen. (client/js/parts.js)
 
+### 2026-11-29 Step 5: what the second host found
+
+The brief is `bearings/steps/05-workers-host.md`. Building `hosts/ts` from the spec alone turned
+up these gaps.
+
+47. **Another account's owner URLs.** 12 §2 said an unknown item answers `404`, but not what a
+    signed-in owner gets at another account's URL. It is `404`, and one account's URLs are never
+    another's, the card's included. *Why:* the first draft of this host served every account's
+    card at `/me/card`, so a URL copied from one account showed another's data; the suite's
+    `test_other_account_gets_404` caught it. (12 §2)
+48. **A peer's name over 80 characters.** 10 §5 said what a bad card or an unknown state does to
+    a fetch, but not a `name` past the limit. It is cut to its first 80 characters; a missing one
+    keeps the name held. The fetch does not fail. *Why:* as with the card (35), failing the fetch
+    during the check would end a connection over one long value. (10 §5)
+49. **A connection ended by the check posts no `end`.** 10 §3 step 5 ends the connection on a
+    different digest or after 24 hours, and 10 §6 has the owner's end post `end`, which left the
+    check's ending open. It posts nothing. *Why:* the side it would post to was never shown to be
+    the other end; posting there is the very request a liar's `connect` wants made. (10 §3)
+50. **A cookie POST with no `Origin`.** 12 §1 refuses a POST whose `Origin` names another origin.
+    One with none is not refused for that alone. *Why:* some older browsers and privacy tools
+    drop the header on same-site forms; the cookie is `SameSite=Lax`, which a cross-site POST
+    does not carry, so the missing header opens nothing. (12 §1)
+51. **The owner's first name.** 12 §3 said a host sets `name` when the owner is set up, not to
+    what. The hosts here start it from the account's name in `HTIDP_ACCOUNTS`: the Python host
+    capitalises it (`zed` gives `Zed`), the Workers host keeps it as given, and a client does not
+    rely on either. *Why:* the name must be 1 to 80 characters from the start, and the account
+    name is the one the host has. (12 §3)
+52. **Rule 2 on a platform that resolves out of sight.** 00 §11 rule 2 checks the address the
+    connection is made to. A Worker's `fetch` never shows it. Such a host refuses loopback names
+    and address literals in the refused ranges, runs only where the platform does not reach those
+    ranges, and says so in its README. *Why:* the alternative is a rule one of the three hosts
+    cannot keep; this keeps its intent and states the gap. (00 §11; hosts/ts/README.md)
+53. **`localhost` in `accept` is `422`.** Decision 38 gives `502` for a name found to resolve to a
+    refused address. `localhost` and names under `.localhost` are loopback by definition (RFC
+    6761), so outside development they are refused without a lookup and answer `422`, as a
+    literal does. *Why:* 38's own reason: the cause is in the URL the owner typed. (12 §7)
+
 ## Where the brief was changed, and why
 
 The brief is `bearings/steps/01-spec-level-1.md`. In six places the specification does not do

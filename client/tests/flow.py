@@ -3,10 +3,11 @@
 # ///
 """The connect flow, end to end, through the client in a headless browser.
 
-    uv run --script client/tests/flow.py
+    uv run --script client/tests/flow.py [--alice python] [--bob python]
 
 Starts its own two hosts (alice on 8111, bob on 8112, data in memory) and serves the client on
-8110, so it does not touch client/dev.sh's ports. Fails on any console error, any page error, or
+8110. --alice and --bob pick each host by its directory under hosts/ (default python), so
+`--alice ts` puts Alice on the Workers host. The ports do not touch client/dev.sh's. Fails on any console error, any page error, or
 any request that leaves 127.0.0.1.
 """
 import os
@@ -19,7 +20,16 @@ import httpx
 from playwright.sync_api import expect, sync_playwright
 
 CLIENT = Path(__file__).resolve().parent.parent
-RUN = CLIENT.parent / "hosts" / "python" / "run"
+HOSTS = CLIENT.parent / "hosts"
+
+
+def host_arg(flag: str) -> str:
+    """The host kind after --alice or --bob on the command line, or python."""
+    args = sys.argv[1:]
+    return args[args.index(flag) + 1] if flag in args and args.index(flag) + 1 < len(args) else "python"
+
+
+KINDS = {"alice": host_arg("--alice"), "bob": host_arg("--bob")}
 APP_PORT, ALICE_PORT, BOB_PORT = 8110, 8111, 8112
 APP = f"http://127.0.0.1:{APP_PORT}/"
 ALICE, BOB = f"http://127.0.0.1:{ALICE_PORT}", f"http://127.0.0.1:{BOB_PORT}"
@@ -28,14 +38,15 @@ SHOTS = Path(os.environ["FLOW_SHOTS"]) if os.environ.get("FLOW_SHOTS") else None
 
 def start():
     procs = []
-    for port, acct in ((ALICE_PORT, "alice:a"), (BOB_PORT, "bob:b")):
+    for port, acct, kind in ((ALICE_PORT, "alice:a", KINDS["alice"]), (BOB_PORT, "bob:b", KINDS["bob"])):
         env = dict(os.environ, PORT=str(port), HTIDP_BASE_URL=f"http://127.0.0.1:{port}", HTIDP_DEV="1",
                    HTIDP_ACCOUNTS=acct, HTIDP_DATA="", HTIDP_CLIENT_ORIGIN=APP.rstrip("/"))
-        procs.append(subprocess.Popen([str(RUN)], env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL))
+        procs.append(subprocess.Popen([str(HOSTS / kind / "run")], env=env, stdout=subprocess.DEVNULL,
+                                      stderr=subprocess.DEVNULL))
     procs.append(subprocess.Popen([sys.executable, "-m", "http.server", str(APP_PORT), "--bind", "127.0.0.1",
                                    "--directory", str(CLIENT)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL))
     for url in (ALICE + "/healthz", BOB + "/healthz", APP):
-        for _ in range(150):
+        for _ in range(600):  # 120 s: the Workers host may install its node modules first
             try:
                 if httpx.get(url, timeout=1).status_code == 200:
                     break

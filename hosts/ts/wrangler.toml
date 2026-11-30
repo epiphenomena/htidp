@@ -1,0 +1,26 @@
+name = "htidp"
+main = "src/index.ts"
+compatibility_date = "2026-11-01"
+send_metrics = false
+
+# One stylesheet, served as a static asset. The Worker runs first for every other path.
+[assets]
+directory = "public"
+binding = "ASSETS"
+run_worker_first = ["/*", "!/htidp.css"]
+
+[[d1_databases]]
+binding = "DB"
+database_name = "htidp"
+database_id = "00000000-0000-0000-0000-000000000000"
+migrations_dir = "migrations"
+
+# Retries and refreshes. `wrangler dev` does not fire this; hosts/ts/run calls /__scheduled.
+[triggers]
+crons = ["* * * * *"]
+
+[vars]
+HTIDP_BASE_URL = "http://127.0.0.1:8787"
+HTIDP_DEV = ""
+HTIDP_CLIENT_ORIGIN = ""
+HTIDP_ACCOUNTS = ""

@@ -1,0 +1,1158 @@
+// The Worker's requests: routing, signing in, CORS, and one handler per resource and action.
+
+import type { Body, Fields } from "./body.ts";
+import { HttpError, readBody, readFields } from "./body.ts";
+import type { Card, Json } from "./card.ts";
+import { ADR_PARTS, cardError } from "./card.ts";
+import type { Ctx } from "./html.ts";
+import { Res, page } from "./html.ts";
+import type { Kind } from "./http.ts";
+import { doneOr303, formOf, noContent, problem, represent, seeOther, signinForm, vcardResponse } from "./http.ts";
+import type { H, Outcome } from "./jobs.ts";
+import { CHECK_FOR, copyOf, endConn, enqueue, fetchPeer, freshKey, kick, notifyChanged, ownDigests, runDue, setFetchDue } from "./jobs.ts";
+import {
+  U,
+  ownerBase,
+  cardRes,
+  connActions,
+  connRes,
+  connsRes,
+  entryRes,
+  inviteCard,
+  inviteRes,
+  invitesRes,
+  ownerCtx,
+  ownerRes,
+  publicInviteRes,
+  sideCard,
+  sideRes,
+  sideUrl,
+  viewRes,
+  viewsRes,
+} from "./model.ts";
+import type { NetCtx } from "./net.ts";
+import { fetchable, jsonOf, maxAgeOf, rule1, safeFetch } from "./net.ts";
+import type { AccountRow, ConnRow, EntryRow, Env, InviteRow, ViewRow } from "./store.ts";
+import { all, cardOf, entriesOf, list, liveInvite, nextPos, one, run, setup, tokenHash, viewsOf } from "./store.ts";
+import { cpLen, cpSlice, newId, newSecret, now, sleep } from "./util.ts";
+import { toVcard } from "./vcard.ts";
+
+const COOKIE = "htidp_session";
+const SIDE_MAX_AGE = 3600;
+const IMPORT_LIMIT = 4194304 + 65536;
+const PROPERTY = /^[a-z][a-z0-9-]*$/;
+const ID = /^[A-Za-z0-9_-]{1,64}$/;
+
+function bad(errors: { field: string; detail: string }[]): HttpError {
+  const detail = errors.length === 1 ? `Field ${errors[0].field}: ${errors[0].detail}.` : `${errors.length} fields were rejected.`;
+  return new HttpError(422, detail, { errors });
+}
+
+/** A field's value, or a 422. */
+function check(body: Body, fields: Fields): Record<string, unknown> {
+  const { values, errors } = readFields(body, fields);
+  if (errors.length) throw bad(errors);
+  return values;
+}
+
+function vcfName(name: string): string {
+  const s = name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+  return (s || "card") + ".vcf";
+}
+
+/** The 422 rules of add-entry (12 §4) for one non-address value. */
+function valueError(property: string, v: string): string | null {
+  switch (property) {
+    case "photo":
+      return /^https:\/\/[^\s]+$/i.test(v) && URL.canParse(v) ? null : "must be an https URL";
+    case "url":
+      return /^https?:\/\/[^\s]+$/i.test(v) && URL.canParse(v) ? null : "must be an http or https URL";
+    case "impp":
+      return /^[a-z][a-z0-9+.-]*:\S+$/i.test(v) ? null : "must be a URI";
+    case "email":
+      return v.includes("@") ? null : "must contain @";
+    case "bday":
+      return /^\d{4}-\d{2}-\d{2}$/.test(v) || /^--\d{2}-\d{2}$/.test(v) ? null : "must be YYYY-MM-DD or --MM-DD";
+  }
+  return null;
+}
+
+function cookieOf(req: Request): string | null {
+  for (const part of (req.headers.get("cookie") ?? "").split(";")) {
+    const [k, ...v] = part.trim().split("=");
+    if (k === COOKIE) return v.join("=");
+  }
+  return null;
+}
+
+function sideFromBody(body: Body): string | null {
+  let raw: unknown;
+  if (body.kind === "json") raw = body.obj.side;
+  else if (body.kind === "form") raw = body.params.find(([k]) => k === "side")?.[1];
+  return typeof raw === "string" ? raw.trim() : null;
+}
+
+export class App implements H {
+  env: Env;
+  ctx: ExecutionContext | null;
+  db: D1Database;
+  base: string;
+  /** The signed-in account's owner base, set by route (model.ts, ownerBase). */
+  ob = "";
+  dev: boolean;
+  net: NetCtx;
+  origin: string;
+  clientOrigins: string[];
+
+  constructor(env: Env, ctx: ExecutionContext | null) {
+    this.env = env;
+    this.ctx = ctx;
+    this.db = env.DB;
+    this.base = (env.HTIDP_BASE_URL ?? "").replace(/\/+$/, "");
+    this.dev = env.HTIDP_DEV === "1";
+    this.origin = new URL(this.base).origin;
+    this.clientOrigins = (env.HTIDP_CLIENT_ORIGIN ?? "")
+      .split(",")
+      .map((s) => s.trim().replace(/\/+$/, ""))
+      .filter(Boolean);
+    this.net = { base: this.base, dev: this.dev, dispatch: (r) => new App(env, ctx).handle(r) };
+  }
+
+  later(p: Promise<unknown>): void {
+    const q = p.catch((e) => console.log(`background work failed: ${e}`));
+    if (this.ctx) this.ctx.waitUntil(q);
+  }
+
+  async cron(): Promise<void> {
+    await setup(this.env);
+    await runDue(this);
+  }
+
+  // ---- the front door ----
+
+  async handle(req: Request): Promise<Response> {
+    const url = new URL(req.url);
+    const basePath = new URL(this.base).pathname.replace(/\/+$/, "");
+    let path = url.pathname;
+    if (basePath && path.startsWith(basePath)) path = path.slice(basePath.length) || "/";
+    const segs = path.split("/").slice(1);
+    const kind: Kind = segs[0] === "i" || segs[0] === "c" ? "secret" : "owner";
+    let res: Response;
+    try {
+      await setup(this.env);
+      res = await this.route(req, segs, kind);
+    } catch (e) {
+      if (e instanceof HttpError) res = problem(req, e.status, e.detail, { kind, extra: e.extra });
+      else {
+        console.log(`error: ${e instanceof Error ? e.stack : e}`);
+        res = problem(req, 500, "Something went wrong on this host.", { kind });
+      }
+    }
+    return this.cors(req, segs, res);
+  }
+
+  cors(req: Request, segs: string[], res: Response): Response {
+    const origin = req.headers.get("origin");
+    const ownerPath = segs[0] !== "i" && segs[0] !== "c";
+    if (!ownerPath || !origin || !this.clientOrigins.includes(origin)) return res;
+    try {
+      res.headers.set("Access-Control-Allow-Origin", origin);
+      res.headers.set("Access-Control-Allow-Headers", "Authorization, Content-Type, If-None-Match");
+      res.headers.set("Access-Control-Allow-Methods", "GET, HEAD, POST");
+      res.headers.set("Access-Control-Expose-Headers", "ETag, Location");
+      res.headers.append("Vary", "Origin");
+      return res;
+    } catch {
+      const copy = new Response(res.body, res);
+      return this.cors(req, segs, copy);
+    }
+  }
+
+  async route(req: Request, segs: string[], kind: Kind): Promise<Response> {
+    if (req.method === "OPTIONS") {
+      const h = new Headers({ Allow: "GET, HEAD, POST, OPTIONS" });
+      return new Response(null, { status: 204, headers: h });
+    }
+    const [a, b] = segs;
+    if (a === "healthz" && segs.length === 1) return new Response("ok\n", { headers: { "Content-Type": "text/plain" } });
+    if (a === "i" && b) return this.invitePublic(req, b, segs.slice(2));
+    if (a === "c" && b) return this.side(req, b, segs.slice(2));
+    if (a === "signin" && segs.length === 1) return this.signin(req);
+    if (a === "" && segs.length === 1) {
+      const acct = await this.account(req);
+      if (!acct) return this.unauth(req);
+      if (!this.isGet(req)) return this.notAllowed(req, "GET, HEAD", kind);
+      return seeOther(ownerBase(this.base, acct.name), "owner");
+    }
+    if (a === "u" && b !== undefined) {
+      const acct = await this.account(req);
+      if (!acct) return this.unauth(req);
+      // Another account's URL answers as any unknown item does.
+      if (decodeURIComponent(b) !== acct.name) return this.notFound(req);
+      this.ob = ownerBase(this.base, acct.name);
+      return this.owner(req, acct, segs.slice(2));
+    }
+    return problem(req, 404, "There is nothing here.", { kind: kind === "secret" ? "secret" : "public" });
+  }
+
+  isGet(req: Request): boolean {
+    return req.method === "GET" || req.method === "HEAD";
+  }
+
+  notAllowed(req: Request, allow: string, kind: Kind): Response {
+    return problem(req, 405, `This URL takes ${allow}.`, { kind, headers: { Allow: allow } });
+  }
+
+  notFound(req: Request, kind: Kind = "owner"): Response {
+    return problem(req, 404, "There is nothing here.", { kind });
+  }
+
+  // ---- signing in (12 §1) ----
+
+  async account(req: Request): Promise<AccountRow | null> {
+    const auth = req.headers.get("authorization");
+    if (auth) {
+      const m = /^Bearer\s+(\S+)\s*$/i.exec(auth);
+      if (!m) return null;
+      return one<AccountRow>(this.db, "select * from accounts where token_hash = ?", await tokenHash(m[1]));
+    }
+    const sid = cookieOf(req);
+    if (!sid) return null;
+    if (req.method === "POST") {
+      const origin = req.headers.get("origin");
+      if (origin && origin !== this.origin) return null;
+    }
+    return one<AccountRow>(this.db, "select a.* from sessions s join accounts a on a.name = s.account where s.id = ?", sid);
+  }
+
+  unauth(req: Request): Response {
+    return problem(req, 401, "Sign in to reach this page.", {
+      kind: "owner",
+      headers: { "WWW-Authenticate": 'Bearer realm="htidp"' },
+      extraHtml: signinForm(`${this.base}/signin`),
+    });
+  }
+
+  async signin(req: Request): Promise<Response> {
+    if (this.isGet(req)) {
+      const r = new Res("sign-in", {}, { self: `${this.base}/signin` }, {}, "Sign in");
+      const headers = new Headers({ "Content-Type": "text/html; charset=utf-8", "Cache-Control": "private, no-cache", "Referrer-Policy": "no-referrer" });
+      return new Response(req.method === "HEAD" ? null : page(r, {}, signinForm(`${this.base}/signin`)), { headers });
+    }
+    if (req.method !== "POST") return this.notAllowed(req, "GET, HEAD, POST", "owner");
+    const origin = req.headers.get("origin");
+    if (origin && origin !== this.origin) return this.unauth(req);
+    const body = await readBody(req);
+    let token: unknown;
+    if (body.kind === "form") token = body.params.find(([k]) => k === "token")?.[1];
+    else if (body.kind === "json") token = body.obj.token;
+    const acct = typeof token === "string" && token ? await one<AccountRow>(this.db, "select * from accounts where token_hash = ?", await tokenHash(token)) : null;
+    if (!acct) return this.unauth(req);
+    const sid = newSecret();
+    await run(this.db, "insert into sessions (id, account, created) values (?, ?, ?)", sid, acct.name, Date.now());
+    const secure = this.base.startsWith("https:") ? "; Secure" : "";
+    return seeOther(ownerBase(this.base, acct.name), "owner", { "Set-Cookie": `${COOKIE}=${sid}; Path=/; HttpOnly; SameSite=Lax${secure}` });
+  }
+
+  // ---- answers for owner actions (00 §6) ----
+
+  html(req: Request): boolean {
+    return formOf(req, false) === "html";
+  }
+
+  async show(req: Request, r: Res, acct: AccountRow, entries?: EntryRow[]): Promise<Response> {
+    return represent(req, r, { kind: "owner", ctx: ownerCtx(this.ob, entries ?? (await entriesOf(this.db, acct.name))) });
+  }
+
+  async changed(req: Request, r: Res, acct: AccountRow, where: string): Promise<Response> {
+    if (this.html(req)) return seeOther(where, "owner");
+    return this.show(req, r, acct);
+  }
+
+  async created(req: Request, r: Res, acct: AccountRow, where: string): Promise<Response> {
+    if (this.html(req)) return seeOther(where, "owner");
+    const entries = await entriesOf(this.db, acct.name);
+    return represent(req, r, { kind: "owner", status: 201, location: r.links.self, ctx: ownerCtx(this.ob, entries) });
+  }
+
+  // ---- the owner interface (12) ----
+
+  async owner(req: Request, acct: AccountRow, s: string[]): Promise<Response> {
+    const get = this.isGet(req);
+    const need = (method: "GET" | "POST"): Response | null => {
+      if (method === "GET" && !get) return this.notAllowed(req, "GET, HEAD", "owner");
+      if (method === "POST" && req.method !== "POST") return this.notAllowed(req, "POST", "owner");
+      return null;
+    };
+    const [a, b, c, d] = s;
+    if (s.length === 0) return need("GET") ?? this.show(req, ownerRes(this.ob, acct), acct);
+    if (s.length === 1 && ["update", "export", "import"].includes(a)) return need("POST") ?? this.ownerAction(req, acct, a);
+    if (a === "card") {
+      if (s.length === 1) return need("GET") ?? this.showCard(req, acct);
+      if (s.length === 2 && b === "add-entry") return need("POST") ?? this.addEntry(req, acct);
+      const e = await one<EntryRow>(this.db, "select * from entries where id = ? and account = ?", b, acct.name);
+      if (!e) return this.notFound(req);
+      if (s.length === 2) return need("GET") ?? this.show(req, entryRes(this.ob, e), acct);
+      if (s.length === 3 && (c === "update" || c === "remove")) return need("POST") ?? this.entryAction(req, acct, e, c);
+      return this.notFound(req);
+    }
+    if (a === "views") {
+      if (s.length === 1) return need("GET") ?? this.showViews(req, acct);
+      if (s.length === 2 && b === "create") return need("POST") ?? this.createView(req, acct);
+      const v = await one<ViewRow>(this.db, "select * from views where id = ? and account = ?", b, acct.name);
+      if (!v) return this.notFound(req);
+      if (s.length === 2) {
+        const entries = await entriesOf(this.db, acct.name);
+        return need("GET") ?? this.show(req, viewRes(this.ob, v, entries), acct, entries);
+      }
+      if (s.length === 3 && (c === "update" || c === "remove")) return need("POST") ?? this.viewAction(req, acct, v, c);
+      return this.notFound(req);
+    }
+    if (a === "invites") {
+      if (s.length === 1) return need("GET") ?? this.showInvites(req, acct);
+      if (s.length === 2 && b === "create") return need("POST") ?? this.createInvite(req, acct);
+      const i = await one<InviteRow>(this.db, "select * from invites where id = ? and account = ?", b, acct.name);
+      if (!i || !liveInvite(i, Date.now())) return this.notFound(req);
+      if (s.length === 2) return need("GET") ?? this.show(req, inviteRes(this.ob, i), acct);
+      if (s.length === 3 && c === "revoke") {
+        const no = need("POST");
+        if (no) return no;
+        await run(this.db, "update invites set revoked = 1 where id = ?", i.id);
+        return doneOr303(req, U.invites(this.ob), "owner");
+      }
+      return this.notFound(req);
+    }
+    if (a === "connections") {
+      if (s.length === 1) return need("GET") ?? this.showConns(req, acct);
+      if (s.length === 2 && b === "accept") return need("POST") ?? this.accept(req, acct);
+      const k = await one<ConnRow>(this.db, "select * from connections where id = ? and account = ? and listed = 1", b, acct.name);
+      if (!k) return this.notFound(req);
+      if (s.length === 2) return need("GET") ?? this.showConn(req, acct, k);
+      const acts = ["approve", "share", "rename", "refresh", "end", "remove", "forward"];
+      if (s.length === 3 && acts.includes(c)) return need("POST") ?? this.connAction(req, acct, k, c);
+      return this.notFound(req);
+    }
+    void d;
+    return this.notFound(req);
+  }
+
+  // owner
+
+  async ownerAction(req: Request, acct: AccountRow, act: string): Promise<Response> {
+    const base = this.ob;
+    if (act === "update") {
+      const body = await readBody(req);
+      const v = check(body, ownerRes(base, acct).actions.update.fields);
+      await run(this.db, "update accounts set owner_name = ? where name = ?", v.name, acct.name);
+      acct = { ...acct, owner_name: v.name as string };
+      return this.changed(req, ownerRes(base, acct), acct, U.owner(base));
+    }
+    if (act === "export") return this.exportDump(acct);
+    return this.importDump(req, acct);
+  }
+
+  // card and entries
+
+  async showCard(req: Request, acct: AccountRow): Promise<Response> {
+    const entries = await entriesOf(this.db, acct.name);
+    return this.show(req, cardRes(this.ob, entries), acct, entries);
+  }
+
+  async addEntry(req: Request, acct: AccountRow): Promise<Response> {
+    const body = await readBody(req);
+    const v = check(body, cardRes(this.ob, []).actions["add-entry"].fields);
+    const property = v.property as string;
+    const errors: { field: string; detail: string }[] = [];
+    if (!PROPERTY.test(property)) errors.push({ field: "property", detail: "must be lower-case letters, digits and hyphens, starting with a letter" });
+    let value: string | Record<string, string> = "";
+    if (property === "adr") {
+      const parts: Record<string, string> = {};
+      for (const p of ADR_PARTS) if (v[p]) parts[p] = v[p] as string;
+      if (!Object.keys(parts).length) errors.push({ field: "street-address", detail: "an address needs at least one part" });
+      value = parts;
+    } else {
+      const s = (v.value as string | undefined) ?? "";
+      if (!s) errors.push({ field: "value", detail: "required" });
+      else {
+        const why = valueError(property, s);
+        if (why) errors.push({ field: "value", detail: why });
+      }
+      value = s;
+    }
+    if (errors.length) throw bad(errors);
+    const id = newId("e");
+    const label = (v.label as string | undefined) || null;
+    await run(
+      this.db,
+      "insert into entries (id, account, pos, property, value, label) values (?, ?, ?, ?, ?, ?)",
+      id,
+      acct.name,
+      await nextPos(this.db, "entries", acct.name),
+      property,
+      JSON.stringify(value),
+      label,
+    );
+    const e = (await one<EntryRow>(this.db, "select * from entries where id = ?", id))!;
+    return this.created(req, entryRes(this.ob, e), acct, U.card(this.ob));
+  }
+
+  async entryAction(req: Request, acct: AccountRow, e: EntryRow, act: string): Promise<Response> {
+    if (act === "remove") {
+      await run(this.db, "delete from entries where id = ?", e.id);
+      const strip = (s: string) => JSON.stringify(list(s).filter((x) => x !== e.id));
+      const views = await viewsOf(this.db, acct.name);
+      const conns = await all<ConnRow>(this.db, "select id, also, except_ids from connections where account = ?", acct.name);
+      const stmts: D1PreparedStatement[] = [];
+      for (const v of views) if (list(v.entries).includes(e.id)) stmts.push(this.db.prepare("update views set entries = ? where id = ?").bind(strip(v.entries), v.id));
+      for (const c of conns) {
+        if (list(c.also).includes(e.id) || list(c.except_ids).includes(e.id)) {
+          stmts.push(this.db.prepare("update connections set also = ?, except_ids = ? where id = ?").bind(strip(c.also), strip(c.except_ids), c.id));
+        }
+      }
+      if (stmts.length) await this.db.batch(stmts);
+      await notifyChanged(this, acct.name);
+      return doneOr303(req, U.card(this.ob), "owner");
+    }
+    const body = await readBody(req);
+    const v = check(body, entryRes(this.ob, e).actions.update.fields);
+    let value = JSON.parse(e.value) as string | Record<string, string>;
+    let label = e.label;
+    if ("label" in v) label = (v.label as string) || null;
+    if (e.property === "adr") {
+      const parts = { ...(value as Record<string, string>) };
+      for (const p of ADR_PARTS) {
+        if (!(p in v)) continue;
+        if (v[p]) parts[p] = v[p] as string;
+        else delete parts[p];
+      }
+      if (!Object.keys(parts).length) throw bad([{ field: "street-address", detail: "an address needs at least one part" }]);
+      value = parts;
+    } else if ("value" in v) {
+      const s = v.value as string;
+      if (!s) throw bad([{ field: "value", detail: "must not be empty; remove the entry instead" }]);
+      const why = valueError(e.property, s);
+      if (why) throw bad([{ field: "value", detail: why }]);
+      value = s;
+    }
+    await run(this.db, "update entries set value = ?, label = ? where id = ?", JSON.stringify(value), label, e.id);
+    await notifyChanged(this, acct.name);
+    const fresh = (await one<EntryRow>(this.db, "select * from entries where id = ?", e.id))!;
+    return this.changed(req, entryRes(this.ob, fresh), acct, U.card(this.ob));
+  }
+
+  // views
+
+  async showViews(req: Request, acct: AccountRow): Promise<Response> {
+    const entries = await entriesOf(this.db, acct.name);
+    return this.show(req, viewsRes(this.ob, await viewsOf(this.db, acct.name), entries), acct, entries);
+  }
+
+  async createView(req: Request, acct: AccountRow): Promise<Response> {
+    const entries = await entriesOf(this.db, acct.name);
+    const body = await readBody(req);
+    const v = check(body, viewsRes(this.ob, [], entries).actions.create.fields);
+    const id = newId("v");
+    await run(
+      this.db,
+      "insert into views (id, account, pos, name, entries) values (?, ?, ?, ?, ?)",
+      id,
+      acct.name,
+      await nextPos(this.db, "views", acct.name),
+      v.name,
+      JSON.stringify((v.entries as string[] | undefined) ?? []),
+    );
+    const view = (await one<ViewRow>(this.db, "select * from views where id = ?", id))!;
+    return this.created(req, viewRes(this.ob, view, entries), acct, U.views(this.ob));
+  }
+
+  async viewAction(req: Request, acct: AccountRow, view: ViewRow, act: string): Promise<Response> {
+    if (act === "remove") {
+      const at = Date.now();
+      const used =
+        (await one(this.db, "select 1 from connections where account = ? and view = ? and state != 'ended' limit 1", acct.name, view.id)) ??
+        (await one(this.db, "select 1 from invites where account = ? and view = ? and revoked = 0 and uses_left > 0 and expires > ? limit 1", acct.name, view.id, at));
+      if (used) throw new HttpError(409, "A connection or a live invite uses this view. Move them to another view first.");
+      await run(this.db, "delete from views where id = ?", view.id);
+      return doneOr303(req, U.views(this.ob), "owner");
+    }
+    const entries = await entriesOf(this.db, acct.name);
+    const body = await readBody(req);
+    const v = check(body, viewRes(this.ob, view, entries).actions.update.fields);
+    if ("name" in v && !v.name) throw bad([{ field: "name", detail: "must not be empty" }]);
+    const name = (v.name as string | undefined) ?? view.name;
+    const ids = "entries" in v ? JSON.stringify(v.entries) : view.entries;
+    await run(this.db, "update views set name = ?, entries = ? where id = ?", name, ids, view.id);
+    await notifyChanged(this, acct.name);
+    const fresh = (await one<ViewRow>(this.db, "select * from views where id = ?", view.id))!;
+    return this.changed(req, viewRes(this.ob, fresh, entries), acct, U.views(this.ob));
+  }
+
+  // invites
+
+  liveInvites(acct: AccountRow): Promise<InviteRow[]> {
+    return all<InviteRow>(
+      this.db,
+      "select * from invites where account = ? and revoked = 0 and uses_left > 0 and expires > ? order by created desc, rowid desc",
+      acct.name,
+      Date.now(),
+    );
+  }
+
+  async showInvites(req: Request, acct: AccountRow): Promise<Response> {
+    return this.show(req, invitesRes(this.ob, await this.liveInvites(acct), await viewsOf(this.db, acct.name)), acct);
+  }
+
+  async createInvite(req: Request, acct: AccountRow): Promise<Response> {
+    const views = await viewsOf(this.db, acct.name);
+    const body = await readBody(req);
+    const v = check(body, invitesRes(this.ob, [], views).actions.create.fields);
+    const uses = (v.uses as number | undefined) ?? 1;
+    const expires = (v.expires as number | undefined) ?? 604800;
+    const errors = [];
+    if (uses < 1) errors.push({ field: "uses", detail: "at least 1" });
+    if (expires < 60) errors.push({ field: "expires", detail: "at least 60" });
+    if (errors.length) throw bad(errors);
+    const id = newId("i");
+    const at = Date.now();
+    await run(
+      this.db,
+      `insert into invites (id, account, secret, name, note, view, review, uses_left, expires, created, revoked)
+       values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0)`,
+      id,
+      acct.name,
+      newSecret(),
+      (v.name as string | undefined) || acct.owner_name,
+      (v.note as string | undefined) || null,
+      v.view,
+      v.review ? 1 : 0,
+      uses,
+      at + expires * 1000,
+      at,
+    );
+    const i = (await one<InviteRow>(this.db, "select * from invites where id = ?", id))!;
+    const r = inviteRes(this.ob, i);
+    return this.created(req, r, acct, r.links.self);
+  }
+
+  // connections
+
+  async showConns(req: Request, acct: AccountRow): Promise<Response> {
+    const conns = await all<ConnRow>(this.db, "select * from connections where account = ? and listed = 1 order by created desc, rowid desc", acct.name);
+    return this.show(req, connsRes(this.ob, conns, await viewsOf(this.db, acct.name)), acct);
+  }
+
+  async connResOf(acct: AccountRow, id: string): Promise<{ r: Res; entries: EntryRow[] }> {
+    const c = (await one<ConnRow>(this.db, "select * from connections where id = ?", id))!;
+    const entries = await entriesOf(this.db, acct.name);
+    return { r: connRes(this.ob, c, entries, await viewsOf(this.db, acct.name)), entries };
+  }
+
+  async showConn(req: Request, acct: AccountRow, c: ConnRow): Promise<Response> {
+    const { r, entries } = await this.connResOf(acct, c.id);
+    return this.show(req, r, acct, entries);
+  }
+
+  async connAction(req: Request, acct: AccountRow, c: ConnRow, act: string): Promise<Response> {
+    const self = U.conn(this.ob, c.id);
+    const entries = await entriesOf(this.db, acct.name);
+    const views = await viewsOf(this.db, acct.name);
+    const full = connRes(this.ob, { ...c, forwarded: null, state: "active" }, entries, views);
+    const shown = connActions(c);
+    let v: Record<string, unknown> = {};
+    const fields = full.actions[act]?.fields ?? {};
+    if (Object.keys(fields).length) v = check(await readBody(req), fields);
+    if (!shown.has(act)) throw new HttpError(409, `This connection does not take ${act} now.`);
+    const answer = async () => {
+      const { r } = await this.connResOf(acct, c.id);
+      return this.changed(req, r, acct, self);
+    };
+    switch (act) {
+      case "approve":
+        await run(this.db, "update connections set state = 'active' where id = ?", c.id);
+        await notifyChanged(this, acct.name, c.id);
+        return answer();
+      case "share": {
+        const view = (v.view as string | undefined) || c.view;
+        const also = "also" in v ? JSON.stringify(v.also) : c.also;
+        const except = "except" in v ? JSON.stringify(v.except) : c.except_ids;
+        await run(this.db, "update connections set view = ?, also = ?, except_ids = ? where id = ?", view, also, except, c.id);
+        await notifyChanged(this, acct.name, c.id);
+        return answer();
+      }
+      case "rename":
+        await run(this.db, "update connections set petname = ? where id = ?", (v.petname as string | undefined) || null, c.id);
+        return answer();
+      case "refresh": {
+        const out: Outcome = await fetchPeer(this, c);
+        if (out === "failed") throw new HttpError(502, "Their side could not be fetched.");
+        return answer();
+      }
+      case "end":
+        await endConn(this, c, true);
+        return answer();
+      case "remove":
+        await run(this.db, "delete from connections where id = ?", c.id);
+        await run(this.db, "delete from jobs where conn = ?", c.id);
+        return doneOr303(req, U.conns(this.ob), "owner");
+      case "forward": {
+        const why = rule1(v.side, this.dev);
+        if (why) throw bad([{ field: "side", detail: why }]);
+        await run(this.db, "update connections set forwarded = ? where id = ?", v.side, c.id);
+        await run(this.db, "delete from jobs where conn = ?", c.id);
+        return answer();
+      }
+    }
+    return this.notFound(req);
+  }
+
+  /** accept (12 §7): the handshake of 10 §3 as the invited side. */
+  async accept(req: Request, acct: AccountRow): Promise<Response> {
+    const views = await viewsOf(this.db, acct.name);
+    const body = await readBody(req);
+    const v = check(body, connsRes(this.ob, [], views).actions.accept.fields);
+    const inviteUrl = v.invite as string;
+    const why = fetchable(inviteUrl, this.dev);
+    if (why) throw bad([{ field: "invite", detail: why }]);
+    const name = (v.name as string | undefined) || acct.owner_name;
+    const note = (v.note as string | undefined) || null;
+
+    const gateway = (detail: string, status?: number) => new HttpError(502, detail, status ? { "peer-status": status } : {});
+    const got = await safeFetch(this.net, inviteUrl);
+    if (!got) throw gateway("The invite could not be fetched.");
+    if (got.status !== 200) throw gateway(got.status === 410 ? "The invite has been used up or has expired." : `The invite answered ${got.status}.`, got.status);
+    const inv = jsonOf(got);
+    const connectHref = (inv?.actions as Record<string, { href?: unknown }> | undefined)?.connect?.href;
+    if (!inv || inv.type !== "invite" || typeof connectHref !== "string") throw gateway("That URL is not an invite.", got.status);
+    const theirName = typeof inv.name === "string" && inv.name.trim() ? cpSlice(inv.name.trim(), 80) : "Unknown";
+    const theirNote = typeof inv.note === "string" && inv.note.trim() ? cpSlice(inv.note.trim(), 240) : null;
+
+    const id = newId("k");
+    const secret = newSecret();
+    const at = Date.now();
+    await run(
+      this.db,
+      `insert into connections (id, account, secret, listed, state, name, view, created, theirs_name, theirs_note)
+       values (?, ?, ?, 0, 'active', ?, ?, ?, ?, ?)`,
+      id,
+      acct.name,
+      secret,
+      name,
+      v.view,
+      at,
+      theirName,
+      theirNote,
+    );
+    const mySide = U.side(this.base, secret);
+    const payload: Record<string, unknown> = { side: mySide, name };
+    if (note) payload.note = note;
+    let r = null;
+    for (let t = 0; t < 3; t++) {
+      if (t) await sleep(1000);
+      r = await safeFetch(this.net, connectHref, { method: "POST", body: JSON.stringify(payload) });
+      if (r && r.status < 500) break;
+    }
+    const sideBody = r && r.status === 201 ? jsonOf(r) : null;
+    const selfHref = (sideBody?.links as Record<string, { href?: unknown }> | undefined)?.self?.href;
+    const loc = r?.headers.get("location") ?? (typeof selfHref === "string" ? selfHref : null);
+    if (!r || r.status !== 201 || !loc || rule1(loc, this.dev)) {
+      const c = (await one<ConnRow>(this.db, "select * from connections where id = ?", id))!;
+      await endConn(this, c, false);
+      throw gateway(r ? `The other host answered connect with ${r.status}.` : "The other host did not answer connect.", r?.status);
+    }
+    const copy = sideBody ? copyOf(sideBody, theirName) : { state: "pending", name: theirName, card: null, actions: "{}" };
+    await run(
+      this.db,
+      `update connections set listed = 1, peer = ?, theirs_state = ?, theirs_name = ?, theirs_card = ?, theirs_fetched = ?,
+         theirs_etag = ?, theirs_actions = ? where id = ?`,
+      loc,
+      copy.state,
+      copy.name,
+      copy.card,
+      Date.now(),
+      r.headers.get("etag"),
+      copy.actions,
+      id,
+    );
+    const c = (await one<ConnRow>(this.db, "select * from connections where id = ?", id))!;
+    await run(this.db, "update connections set side_hash = ? where id = ?", await freshKey(this, c), id);
+    await setFetchDue(this, id, Date.now() + maxAgeOf(r.headers) * 1000);
+    const { r: res } = await this.connResOf(acct, id);
+    return this.created(req, res, acct, res.links.self);
+  }
+
+  // export and import (12 §8)
+
+  async exportDump(acct: AccountRow): Promise<Response> {
+    const entries = await entriesOf(this.db, acct.name);
+    const views = await viewsOf(this.db, acct.name);
+    const conns = await all<ConnRow>(
+      this.db,
+      "select * from connections where account = ? and listed = 1 and state in ('pending', 'active') and forwarded is null order by created, rowid",
+      acct.name,
+    );
+    const dump = {
+      type: "export",
+      exported: now(),
+      name: acct.owner_name,
+      entries: entries.map((e) => {
+        const o: Record<string, unknown> = { id: e.id, property: e.property, value: JSON.parse(e.value) };
+        if (e.label) o.label = e.label;
+        return o;
+      }),
+      views: views.map((v) => ({ id: v.id, name: v.name, entries: list(v.entries) })),
+      connections: conns.map((c) => {
+        const o: Record<string, unknown> = { id: c.id, state: c.state, name: c.name };
+        if (c.petname) o.petname = c.petname;
+        Object.assign(o, { view: c.view, also: list(c.also), except: list(c.except_ids), "one-sided": !!c.one_sided, created: now(c.created), side: sideUrl(this.base, c) });
+        if (c.peer && !c.one_sided) o.peer = c.peer;
+        if (list(c.was).length) o.was = list(c.was);
+        const t: Record<string, unknown> = { name: c.theirs_name };
+        if (c.theirs_note) t.note = c.theirs_note;
+        if (c.theirs_card) t.card = cardOf(c.theirs_card);
+        if (c.theirs_fetched) t.fetched = now(c.theirs_fetched);
+        o.theirs = t;
+        return o;
+      }),
+    };
+    const headers = new Headers({
+      "Content-Type": "application/json",
+      "Content-Disposition": 'attachment; filename="htidp-export.json"',
+      "Cache-Control": "private, no-cache",
+      "Referrer-Policy": "no-referrer",
+    });
+    return new Response(JSON.stringify(dump), { status: 200, headers });
+  }
+
+  async importDump(req: Request, acct: AccountRow): Promise<Response> {
+    const body = await readBody(req, IMPORT_LIMIT);
+    const v = check(body, ownerRes(this.ob, acct).actions.import.fields);
+    const has =
+      (await one(this.db, "select 1 from entries where account = ? limit 1", acct.name)) ??
+      (await one(this.db, "select 1 from connections where account = ? limit 1", acct.name));
+    if (has) throw new HttpError(409, "Import is for an owner with no entries and no connections.");
+    const dump = parseDump(v.data, this.dev);
+    if (typeof dump === "string") throw bad([{ field: "data", detail: dump }]);
+
+    const at = Date.now();
+    const taken = async (table: string, id: string) => !!(await one(this.db, `select 1 from ${table} where id = ?`, id));
+    const ids = new Map<string, string>();
+    const remap = async (table: string, prefix: string, id: string) => {
+      const key = `${table}:${id}`;
+      if (!ids.has(key)) ids.set(key, (await taken(table, id)) ? newId(prefix) : id);
+      return ids.get(key)!;
+    };
+    const stmts: D1PreparedStatement[] = [
+      this.db.prepare("update invites set revoked = 1 where account = ? and revoked = 0").bind(acct.name),
+      this.db.prepare("update accounts set owner_name = ? where name = ?").bind(dump.name, acct.name),
+      this.db.prepare("delete from views where account = ?").bind(acct.name),
+    ];
+    const eid = async (id: string) => remap("entries", "e", id);
+    const vid = async (id: string) => remap("views", "v", id);
+    let pos = 0;
+    for (const e of dump.entries) {
+      stmts.push(
+        this.db
+          .prepare("insert into entries (id, account, pos, property, value, label) values (?, ?, ?, ?, ?, ?)")
+          .bind(await eid(e.id), acct.name, ++pos, e.property, JSON.stringify(e.value), e.label ?? null),
+      );
+    }
+    pos = 0;
+    for (const w of dump.views) {
+      const ents = await Promise.all(w.entries.map(eid));
+      stmts.push(this.db.prepare("insert into views (id, account, pos, name, entries) values (?, ?, ?, ?, ?)").bind(await vid(w.id), acct.name, ++pos, w.name, JSON.stringify(ents)));
+    }
+    const made: { id: string; secret: string; peer: string | null }[] = [];
+    for (const k of dump.connections) {
+      const id = await remap("connections", "k", k.id);
+      const secret = newSecret();
+      const t = k.theirs ?? {};
+      stmts.push(
+        this.db
+          .prepare(
+            `insert into connections (id, account, secret, listed, state, name, petname, view, also, except_ids, one_sided, created,
+               peer, was, checked, theirs_name, theirs_note, theirs_card, theirs_fetched)
+             values (?, ?, ?, 1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?)`,
+          )
+          .bind(
+            id,
+            acct.name,
+            secret,
+            k.state,
+            k.name,
+            k.petname ?? null,
+            await vid(k.view),
+            JSON.stringify(await Promise.all(k.also.map(eid))),
+            JSON.stringify(await Promise.all(k.except.map(eid))),
+            k.oneSided ? 1 : 0,
+            k.created ?? at,
+            k.oneSided ? null : (k.peer ?? null),
+            JSON.stringify([k.side, ...k.was.filter((u) => u !== k.side)]),
+            t.name || k.petname || "Unknown",
+            t.note ?? null,
+            t.card ? JSON.stringify(t.card) : null,
+            t.fetched ?? null,
+          ),
+      );
+      made.push({ id, secret, peer: k.oneSided ? null : (k.peer ?? null) });
+    }
+    await this.db.batch(stmts);
+    for (const m of made) {
+      const c = (await one<ConnRow>(this.db, "select * from connections where id = ?", m.id))!;
+      await run(this.db, "update connections set side_hash = ? where id = ?", await freshKey(this, c), m.id);
+      if (!m.peer) continue;
+      await enqueue(this, m.id, "post", "moved", Date.now(), Date.now() + 7 * 86400000, JSON.stringify({ side: U.side(this.base, m.secret) }));
+      await setFetchDue(this, m.id, Date.now() + 60000);
+      kick(this, m.id, "post", "moved", [300]);
+    }
+    const fresh = (await one<AccountRow>(this.db, "select * from accounts where name = ?", acct.name))!;
+    return this.changed(req, ownerRes(this.ob, fresh), fresh, U.owner(this.ob));
+  }
+
+  // ---- invites, to anyone who holds the URL (10 §2, §3, §8) ----
+
+  async invitePublic(req: Request, secret: string, rest: string[]): Promise<Response> {
+    const i = await one<InviteRow>(this.db, "select * from invites where secret = ?", secret);
+    const sub = rest.join("/");
+    if (!i || rest.length > 1 || !["", "card.vcf", "connect", "leave-card"].includes(sub)) return this.notFound(req, "secret");
+    const live = liveInvite(i, Date.now());
+    const gone = () => problem(req, 410, "This invite has been used up, has expired or was withdrawn.", { kind: "secret" });
+    if (sub === "" || sub === "card.vcf") {
+      if (!live) return gone();
+      if (!this.isGet(req)) return this.notAllowed(req, "GET, HEAD", "secret");
+      const entries = await entriesOf(this.db, i.account);
+      const view = await one<ViewRow>(this.db, "select * from views where id = ?", i.view);
+      const card = inviteCard(i, entries, view);
+      if (sub === "card.vcf") return vcardResponse(req, toVcard(card, i.name), vcfName(i.name));
+      const r = publicInviteRes(this.base, i, card);
+      return represent(req, r, {
+        kind: "secret",
+        vcard: () => ({ text: toVcard(card, i.name), filename: vcfName(i.name) }),
+        headers: { "Access-Control-Allow-Origin": "*" },
+      });
+    }
+    if (req.method !== "POST") return live ? this.notAllowed(req, "POST", "secret") : gone();
+    if (sub === "connect") return this.connect(req, i, live, gone);
+    if (!live) return gone();
+    return this.leaveCard(req, i);
+  }
+
+  async sideAnswer(req: Request, c: ConnRow, status: number): Promise<Response> {
+    const self = sideUrl(this.base, c);
+    if (this.html(req)) return seeOther(self, "secret");
+    const entries = await entriesOf(this.db, c.account);
+    const view = await one<ViewRow>(this.db, "select * from views where id = ?", c.view);
+    const r = await sideRes(this.base, c, sideCard(c, entries, view));
+    return represent(req, r, { kind: "secret", status, location: self, maxAge: SIDE_MAX_AGE });
+  }
+
+  async connect(req: Request, i: InviteRow, live: boolean, gone: () => Response): Promise<Response> {
+    const body = await readBody(req);
+    const side = sideFromBody(body);
+    const repeat = async () => {
+      const k = side ? await one<ConnRow>(this.db, "select * from connections where invite = ? and connect_side = ?", i.id, side) : null;
+      if (!k) return null;
+      if (k.state === "ended") return problem(req, 410, "This connection has ended.", { kind: "secret" });
+      return this.sideAnswer(req, k, 201);
+    };
+    const again = await repeat();
+    if (again) return again;
+    if (!live) return gone();
+    const r = publicInviteRes(this.base, i, { type: ["h-card"], properties: {} });
+    const v = check(body, r.actions.connect.fields);
+    const why = rule1(v.side, this.dev);
+    if (why) throw bad([{ field: "side", detail: why }]);
+    const at = Date.now();
+    const spent = await run(
+      this.db,
+      "update invites set uses_left = uses_left - 1 where id = ? and revoked = 0 and uses_left > 0 and expires > ?",
+      i.id,
+      at,
+    );
+    if (!spent) return gone();
+    const id = newId("k");
+    try {
+      await run(
+        this.db,
+        `insert into connections (id, account, secret, listed, state, name, view, created, invite, connect_side, peer, checked,
+           check_until, theirs_name, theirs_note)
+         values (?, ?, ?, 1, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?)`,
+        id,
+        i.account,
+        newSecret(),
+        i.review ? "pending" : "active",
+        i.name,
+        i.view,
+        at,
+        i.id,
+        v.side,
+        v.side,
+        at + CHECK_FOR,
+        v.name,
+        (v.note as string | undefined) || null,
+      );
+    } catch (e) {
+      // A repeat that raced this one: give the use back and answer as the first did.
+      await run(this.db, "update invites set uses_left = uses_left + 1 where id = ?", i.id);
+      const r2 = await repeat();
+      if (r2) return r2;
+      throw e;
+    }
+    const c = (await one<ConnRow>(this.db, "select * from connections where id = ?", id))!;
+    await run(this.db, "update connections set side_hash = ? where id = ?", await freshKey(this, c), id);
+    // The other host stores this side's URL only once this answer reaches it, so the first
+    // tries come soon and close together; the cron carries on with the rest (10 §3 step 5).
+    await enqueue(this, id, "check", "", at + 5000, at + CHECK_FOR);
+    kick(this, id, "check", "", [100, 300, 700, 1500, 3500], true);
+    return this.sideAnswer(req, c, 201);
+  }
+
+  async leaveCard(req: Request, i: InviteRow): Promise<Response> {
+    const body = await readBody(req);
+    const r = publicInviteRes(this.base, i, { type: ["h-card"], properties: {} });
+    const v = check(body, r.actions["leave-card"].fields);
+    const name = v.name as string;
+    let card: Card;
+    if (v.card !== undefined && v.card !== null) {
+      const why = cardError(v.card as Json, false);
+      if (why) throw bad([{ field: "card", detail: why }]);
+      card = structuredClone(v.card) as Card;
+      card.properties = card.properties ?? {};
+      if (!card.properties.name || !card.properties.name.length) card.properties.name = [name];
+    } else {
+      const email = (v.email as string | undefined) || "";
+      if (email && !email.includes("@")) throw bad([{ field: "email", detail: "must contain @" }]);
+      const tel = (v.tel as string | undefined) || "";
+      card = { type: ["h-card"], properties: { name: [name] } };
+      if (tel) card.properties.tel = [tel];
+      if (email) card.properties.email = [email];
+    }
+    const at = Date.now();
+    const spent = await run(
+      this.db,
+      "update invites set uses_left = uses_left - 1 where id = ? and revoked = 0 and uses_left > 0 and expires > ?",
+      i.id,
+      at,
+    );
+    if (!spent) return problem(req, 410, "This invite has been used up, has expired or was withdrawn.", { kind: "secret" });
+    const id = newId("k");
+    await run(
+      this.db,
+      `insert into connections (id, account, secret, listed, state, name, view, created, invite, one_sided, checked,
+         theirs_name, theirs_note, theirs_card, theirs_fetched)
+       values (?, ?, ?, 1, ?, ?, ?, ?, ?, 1, 1, ?, ?, ?, ?)`,
+      id,
+      i.account,
+      newSecret(),
+      i.review ? "pending" : "active",
+      i.name,
+      i.view,
+      at,
+      i.id,
+      name,
+      (v.note as string | undefined) || null,
+      JSON.stringify(card),
+      at,
+    );
+    const c = (await one<ConnRow>(this.db, "select * from connections where id = ?", id))!;
+    return this.sideAnswer(req, c, 201);
+  }
+
+  // ---- sides (10 §4 to §7) ----
+
+  async side(req: Request, secret: string, rest: string[]): Promise<Response> {
+    const c = await one<ConnRow>(this.db, "select * from connections where secret = ?", secret);
+    const sub = rest.join("/");
+    const known = ["", "card.vcf", "changed", "moved", "end"];
+    if (!c || rest.length > 1 || !known.includes(sub)) return this.notFound(req, "secret");
+    if (c.forwarded) {
+      if (sub !== "") return this.notFound(req, "secret");
+      if (!this.isGet(req)) return this.notAllowed(req, "GET, HEAD", "secret");
+      return seeOther(c.forwarded, "secret", {}).status === 303 ? this.redirect308(c.forwarded) : this.notFound(req, "secret");
+    }
+    if (c.state === "ended") return problem(req, 410, "This connection has ended.", { kind: "secret" });
+    const hasPeer = !!c.peer && !c.one_sided;
+    if ((sub === "changed" || sub === "moved") && !hasPeer) return this.notFound(req, "secret");
+    if (sub === "card.vcf" && c.state !== "active") return this.notFound(req, "secret");
+    const self = sideUrl(this.base, c);
+    if (sub === "" || sub === "card.vcf") {
+      if (!this.isGet(req)) return this.notAllowed(req, "GET, HEAD", "secret");
+      const entries = await entriesOf(this.db, c.account);
+      const view = await one<ViewRow>(this.db, "select * from views where id = ?", c.view);
+      const card = sideCard(c, entries, view);
+      const vcard = () => ({ text: toVcard(card, c.name), filename: vcfName(c.name) });
+      if (sub === "card.vcf") return vcardResponse(req, vcard().text, vcard().filename);
+      const r = await sideRes(this.base, c, card);
+      return represent(req, r, { kind: "secret", maxAge: SIDE_MAX_AGE, vcard: c.state === "active" ? vcard : undefined });
+    }
+    if (req.method !== "POST") return this.notAllowed(req, "POST", "secret");
+    if (sub === "end") {
+      // Whoever holds this side ended it; when that is the peer, its side is gone too.
+      await endConn(this, c, false, true);
+      return doneOr303(req, self, "secret");
+    }
+    if (sub === "changed") {
+      if (c.checked) {
+        await enqueue(this, c.id, "fetch", "", Date.now());
+        kick(this, c.id, "fetch", "", [200]);
+      } else {
+        await enqueue(this, c.id, "check", "", Date.now(), c.check_until);
+        kick(this, c.id, "check", "", [200]);
+      }
+      return doneOr303(req, self, "secret");
+    }
+    // moved
+    const body = await readBody(req);
+    const v = check(body, { side: { type: "url", required: true, max: 2048 } });
+    const target = v.side as string;
+    const why = rule1(target, this.dev);
+    if (why) throw bad([{ field: "side", detail: why }]);
+    if (target === c.peer) return doneOr303(req, self, "secret");
+    const f = await safeFetch(this.net, target);
+    const o = f && f.status === 200 ? jsonOf(f) : null;
+    const digests = await ownDigests(this, c);
+    if (!f || !o || o.type !== "connection" || typeof o.peer !== "string" || !digests.includes(o.peer)) {
+      throw new HttpError(409, "The new side does not name this side as its peer.");
+    }
+    const copy = copyOf(o, c.theirs_name);
+    await run(
+      this.db,
+      `update connections set peer = ?, checked = 1, theirs_state = ?, theirs_name = ?, theirs_card = ?, theirs_fetched = ?,
+         theirs_etag = ?, theirs_actions = ? where id = ?`,
+      target,
+      copy.state,
+      copy.name,
+      copy.card,
+      Date.now(),
+      f.headers.get("etag"),
+      copy.actions,
+      c.id,
+    );
+    await run(this.db, "delete from jobs where conn = ? and kind = 'check'", c.id);
+    await setFetchDue(this, c.id, Date.now() + maxAgeOf(f.headers) * 1000);
+    await notifyChanged(this, c.account, c.id);
+    return doneOr303(req, self, "secret");
+  }
+
+  redirect308(to: string): Response {
+    const headers = new Headers({ Location: to, Vary: "Accept" });
+    headers.set("Cache-Control", "private, no-cache");
+    headers.set("Referrer-Policy", "no-referrer");
+    headers.set("X-Robots-Tag", "noindex");
+    return new Response(null, { status: 308, headers });
+  }
+}
+
+// ---- the dump of 12 §8 ----
+
+interface DumpConn {
+  id: string;
+  state: string;
+  name: string;
+  petname?: string;
+  view: string;
+  also: string[];
+  except: string[];
+  oneSided: boolean;
+  created?: number;
+  side: string;
+  peer?: string;
+  was: string[];
+  theirs?: { name?: string; note?: string; card?: Card; fetched?: number };
+}
+interface Dump {
+  name: string;
+  entries: { id: string; property: string; value: string | Record<string, string>; label?: string }[];
+  views: { id: string; name: string; entries: string[] }[];
+  connections: DumpConn[];
+}
+
+const isObj = (x: unknown): x is Record<string, unknown> => !!x && typeof x === "object" && !Array.isArray(x);
+const isStrList = (x: unknown): x is string[] => Array.isArray(x) && x.every((s) => typeof s === "string");
+const text = (x: unknown, max: number) => typeof x === "string" && x.trim() !== "" && cpLen(x) <= max;
+const timeMs = (x: unknown): number | undefined => {
+  if (typeof x !== "string") return undefined;
+  const t = Date.parse(x);
+  return Number.isNaN(t) ? undefined : t;
+};
+
+/** Check a dump. Returns it in the shape the import needs, or a reason it is not a dump. */
+export function parseDump(d: unknown, dev: boolean): Dump | string {
+  if (!isObj(d) || d.type !== "export") return "is not an export dump (type must be export)";
+  if (!text(d.name, 80)) return "name must be 1 to 80 characters";
+  if (!Array.isArray(d.entries) || !Array.isArray(d.views) || !Array.isArray(d.connections)) return "entries, views and connections must be lists";
+  const out: Dump = { name: (d.name as string).trim(), entries: [], views: [], connections: [] };
+  const eids = new Set<string>();
+  for (const e of d.entries) {
+    if (!isObj(e) || typeof e.id !== "string" || !ID.test(e.id) || eids.has(e.id)) return "an entry has a missing or repeated id";
+    if (typeof e.property !== "string" || !PROPERTY.test(e.property)) return `entry ${e.id} has a bad property`;
+    if (e.label !== undefined && !text(e.label, 40)) return `entry ${e.id} has a bad label`;
+    if (e.property === "adr") {
+      if (!isObj(e.value)) return `entry ${e.id}: an address is an object`;
+      const parts: Record<string, string> = {};
+      for (const p of ADR_PARTS) {
+        const x = e.value[p];
+        if (x === undefined || x === "") continue;
+        if (typeof x !== "string" || cpLen(x) > 200) return `entry ${e.id}: ${p} is not text of at most 200 characters`;
+        parts[p] = x;
+      }
+      if (!Object.keys(parts).length) return `entry ${e.id}: an address needs a part`;
+      out.entries.push({ id: e.id, property: "adr", value: parts, label: e.label as string | undefined });
+    } else {
+      if (!text(e.value, 1024)) return `entry ${e.id} has a bad value`;
+      out.entries.push({ id: e.id, property: e.property, value: e.value as string, label: e.label as string | undefined });
+    }
+    eids.add(e.id);
+  }
+  const vids = new Set<string>();
+  for (const w of d.views) {
+    if (!isObj(w) || typeof w.id !== "string" || !ID.test(w.id) || vids.has(w.id)) return "a view has a missing or repeated id";
+    if (!text(w.name, 40)) return `view ${w.id} has a bad name`;
+    if (!isStrList(w.entries) || w.entries.some((x) => !eids.has(x))) return `view ${w.id} names an entry the dump does not hold`;
+    vids.add(w.id);
+    out.views.push({ id: w.id, name: (w.name as string).trim(), entries: [...new Set(w.entries)] });
+  }
+  const kids = new Set<string>();
+  for (const k of d.connections) {
+    if (!isObj(k) || typeof k.id !== "string" || !ID.test(k.id) || kids.has(k.id)) return "a connection has a missing or repeated id";
+    kids.add(k.id);
+    if (k.state !== "pending" && k.state !== "active") return `connection ${k.id}: state must be pending or active`;
+    if (!text(k.name, 80)) return `connection ${k.id} has a bad name`;
+    if (k.petname !== undefined && !text(k.petname, 80)) return `connection ${k.id} has a bad petname`;
+    if (typeof k.view !== "string" || !vids.has(k.view)) return `connection ${k.id} names a view the dump does not hold`;
+    const also = k.also ?? [];
+    const except = k.except ?? [];
+    if (!isStrList(also) || !isStrList(except) || [...also, ...except].some((x) => !eids.has(x))) return `connection ${k.id} names an entry the dump does not hold`;
+    const oneSided = k["one-sided"] === true;
+    if (k["one-sided"] !== undefined && typeof k["one-sided"] !== "boolean") return `connection ${k.id}: one-sided must be true or false`;
+    if (typeof k.side !== "string" || rule1(k.side, dev)) return `connection ${k.id} has a bad side`;
+    if (!oneSided && (typeof k.peer !== "string" || rule1(k.peer, dev))) return `connection ${k.id} has a bad peer`;
+    const was = k.was ?? [];
+    if (!isStrList(was)) return `connection ${k.id}: was must be a list of URLs`;
+    let theirs: DumpConn["theirs"];
+    if (k.theirs !== undefined) {
+      if (!isObj(k.theirs)) return `connection ${k.id}: theirs must be an object`;
+      const t = k.theirs;
+      theirs = {};
+      if (typeof t.name === "string" && t.name.trim()) theirs.name = cpSlice(t.name.trim(), 80);
+      if (typeof t.note === "string" && t.note.trim()) theirs.note = cpSlice(t.note.trim(), 240);
+      if (t.card !== undefined && !cardError(t.card as Json, false)) theirs.card = t.card as Card;
+      theirs.fetched = timeMs(t.fetched);
+    }
+    out.connections.push({
+      id: k.id,
+      state: k.state,
+      name: (k.name as string).trim(),
+      petname: typeof k.petname === "string" ? k.petname.trim() : undefined,
+      view: k.view,
+      also: [...new Set(also)],
+      except: [...new Set(except)],
+      oneSided,
+      created: timeMs(k.created),
+      side: k.side,
+      peer: oneSided ? undefined : (k.peer as string),
+      was,
+      theirs,
+    });
+  }
+  return out;
+}
