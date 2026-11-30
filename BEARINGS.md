@@ -5,9 +5,9 @@ priority: 2
 goal: Build a protocol and proof of concept for decentralized identity sharing and messaging
 home: wally
 zmx: w.htidp
-waiting_on: []
+waiting_on: [whether to strip the 22 MB Go binary from unpushed history before the first push]
 blocked: []
-next: [step 15 level 4 client (running), then review the whole for what to tighten before a push]
+next: [decide on the Go binary in history, then push, close the level 3 and 4 gaps, deploy the Workers host and client]
 ---
 ## Upkeep
 - README / CLAUDE.md: when how to build, run or test changes.
@@ -25,7 +25,13 @@ next: [step 15 level 4 client (running), then review the whole for what to tight
 - [x] 14a Python host and level 4 suite
 - [x] 14b Workers host
 - [x] 14c Go host
-- [ ] 15 Client: calls, video, companion mode, the "send your address" form
+- [x] 15 Client: calls, video, companion mode, the "send your address" form
+
+### Gaps left by levels 3 and 4
+- [ ] Client tests for glare, busy, the 60-second missed call, a refused signal, mute and camera off, and opening a call from its push
+- [ ] Unit tests for the Workers host's relay credentials (hosts/ts/src/relay.ts): reuse until half-life, config change, Cloudflare failure
+- [ ] Notes kept from card replies live in one browser's localStorage and do not follow the account
+- [ ] Calls tested only on one machine with no relay; try two networks once a TURN server exists
 
 ### Yours, when you choose
 - [ ] Push to GitHub (nothing pushed since 2025-12-29). History holds a 22 MB Go binary (hosts/go/go, steps 8c and 11c, now untracked); decide whether to strip it from the unpushed commits first
@@ -62,6 +68,7 @@ next: [step 15 level 4 client (running), then review the whole for what to tight
 ## Inbox
 
 ## Done
+- 2026-11-30 Step 15: level 4 client; vectors 150 passed; flow with real calls passes on three host pairs. All four levels built
 - 2026-11-30 Step 14c: level 4 on the Go host; all three hosts at level 4; suite 382 passed, 5 skipped on every host and pair
 - 2026-11-30 Step 14b: level 4 on the Workers host; keyed hosts post changed (224); suite ts 382/5, go 368/19
 - 2026-11-30 Step 14a: level 4 on the Python host; suite 380 passed, 5 skipped (python); ts and go 366 passed, 19 skipped
