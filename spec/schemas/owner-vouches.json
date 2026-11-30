@@ -1,0 +1,13 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "owner-vouches",
+  "description": "The owner's vouches (12 §10).",
+  "type": "object",
+  "required": ["type", "vouches", "links", "actions"],
+  "properties": {
+    "type": { "const": "owner-vouches" },
+    "vouches": { "type": "array", "maxItems": 8, "items": { "$ref": "owner-vouch-summary.json" } },
+    "links": { "allOf": [{ "$ref": "links.json" }, { "required": ["self", "owner"] }] },
+    "actions": { "allOf": [{ "$ref": "actions.json" }, { "required": ["add"] }] }
+  }
+}

@@ -1,0 +1,29 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "statement",
+  "description": "The payload of a signed statement (22 §5).",
+  "type": "object",
+  "required": ["type", "signer", "text", "signed"],
+  "properties": {
+    "type": { "const": "statement" },
+    "signer": { "$ref": "key-set.json#/$defs/kid" },
+    "text": { "type": "string", "minLength": 1, "maxLength": 2000 },
+    "signed": { "$ref": "key-set.json#/$defs/time" },
+    "about": {
+      "type": "string",
+      "maxLength": 2048,
+      "anyOf": [{ "pattern": "^https://" }, { "pattern": "^sha256:[A-Za-z0-9_-]{43}$" }]
+    },
+    "to": { "$ref": "#/$defs/to" }
+  },
+  "$defs": {
+    "to": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 16,
+      "uniqueItems": true,
+      "items": { "$ref": "key-set.json#/$defs/kid" },
+      "description": "The root kids a signed payload is meant for (22 §3)."
+    }
+  }
+}

@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vouches</title>
+<link rel="self" href="https://b.example/me/vouches">
+</head>
+<body data-type="owner-vouches">
+
+<p><a rel="owner" href="https://b.example/me">Bob</a></p>
+<h1>Vouches</h1>
+
+<ul>
+<li data-member="vouches" data-type="owner-vouch-summary">
+  <h2><a rel="self" href="https://b.example/me/vouches/vo1"><span data-member="org">acme.example</span>: <span data-member="role">Support</span></a></h2>
+  <p><code data-member="id">vo1</code>, until <time data-member="until" datetime="2027-03-01T00:00:00Z">28 February 2027, 18:00 CST</time>.</p>
+</li>
+<li data-member="vouches" data-type="owner-vouch-summary">
+  <h2><a rel="self" href="https://b.example/me/vouches/vo2"><span data-member="org">acme.example</span>: <span data-member="role">Support</span></a></h2>
+  <p><code data-member="id">vo2</code>, until <time data-member="until" datetime="2027-03-31T00:00:00Z">30 March 2027, 19:00 CDT</time>.</p>
+</li>
+</ul>
+
+<h2>Add a vouch</h2>
+<form method="post" action="https://b.example/me/vouches/add" data-action="add">
+  <input type="hidden" name="_lists" value="views">
+  <p><label>Chain <textarea name="chain" data-field-type="json" required maxlength="8192" rows="6"></textarea></label></p>
+  <fieldset>
+    <legend>Shown in</legend>
+    <p><label><input type="checkbox" name="views" value="v1"> Everyone</label></p>
+    <p><label><input type="checkbox" name="views" value="v2"> Customers</label></p>
+  </fieldset>
+  <p><button>Add</button></p>
+</form>
+
+</body>
+</html>

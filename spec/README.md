@@ -12,17 +12,21 @@ different hosts. This directory specifies it.
 | [11-card.md](11-card.md)               | The card: h-card as JSON, as HTML and as vCard.                 |
 | [12-owner.md](12-owner.md)             | The owner interface: what a client says to its own host.        |
 | [20-keys.md](20-keys.md)               | Level 2: the root and its recovery phrase, the key set, host keys, signed requests, verifying a contact. |
+| [21-vouch.md](21-vouch.md)             | Level 2: an organisation's file on its domain, vouches and their chains, showing them on a side. |
+| [22-sign.md](22-sign.md)               | Level 2: documents and statements signed by a device, and the bundle that carries a signed document. |
+| [23-seal.md](23-seal.md)               | Level 2: sealing a signed statement for its recipients' devices with HPKE. |
 | [names.md](names.md)                   | Every link, action, `type`, member and field, one line each.    |
 | [decisions.md](decisions.md)           | What was decided while writing this, and why.                   |
 | [schemas/](schemas/)                   | A JSON Schema (2020-12) for every resource and every request.   |
-| [examples/](examples/)                 | A JSON example of each; HTML examples of the invite, the side, the owner's card, a view, a connection, the connections list and the keys; vCard examples of the side. |
-| [vectors/](vectors/README.md)          | Test vectors for 20: phrases, key sets, signed requests, safety numbers, sizes. |
+| [examples/](examples/)                 | A JSON example of each; HTML examples of the invite, the side, the owner's card, a view, a connection, the connections list, the keys, the vouches and a vouch; vCard examples of the side. |
+| [vectors/](vectors/README.md)          | Test vectors for 20 to 23: phrases, key sets, signed requests, safety numbers, sizes, vouch chains, signatures, sealed payloads. |
 | [check.py](check.py)                   | Checks every example against its schema, each HTML and vCard example against its JSON twin, and every vector. |
 
-Read 00 first. To build a host, read 10, 11 and 12, then 20 for level 2. To build a client, read
-12 and 11, then 20.
+Read 00 first. To build a host, read 10, 11 and 12, then 20 and 21 for level 2. To build a
+client, read 12 and 11, then 20 to 23.
 
-Level 1 is 00 to 12: connect, and show a card. Level 2 is 20: keys. Each level adds resources,
+Level 1 is 00 to 12: connect, and show a card. Level 2 is 20 to 23: keys, vouches, signatures
+and sealing. Each level adds resources,
 links and actions and changes none of what came before, so a host or client built from the
 level 1 files keeps working beside newer ones (20, section 13).
 
@@ -68,5 +72,5 @@ uv run --script spec/check.py
 
 It fails if an example does not fit its schema, if an example has no schema, if a schema has no
 example, if an HTML or vCard example and its JSON twin differ, or if a vector does not hold when
-read again from the text of 20. It needs only `uv`; its dependencies are named in the script.
+read again from the text of 20 to 23. It needs only `uv`; its dependencies are named in the script.
 The vectors are made by `uv run --script spec/vectors/make.py` (vectors/README.md).

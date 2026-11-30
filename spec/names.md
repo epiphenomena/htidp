@@ -27,6 +27,16 @@ Numbers in brackets say where the name is defined: 00, 10, 11, 12, 20 and the se
 | `keys`              | A side's owner's key set, on the peer surface.           | 20 §8.1 |
 | `owner-keys`        | The owner's key set and this account's host key.         | 12 §9   |
 | `key-set`           | The payload of a key set JWS. Not a resource.            | 20 §7.1 |
+| `org`               | An organisation file at `/.well-known/htidp-org`.        | 21 §3.2 |
+| `vouch`             | The payload of a vouch JWS. Not a resource.              | 21 §4.1 |
+| `vouches`           | A side owner's vouches, on the peer surface.             | 21 §5.1 |
+| `owner-vouches`     | The list of the owner's vouches.                         | 12 §10  |
+| `owner-vouch`       | One vouch the owner holds, with its chain and views.     | 12 §10  |
+| `owner-vouch-summary` | A vouch as the vouches list holds it, without actions. | 12 §10  |
+| `document`          | The payload of a document signature. Not a resource.     | 22 §4.2 |
+| `statement`         | The payload of a signed statement. Not a resource.       | 22 §5   |
+| `signed-document`   | A bundle: a document's signature, key set and vouches.   | 22 §7.1 |
+| `sealed`            | A sealed payload.                                        | 23 §4   |
 
 Inside a card, `type` is a list, as microformats2 has it:
 
@@ -59,6 +69,8 @@ Inside a card, `type` is a list, as microformats2 has it:
 | `side`        | `owner-connection`, `owner-connection-summary` | My side of the connection, as the peer sees it. | 12 §7  |
 | `keys`        | `connection`                          | The side owner's `keys` resource. Level 2.          | 20 §8.1 |
 | `keys`        | `owner`                               | The `owner-keys`. Level 2.                          | 12 §9  |
+| `vouches`     | `connection`                          | The side owner's `vouches` resource, when its view shows one. Level 2. | 21 §5.1 |
+| `vouches`     | `owner`                               | The `owner-vouches`. Level 2.                       | 12 §10 |
 
 ## Action names
 
@@ -90,6 +102,9 @@ Inside a card, `type` is a list, as microformats2 has it:
 | `forward`    | `owner-connection`  | Old host: redirect my old side to its new URL. Optional.     | 12 §8   |
 | `verify`     | `owner-connection`  | Records how their root was checked; adopts an offered root. Level 2. | 12 §7 |
 | `publish`    | `owner-keys`        | Sets the owner's key set. Level 2.                           | 12 §9   |
+| `add`        | `owner-vouches`     | Adds a vouch chain. Level 2.                                 | 12 §10  |
+| `update`     | `owner-vouch`       | Sets the views that show a vouch. Level 2.                   | 12 §10  |
+| `remove`     | `owner-vouch`       | Deletes a vouch. Level 2.                                    | 12 §10  |
 
 ## Members of every resource
 
@@ -213,6 +228,12 @@ Card properties, each a list:
 | `root-kid`    | `owner-keys`                       | kid of its root. Level 2.                              | 12 §9 |
 | `host-key`    | `owner-keys`                       | key: this account's host key. Level 2.                 | 12 §9 |
 | `host-kid`    | `owner-keys`                       | kid of `host-key`. Level 2.                            | 12 §9 |
+| `vouches`     | `owner-vouches`                    | list of `owner-vouch-summary`. Level 2.                | 12 §10 |
+| `org`         | `owner-vouch`, `owner-vouch-summary` | string: the chain's domain. Level 2.                 | 12 §10 |
+| `role`        | `owner-vouch`, `owner-vouch-summary` | string: the last link's role. Level 2.               | 12 §10 |
+| `until`       | `owner-vouch`, `owner-vouch-summary` | time: the earliest `until` of the links. Level 2.    | 12 §10 |
+| `chain`       | `owner-vouch`                      | list of vouch JWSs. Level 2.                           | 12 §10 |
+| `views`       | `owner-vouch`                      | list of view ids that show it. Level 2.                | 12 §10 |
 
 Members of `keys` (peer surface): `jws`, string, the key set (20 §8.1).
 
@@ -237,7 +258,27 @@ Members of a key set payload (20 §7.1): `type`, `root`, `seq`, `issued`, `devic
 `may`, `until`. Values of `may`: `peer-requests`, `card`. Values of `verified`: `no`,
 `safety-number`, `in-person`.
 
-Members of a key set JWS header (20 §7.2): `alg` (`EdDSA`), `kid`.
+Members of a key set JWS header (20 §7.2): `alg` (`EdDSA`), `kid`. A vouch, document or
+statement JWS has the same header.
+
+Members of `vouches` (peer surface): `vouches`, a flat list of vouch JWSs (21 §5.1).
+
+Members of an organisation file (21 §3.2): `type`, `domain`, `keys`, `revoked`.
+
+Members of a vouch payload (21 §4.1): `type`, `id`, `org`, `issuer`, `subject`, `subject-key`,
+`role`, `may-vouch`, `issued`, `until`. Reasons a chain is refused (21 §4.3): `chain`,
+`too-long`, `form`, `header`, `payload`, `kid`, `org`, `signature`, `may-vouch`, `time`,
+`revoked`, `subject`.
+
+Members of a signed payload (22 §3 to §5): `type`, `signer`, `signed`, `to`; of a document,
+also `name`, `media-type`, `size`, `sha256`, `statement`; of a statement, also `text`, `about`.
+Reasons it is refused (22 §6): `too-long`, `form`, `header`, `payload`, `device`, `signature`,
+`document`, `to`. Of a bundle (22 §7): `type`, `signature`, `keys`, `vouches`; outcomes
+`verified`, `root-only`; reasons beyond 22 §6, `form`, `root`.
+
+Members of a sealed payload (23 §4): `type`, `head`, `to`, `iv`, `ct`; of a wrap, `kid`, `enc`,
+`key`. The head `X25519-HKDF-SHA256-AES-128-GCM`; the HPKE `info` `htidp sealed`. Reasons it is
+refused (23 §6): `form`, `head`, `not-for-me`, `open`, `content`, then those of 22 §6.
 
 HTTP names used at level 2 (20 §9): the signature label `htidp`; the headers `Signature-Input`,
 `Signature`, `Content-Digest`, `Accept-Signature`; the invite fragment `k` (20 §10.1).
@@ -248,6 +289,7 @@ Members of `export` beyond those above:
 |------------|---------------------|---------------------------------|-------|
 | `exported` | `export`            | time                            | 12 §8 |
 | `keys`     | `export`            | string: the owner's key set. Level 2. | 12 §8 |
+| `vouches`  | `export`            | list of `{id, chain, views}`. Level 2. | 12 §8 |
 | `side`     | an exported connection | URL of my side               | 12 §8 |
 | `peer`     | an exported connection | URL of their side            | 12 §8 |
 
@@ -284,6 +326,8 @@ Members of `export` beyond those above:
 | `root-kid`       | `verify`                                  | text, with options | 12 §7 |
 | `jws`            | `publish`                                 | text    | 12 §9   |
 | `new-root`       | `publish`                                 | boolean | 12 §9   |
+| `chain`          | `add` on vouches                          | json    | 12 §10  |
+| `views`          | `add` on vouches, `update` on a vouch     | list, with options | 12 §10 |
 
 ## HTML attributes and classes
 
@@ -295,6 +339,7 @@ Members of `export` beyond those above:
 | `data-field-type`  | On a control: `json`, where the control alone cannot say so. | 00 §4 |
 | `rel`              | On `<a>` or `<link>`: the link of that name.                 | 00 §4 |
 | `_lists`           | The name of a hidden input; its value names a `list` field of the form. Not a field. | 00 §4, §5 |
+| `h-card`, `h-adr`, `h-x-labeled`, `p-*`, `u-*`, `dt-*` | microformats2 classes of a card. | 11 §5 |
 
 ## Member types a page does not show
 
@@ -304,9 +349,8 @@ A page writes every scalar member as text (00 §4). A reader knows the rest from
 |-----------------------------|------------------------------------------------------------------------------|
 | integer                     | `uses-left` (`owner-invite`); `status`, `peer-status` (error); `seq` (`owner-keys`, `theirs.keys`) |
 | boolean                     | `review` (`owner-invite`); `one-sided` (`owner-connection`, `owner-connection-summary`) |
-| list, always carried        | `entries` (`owner-card`, `owner-view`, `owner-view-summary`); `views` (`owner-views`); `invites` (`owner-invites`); `connections` (`owner-connections`); `also`, `except` (`owner-connection`); `entries`, `views`, `connections` (`export`) |
+| list, always carried        | `entries` (`owner-card`, `owner-view`, `owner-view-summary`); `views` (`owner-views`); `invites` (`owner-invites`); `connections` (`owner-connections`); `also`, `except` (`owner-connection`); `entries`, `views`, `connections`, `vouches` (`export`); `vouches` (`vouches`, `owner-vouches`); `chain`, `views` (`owner-vouch`) |
 | list, may be absent         | `was` (`owner-connection`, `owner-connection-summary`); `errors` (error)     |
 
 An always-carried list with no elements in a page is the empty list; a list that may be absent
 is absent (00 §4, rule 5). Inside a card, the microformats2 parsing rules apply instead.
-| `h-card`, `h-adr`, `h-x-labeled`, `p-*`, `u-*`, `dt-*` | microformats2 classes of a card. | 11 §5 |

@@ -3,7 +3,8 @@
 This document is level 2, part one. It gives each person a root key that their recovery phrase
 can make again, a signed list of their devices and hosts (the **key set**), a way for two people
 to check that they hold each other's real key, and signatures on the requests that hosts send
-each other. Part two (delegation, signed documents, sealed payloads) builds on it.
+each other. Part two builds on it: vouches (21), signed documents and statements (22), and
+sealed payloads (23).
 
 Everything here is added to level 1 by members, links, fields and headers that a level 1 reader
 ignores (00, section 8). Nothing changes what a level 1 host or peer must do. Section 13 says
@@ -12,14 +13,15 @@ exactly what a level 1 peer sees.
 ## 1. What level 2 proves, and what it does not
 
 Level 2 proves **continuity**: the person who holds this connection today holds the same root
-key as the person who made it. Part two adds that a domain vouches for a key. Neither proves
+key as the person who made it. Part two adds that **whoever controls a domain vouches for a
+key** (21), and that a device listed under a root signed given bytes (22). None of it proves
 legal identity. A key says "the same one as before", never "this is Alice Example of Springfield".
 Clients MUST NOT show a verified contact as proof of who someone is in law.
 
 A web client gives **no protection against the host that serves its script**. A host that serves
 the client can serve script that reads the phrase or signs with the root. A client SHOULD
 therefore be served from an origin other than the host that stores the owner's data, and from
-part two on, other than the host that stores sealed content. The client in this repository is
+part two on, other than the host that stores sealed content (23). The client in this repository is
 served from its own origin for this reason.
 
 One root key per person is used across all their connections. That is what lets a contact see
@@ -29,10 +31,11 @@ may come later as a separate feature.
 
 ## 2. Terms
 
-- **Root.** A person's Ed25519 key pair. The recovery phrase makes it. It signs only key sets.
+- **Root.** A person's Ed25519 key pair. The recovery phrase makes it. It signs only key sets and
+  vouches (21).
 - **Recovery phrase.** 24 words that encode the root (section 4).
 - **Device key.** A key pair made on one device and kept there: one Ed25519 key for signing and
-  one X25519 key for sealing (part two).
+  one X25519 key for sealing (23).
 - **Host key.** An Ed25519 key pair that a host holds for one account, and that the root names in
   the key set. It signs what the host sends to peers.
 - **Key set.** A JWS signed by the root that lists the device keys and host keys (section 7).
@@ -47,7 +50,7 @@ may come later as a separate feature.
 | use                    | primitive                                                            |
 |------------------------|----------------------------------------------------------------------|
 | signatures             | Ed25519 (RFC 8032), as JWS `alg: EdDSA` (RFC 8037)                   |
-| sealing (part two)     | HPKE (RFC 9180): DHKEM(X25519, HKDF-SHA256), HKDF-SHA256, AES-128-GCM |
+| sealing (23)           | HPKE (RFC 9180): DHKEM(X25519, HKDF-SHA256), HKDF-SHA256, AES-128-GCM |
 | hashes                 | SHA-256                                                              |
 | derivation of the root | HKDF-SHA256 (RFC 5869)                                               |
 
@@ -129,8 +132,8 @@ the device; in a browser they are made with `extractable: false`. They never liv
 never leave the device.
 
 The root lists each device in the key set (section 7). A device's kid is the kid of its signing
-key. At this level device keys are only listed; part two uses them to sign documents and to open
-sealed payloads.
+key. Here device keys are only listed. A device signs documents and statements with its signing
+key (22), and opens sealed payloads with its sealing key (23).
 
 ## 6. Host keys
 
@@ -560,6 +563,7 @@ already ignores:
 | answers `401` to unsigned `changed`, `end`, `moved` | never sees it: a level 1 host sends no key set, so no level 2 host holds one for it, and section 9.3 refuses only then. |
 | changes a side's `ETag` when the owner publishes | fetches the side once more, and finds the same card.      |
 | shows new members on owner resources            | only the owner's own client reads them.                    |
+| shows a `vouches` link and resource (21)        | ignores the link and never fetches it (21, section 7).     |
 
 The level 1 handshake, card fetches, `changed`, `end` and `moved` between a level 1 host and a
 level 2 host run as they did, unsigned on the level 1 side, and the level 2 side never keys the
@@ -599,3 +603,4 @@ clients. They MUST be escaped where they are shown, like every name here (10, se
 The vectors in [vectors/](vectors/) are made by [vectors/make.py](vectors/make.py) from fixed
 inputs, and checked by [check.py](check.py), which reads them by its own code. Ed25519
 signatures are deterministic, so every value is exact. See [vectors/README.md](vectors/README.md).
+The vectors of part two are listed in 21, section 9; 22, section 10; and 23, section 8.

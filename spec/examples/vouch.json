@@ -1,0 +1,12 @@
+{
+  "type": "vouch",
+  "id": "pf4dE3kCHuw8YS07C2SJ61",
+  "org": "acme.example",
+  "issuer": "sha256:l9U9m-ByjmPJEbtx1ubckHFs1f0bhBuedUVvi9-Lupk",
+  "subject": "sha256:4WKkeQMZpjJltEtGaMUQSQXeNJC4JCTq1CPfHTNfi3s",
+  "subject-key": "ypZF3FqfqmJEZ_6k_vQqZfmzo5MiJZZj55d3TDGH51M",
+  "role": "Support",
+  "may-vouch": false,
+  "issued": "2026-11-29T18:00:00Z",
+  "until": "2027-03-01T00:00:00Z"
+}

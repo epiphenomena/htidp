@@ -1,0 +1,13 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "vouches",
+  "description": "The vouches a side's owner shows in the view the connection sees, at the vouches link of a side (21 §5.1). One flat list; it splits into chains where a link's subject is the side owner's root.",
+  "type": "object",
+  "required": ["type", "vouches", "links", "actions"],
+  "properties": {
+    "type": { "const": "vouches" },
+    "vouches": { "type": "array", "maxItems": 24, "items": { "$ref": "vouch.json#/$defs/jws" } },
+    "links": { "allOf": [{ "$ref": "links.json" }, { "required": ["self"] }] },
+    "actions": { "$ref": "actions.json" }
+  }
+}

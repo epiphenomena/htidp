@@ -1,0 +1,10 @@
+{
+  "type": "document",
+  "signer": "sha256:4WKkeQMZpjJltEtGaMUQSQXeNJC4JCTq1CPfHTNfi3s",
+  "name": "order-4471.txt",
+  "media-type": "text/plain; charset=utf-8",
+  "size": 122,
+  "sha256": "qIRmdNa9OO6rt9YAbOxdf7OVIUIvCr0k-GxOfU68Olo",
+  "signed": "2026-12-01T12:05:00Z",
+  "statement": "I confirm this order for Acme Example."
+}

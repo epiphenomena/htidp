@@ -1,0 +1,34 @@
+{
+  "type": "owner-vouch",
+  "id": "vo2",
+  "org": "acme.example",
+  "role": "Support",
+  "until": "2027-03-31T00:00:00Z",
+  "chain": [
+    "eyJhbGciOiJFZERTQSIsImtpZCI6InNoYTI1NjpsOVU5bS1CeWptUEpFYnR4MXViY2tIRnMxZjBiaEJ1ZWRVVnZpOS1MdXBrIn0.eyJ0eXBlIjoidm91Y2giLCJpZCI6IjB3ek5NeFZzbXhydWxlZHlnMHJHOHgiLCJvcmciOiJhY21lLmV4YW1wbGUiLCJpc3N1ZXIiOiJzaGEyNTY6bDlVOW0tQnlqbVBKRWJ0eDF1YmNrSEZzMWYwYmhCdWVkVVZ2aTktTHVwayIsInN1YmplY3QiOiJzaGEyNTY6RzFKZnB3d1c2NklnVW5rMG1lR2ZPWDhIWjAwVTA4UTllWFlNVmd6Y1R5byIsInN1YmplY3Qta2V5IjoiMzF1dlljV2taaUhOall4aG5JX2pQOVFpOHE3Q0NiS0IyYVQ2WC1wQS1KdyIsInJvbGUiOiJSZWdpb25hbCBvZmZpY2UiLCJtYXktdm91Y2giOnRydWUsImlzc3VlZCI6IjIwMjYtMTEtMjlUMTg6MDA6MDBaIiwidW50aWwiOiIyMDI3LTA2LTAxVDAwOjAwOjAwWiJ9.f58COd9u4Xbip5JKfX0CQgxbW9PCxvyFzMBJSDHqB_iXJDwzIozAiaQ8ZFq_8G6e3ivp7c-9uw6wuIjpTEVjBg",
+    "eyJhbGciOiJFZERTQSIsImtpZCI6InNoYTI1NjpHMUpmcHd3VzY2SWdVbmswbWVHZk9YOEhaMDBVMDhROWVYWU1WZ3pjVHlvIn0.eyJ0eXBlIjoidm91Y2giLCJpZCI6IjczblMwdkZnRG5TZUY2WnRvMXJQVTUiLCJvcmciOiJhY21lLmV4YW1wbGUiLCJpc3N1ZXIiOiJzaGEyNTY6RzFKZnB3d1c2NklnVW5rMG1lR2ZPWDhIWjAwVTA4UTllWFlNVmd6Y1R5byIsInN1YmplY3QiOiJzaGEyNTY6bldmcXlqMXFST2VFSEV0M29NTi1vNW5vTG9wdXVWczNXX0FzQnAyQTN3YyIsInN1YmplY3Qta2V5IjoiUlhDaVc1ekVZcExrMVFmZ19md1JleEVYNTVBTS1pRGFseVVMQTNVMl9oQSIsInJvbGUiOiJTdXBwb3J0IGxlYWQiLCJtYXktdm91Y2giOnRydWUsImlzc3VlZCI6IjIwMjYtMTEtMjlUMTg6MDA6MDBaIiwidW50aWwiOiIyMDI3LTAzLTMxVDAwOjAwOjAwWiJ9.ilPwWsbEaIitdkk0sInoiNZ_fKLXPcECOqPWtqWo7GaybBSvaV-a0hm7aHUArD9tlEeVrephAP7mZS2xXt1ODw",
+    "eyJhbGciOiJFZERTQSIsImtpZCI6InNoYTI1NjpuV2ZxeWoxcVJPZUVIRXQzb01OLW81bm9Mb3B1dVZzM1dfQXNCcDJBM3djIn0.eyJ0eXBlIjoidm91Y2giLCJpZCI6Im1SZFJrMEdTVGtOYWstalV0ZU1Vb2IiLCJvcmciOiJhY21lLmV4YW1wbGUiLCJpc3N1ZXIiOiJzaGEyNTY6bldmcXlqMXFST2VFSEV0M29NTi1vNW5vTG9wdXVWczNXX0FzQnAyQTN3YyIsInN1YmplY3QiOiJzaGEyNTY6NFdLa2VRTVpwakpsdEV0R2FNVVFTUVhlTkpDNEpDVHExQ1BmSFROZmkzcyIsInN1YmplY3Qta2V5IjoieXBaRjNGcWZxbUpFWl82a192UXFaZm16bzVNaUpaWmo1NWQzVERHSDUxTSIsInJvbGUiOiJTdXBwb3J0IiwibWF5LXZvdWNoIjpmYWxzZSwiaXNzdWVkIjoiMjAyNi0xMS0yOVQxODowMDowMFoiLCJ1bnRpbCI6IjIwMjctMDQtMTVUMDA6MDA6MDBaIn0.04bkHYbMmy4T2tpvTmjEOBxWky360niFy-ZLZz7Zo-VHP1aAo6p2gUM8NdVfVKlLSqQhBLnYBOmxBvXjPn4zAQ"
+  ],
+  "views": ["v2"],
+  "links": {
+    "self": { "href": "https://b.example/me/vouches/vo2" }
+  },
+  "actions": {
+    "update": {
+      "href": "https://b.example/me/vouches/vo2/update",
+      "fields": {
+        "views": {
+          "type": "list",
+          "options": [
+            { "value": "v1", "label": "Everyone" },
+            { "value": "v2", "label": "Customers" }
+          ]
+        }
+      }
+    },
+    "remove": {
+      "href": "https://b.example/me/vouches/vo2/remove",
+      "fields": {}
+    }
+  }
+}

@@ -6,6 +6,7 @@
 #     "beautifulsoup4",
 #     "mf2py>=2.0",
 #     "pynacl>=1.5",
+#     "pycryptodome>=3.20",
 # ]
 # ///
 """Check the examples in spec/examples against the schemas in spec/schemas.
@@ -26,11 +27,14 @@ Rules (also stated in spec/README.md):
    compared, property by property, with the vCard that the mapping table of 11-card.md section 7
    makes of the JSON example's card. It must not hold the href of any link or action of the JSON
    example. Lines may end in LF or CRLF, not a mix.
-5. Every vector in spec/vectors is read again here from the text of 20-keys.md, by code that
-   shares nothing with vectors/make.py: its own HKDF, BIP39, base64url, JWS reader, seq rule,
-   RFC 9421 signature base, safety number and size count, and PyNaCl (libsodium) for Ed25519
-   and X25519 where make.py uses `cryptography`. Every key set in the examples must pass the
-   reader, and the examples that repeat a vector must agree with it.
+5. Every vector in spec/vectors is read again here from the text of 20-keys.md to
+   23-seal.md, by code that shares nothing with vectors/make.py: its own HKDF, BIP39,
+   base64url, JWS reader, seq rule, RFC 9421 signature base, safety number, size count, vouch
+   chain, signature and HPKE, with PyNaCl (libsodium) for Ed25519 and X25519 and pycryptodome
+   for AES-128-GCM, where make.py uses `cryptography`. The HPKE here is built from those
+   primitives and checked against RFC 9180 appendix A.1; it is not a library's HPKE. Every key
+   set in the examples must pass the reader, and the examples that repeat a vector must agree
+   with it.
 
 Exit status is 0 when everything passes and 1 otherwise.
 """
@@ -65,7 +69,10 @@ LISTS_ALWAYS = {
     "owner-invites": {"invites"},
     "owner-connections": {"connections"},
     "owner-connection": {"also", "except"},
-    "export": {"entries", "views", "connections"},
+    "export": {"entries", "views", "connections", "vouches"},
+    "vouches": {"vouches"},
+    "owner-vouches": {"vouches"},
+    "owner-vouch": {"chain", "views"},
 }
 LISTS_MAYBE = {
     "owner-connection": {"was"},
@@ -896,6 +903,544 @@ def jws_size(n_devices: int, n_hosts: int, n_revoked: int, name_bytes: int) -> i
     return b64u_len(header) + 1 + b64u_len(payload) + 1 + b64u_len(64)
 
 
+# --- 21: vouches ---------------------------------------------------------------------------------
+
+MAX_VOUCH = 2048
+MOST_LINKS = 3
+YEAR = 366 * 86400
+SKEW = 300
+ID_RE = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
+LABEL = r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?"
+DOMAIN_RE = re.compile(rf"^(?=.{{1,253}}$){LABEL}(?:\.{LABEL})+$")
+
+
+def seconds(t: str) -> int:
+    from datetime import datetime, timezone
+
+    return int(datetime.strptime(t, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc).timestamp())
+
+
+def is_key(v) -> bool:
+    try:
+        return isinstance(v, str) and len(b64u_decode(v)) == 32
+    except ValueError:
+        return False
+
+
+def is_kid(v) -> bool:
+    return isinstance(v, str) and len(v) == 50 and v.startswith("sha256:") and is_key(v[7:])
+
+
+def is_text(v, most: int, least: int = 1) -> bool:
+    # A Python str is a sequence of code points, so len() counts code points.
+    return isinstance(v, str) and least <= len(v) <= most
+
+
+def is_time(v) -> bool:
+    return isinstance(v, str) and bool(TIME_RE.match(v))
+
+
+def read_compact(token, most: int):
+    """The common start of 20 section 7.3, steps 1 to 3: too-long, form, header."""
+    if not isinstance(token, str):
+        raise Refused("form", "not a string")
+    if len(token.encode("utf-8")) > most:
+        raise Refused("too-long", f"{len(token.encode('utf-8'))} bytes")
+    parts = token.split(".")
+    if len(parts) != 3:
+        raise Refused("form", "not three parts")
+    try:
+        raw = [b64u_decode(p) for p in parts]
+    except ValueError as exc:
+        raise Refused("form", str(exc))
+    header = strict_object(raw[0], "header")
+    payload = strict_object(raw[1], "payload")
+    if header.get("alg") != "EdDSA" or not is_kid(header.get("kid")) or "crit" in header:
+        raise Refused("header")
+    return (parts[0] + "." + parts[1]).encode("ascii"), raw[2], header, payload
+
+
+def read_vouch(token) -> tuple[dict, bytes, bytes]:
+    """21 section 4.3, steps 2 to 6, for one link."""
+    signing_input, signature, header, p = read_compact(token, MAX_VOUCH)
+    for m in ("type", "id", "org", "issuer", "subject", "subject-key", "role", "may-vouch", "issued", "until"):
+        if m not in p:
+            raise Refused("payload", f"{m} missing")
+    if not (p["type"] == "vouch" and isinstance(p["id"], str) and ID_RE.match(p["id"])
+            and isinstance(p["org"], str) and DOMAIN_RE.match(p["org"]) and is_kid(p["issuer"])
+            and is_kid(p["subject"]) and is_key(p["subject-key"]) and is_text(p["role"], 80)
+            and isinstance(p["may-vouch"], bool) and is_time(p["issued"]) and is_time(p["until"])):
+        raise Refused("payload", "a member has the wrong form")
+    span = seconds(p["until"]) - seconds(p["issued"])
+    if not 0 < span <= YEAR:
+        raise Refused("payload", f"until is {span} s after issued")
+    if header["kid"] != p["issuer"] or kid_of(b64u_decode(p["subject-key"])) != p["subject"]:
+        raise Refused("kid")
+    return p, signing_input, signature
+
+
+def read_org_file(f, domain: str) -> tuple[bytes, set]:
+    """21 section 3.2. Any fault in the file is the one reason org."""
+    if not isinstance(f, dict) or f.get("type") != "org" or f.get("domain") != domain:
+        raise Refused("org", "not the org file of " + domain)
+    revoked = f.get("revoked")
+    if not (isinstance(revoked, list) and len(revoked) <= 512
+            and all(isinstance(r, str) and ID_RE.match(r) for r in revoked)):
+        raise Refused("org", "revoked")
+    try:
+        ks = read_key_set(f.get("keys"))
+    except (Refused, AttributeError, TypeError) as exc:
+        raise Refused("org", f"keys: {exc}")
+    return b64u_decode(ks["root"]), set(revoked)
+
+
+def check_chain(chain, org_file, now: str, root_kid: str) -> dict:
+    """21 section 4.3, in its order. Returns what the client may show, or raises Refused."""
+    if not isinstance(chain, list) or not 1 <= len(chain) <= MOST_LINKS:
+        raise Refused("chain", "count")
+    links = [read_vouch(t) for t in chain]
+    ps = [p for p, _, _ in links]
+    if len({p["org"] for p in ps}) != 1:
+        raise Refused("chain", "the links name more than one org")
+    for a, b in zip(ps, ps[1:]):
+        if b["issuer"] != a["subject"]:
+            raise Refused("chain", "a link's issuer is not the subject of the link before")
+    kids = [ps[0]["issuer"]] + [p["subject"] for p in ps]
+    if len(set(kids)) != len(kids):
+        raise Refused("chain", "a kid twice")
+    org_root, revoked = read_org_file(org_file, ps[0]["org"])
+    if ps[0]["issuer"] != kid_of(org_root):
+        raise Refused("org", "the first issuer is not the org's root")
+    keys = [org_root] + [b64u_decode(p["subject-key"]) for p in ps[:-1]]
+    for key, (_, signing_input, signature) in zip(keys, links):
+        if not ed25519_verifies(key, signing_input, signature):
+            raise Refused("signature")
+    if not all(p["may-vouch"] for p in ps[:-1]):
+        raise Refused("may-vouch")
+    t = seconds(now)
+    for p in ps:
+        if not seconds(p["issued"]) - SKEW <= t < seconds(p["until"]):
+            raise Refused("time")
+    if any(p["id"] in revoked for p in ps):
+        raise Refused("revoked")
+    if ps[-1]["subject"] != root_kid:
+        raise Refused("subject")
+    until = min(ps, key=lambda p: seconds(p["until"]))["until"]
+    org, role = ps[0]["org"], ps[-1]["role"]
+    return {"org": org, "role": role, "until": until, "shown": f"{org} vouches: {role}, until {until[:10]}"}
+
+
+def split_chains(vouches: list, root_kid: str) -> list[list[str]]:
+    """21 section 5.1: a flat list, each chain ending at the link whose subject is the holder's root."""
+    chains, current = [], []
+    for token in vouches:
+        current.append(token)
+        try:
+            payload = json.loads(b64u_decode(token.split(".")[1]))
+        except (ValueError, IndexError, AttributeError):
+            continue
+        if isinstance(payload, dict) and payload.get("subject") == root_kid:
+            chains.append(current)
+            current = []
+    return chains
+
+
+# --- 22: signed documents and statements -------------------------------------------------------------
+
+
+def read_signed(token, kind: str, held: str, document: bytes | None = None, opener_root: str | None = None) -> dict:
+    """22 section 6, in its order. opener_root is given when the JWS came out of a sealed payload."""
+    import hashlib
+
+    signing_input, signature, header, p = read_compact(token, MAX_JWS)
+
+    def bad(why: str):
+        raise Refused("payload", why)
+
+    if p.get("type") != kind:
+        bad(f"type is {p.get('type')!r}, not {kind}")
+    if not is_kid(p.get("signer")) or not is_time(p.get("signed")):
+        bad("signer or signed")
+    if "to" in p or opener_root is not None:
+        to = p.get("to")
+        if not (isinstance(to, list) and 1 <= len(to) <= 16 and all(is_kid(k) for k in to)):
+            bad("to")
+    if kind == "document":
+        size = p.get("size")
+        if not (is_text(p.get("name"), 255) and isinstance(p.get("media-type"), str)
+                and 1 <= len(p["media-type"]) <= 255 and p["media-type"].isascii()
+                and isinstance(size, int) and not isinstance(size, bool) and 0 <= size <= MAX_SEQ
+                and is_key(p.get("sha256")) and ("statement" not in p or is_text(p["statement"], 1000))):
+            bad("a document member has the wrong form")
+    else:
+        about = p.get("about")
+        if not is_text(p.get("text"), 2000) or ("about" in p and not is_text(about, 2048)):
+            bad("a statement member has the wrong form")
+        if "about" in p and not (about.startswith("https://") or (about.startswith("sha256:") and is_key(about[7:]))):
+            bad("about is neither an https URL nor a hash")
+
+    ks = read_key_set(held)
+    found = [d for d in ks["devices"] if d["kid"] == header["kid"]]
+    if kid_of(b64u_decode(ks["root"])) != p["signer"] or not found:
+        raise Refused("device")
+    if not ed25519_verifies(b64u_decode(found[0]["sign"]), signing_input, signature):
+        raise Refused("signature")
+    if kind == "document":
+        if document is None or len(document) != p["size"] or b64u_encode(hashlib.sha256(document).digest()) != p["sha256"]:
+            raise Refused("document")
+    if opener_root is not None and opener_root not in p["to"] and opener_root != p["signer"]:
+        raise Refused("to")
+    return {"result": "verified", "signer": p["signer"], "device": found[0]["name"], "payload": p}
+
+
+def verify_bundle(b, document: bytes, held: str | None, org_file, now: str) -> dict:
+    """22 section 7.2."""
+    if not (isinstance(b, dict) and b.get("type") == "signed-document" and isinstance(b.get("signature"), str)
+            and isinstance(b.get("keys"), str)
+            and isinstance(b.get("vouches", []), list) and all(isinstance(v, str) for v in b.get("vouches", []))):
+        raise Refused("form")
+    bundled = read_key_set(b["keys"])
+    use, result = b["keys"], "root-only"
+    if held is not None:
+        h = read_key_set(held)
+        if h["root"] != bundled["root"]:
+            raise Refused("root")
+        use = held if h["seq"] >= bundled["seq"] else b["keys"]
+        result = "verified"
+    got = read_signed(b["signature"], "document", use, document)
+    shown = []
+    for chain in split_chains(b.get("vouches", []), got["signer"]):
+        try:
+            shown.append(check_chain(chain, org_file, now, got["signer"])["shown"])
+        except Refused:
+            pass
+    return {"result": result, "signer": got["signer"], "device": got["device"], "vouches": shown}
+
+
+# --- 23: sealed payloads -------------------------------------------------------------------------
+
+HEAD = "X25519-HKDF-SHA256-AES-128-GCM"
+SEAL_INFO = b"htidp sealed"
+KEM_SUITE = b"KEM" + (0x0020).to_bytes(2, "big")
+HPKE_SUITE = b"HPKE" + (0x0020).to_bytes(2, "big") + (0x0001).to_bytes(2, "big") + (0x0001).to_bytes(2, "big")
+
+
+def hmac_sha256(key: bytes, data: bytes) -> bytes:
+    import hashlib
+    import hmac
+
+    return hmac.new(key, data, hashlib.sha256).digest()
+
+
+def hkdf_expand(prk: bytes, info: bytes, length: int) -> bytes:
+    out, block, i = b"", b"", 1
+    while len(out) < length:
+        block = hmac_sha256(prk, block + info + bytes([i]))
+        out, i = out + block, i + 1
+    return out[:length]
+
+
+def labeled_extract(suite: bytes, salt: bytes, label: bytes, ikm: bytes) -> bytes:
+    """RFC 9180 section 4."""
+    return hmac_sha256(salt, b"HPKE-v1" + suite + label + ikm)
+
+
+def labeled_expand(suite: bytes, prk: bytes, label: bytes, info: bytes, length: int) -> bytes:
+    return hkdf_expand(prk, length.to_bytes(2, "big") + b"HPKE-v1" + suite + label + info, length)
+
+
+def x25519(private: bytes, public: bytes) -> bytes:
+    from nacl.bindings import crypto_scalarmult
+
+    return crypto_scalarmult(private, public)
+
+
+def hpke_schedule(dh: bytes, enc: bytes, pk_r: bytes, info: bytes) -> dict:
+    """RFC 9180 sections 4.1 and 5.1, base mode, from the Diffie-Hellman output."""
+    eae_prk = labeled_extract(KEM_SUITE, b"", b"eae_prk", dh)
+    shared = labeled_expand(KEM_SUITE, eae_prk, b"shared_secret", enc + pk_r, 32)
+    context = (b"\x00" + labeled_extract(HPKE_SUITE, b"", b"psk_id_hash", b"")
+               + labeled_extract(HPKE_SUITE, b"", b"info_hash", info))
+    secret = labeled_extract(HPKE_SUITE, shared, b"secret", b"")
+    return {"shared_secret": shared, "key_schedule_context": context, "secret": secret,
+            "key": labeled_expand(HPKE_SUITE, secret, b"key", context, 16),
+            "base_nonce": labeled_expand(HPKE_SUITE, secret, b"base_nonce", context, 12)}
+
+
+def aes128gcm_seal(key: bytes, iv: bytes, plaintext: bytes, aad: bytes) -> bytes:
+    from Crypto.Cipher import AES
+
+    assert len(key) == 16
+    c = AES.new(key, AES.MODE_GCM, nonce=iv)
+    c.update(aad)
+    ct, tag = c.encrypt_and_digest(plaintext)
+    return ct + tag
+
+
+def aes128gcm_open(key: bytes, iv: bytes, ct: bytes, aad: bytes) -> bytes | None:
+    from Crypto.Cipher import AES
+
+    if len(key) != 16 or len(ct) < 16:
+        return None
+    c = AES.new(key, AES.MODE_GCM, nonce=iv)
+    c.update(aad)
+    try:
+        return c.decrypt_and_verify(ct[:-16], ct[-16:])
+    except ValueError:
+        return None
+
+
+def hpke_open(sk_r: bytes, enc: bytes, ct: bytes, info: bytes, aad: bytes) -> bytes | None:
+    """RFC 9180 OpenBase, single shot, sequence number 0."""
+    try:
+        dh = x25519(sk_r, enc)
+    except Exception:  # libsodium refuses a low-order point (an all-zero result)
+        return None
+    s = hpke_schedule(dh, enc, x25519_public(sk_r), info)
+    return aes128gcm_open(s["key"], s["base_nonce"], ct, aad)
+
+
+def open_sealed(s, kid: str, seal_private: bytes, opener_root: str, held: str, check_head: bool = True) -> dict:
+    """23 section 6, in its order."""
+
+    def raw(v, n: int | None = None, least: int = 0) -> bytes:
+        try:
+            out = b64u_decode(v)
+        except ValueError:
+            raise Refused("form", "not base64url")
+        if (n is not None and len(out) != n) or len(out) < least:
+            raise Refused("form", "wrong length")
+        return out
+
+    if not isinstance(s, dict) or s.get("type") != "sealed" or not isinstance(s.get("head"), str):
+        raise Refused("form")
+    to = s.get("to")
+    if not (isinstance(to, list) and 1 <= len(to) <= 64 and all(isinstance(e, dict) for e in to)):
+        raise Refused("form", "to")
+    for e in to:
+        if not is_kid(e.get("kid")):
+            raise Refused("form", "to kid")
+        raw(e.get("enc"), 32), raw(e.get("key"), 32)
+    if len({e["kid"] for e in to}) != len(to):
+        raise Refused("form", "a kid twice in to")
+    iv, ct = raw(s.get("iv"), 12), raw(s.get("ct"), least=16)
+    if check_head and s["head"] != HEAD:
+        raise Refused("head")
+    mine = [e for e in to if e["kid"] == kid]
+    if not mine:
+        raise Refused("not-for-me")
+    content_key = hpke_open(seal_private, b64u_decode(mine[0]["enc"]), b64u_decode(mine[0]["key"]), SEAL_INFO, b"")
+    if content_key is None or len(content_key) != 16:
+        raise Refused("open")
+    plaintext = aes128gcm_open(content_key, iv, ct, s["head"].encode("utf-8"))
+    if plaintext is None:
+        raise Refused("content")
+    try:
+        token = plaintext.decode("ascii")
+    except UnicodeDecodeError:
+        raise Refused("form", "the plaintext is not a compact JWS")
+    got = read_signed(token, "statement", held, opener_root=opener_root)
+    return {"signer": got["signer"], "device": got["device"], "type": got["payload"]["type"],
+            "text": got["payload"]["text"]}
+
+
+def sign_size(caps: dict) -> tuple[int, int]:
+    """22 section 4.4, counted without building the JSON's text: each member's bytes added up."""
+
+    def b64u_len(n: int) -> int:
+        return (4 * n + 2) // 3
+
+    def string(n: int) -> int:
+        return n + 2
+
+    kid_s, key_s, time_s = string(50), string(43), string(20)
+    header = b64u_len(len('{"alg":"EdDSA","kid":"sha256:') + 43 + 2)
+
+    def obj(members: list[tuple[str, int]]) -> int:
+        return 2 + sum(string(len(k)) + 1 + v for k, v in members) + len(members) - 1
+
+    to = 2 + caps["to"] * kid_s + caps["to"] - 1
+    common = [("signer", kid_s), ("signed", time_s), ("to", to)]
+    doc = obj([("type", string(8))] + common + [
+        ("name", string(4 * caps["name"])), ("media-type", string(caps["media-type"])),
+        ("size", len(str(2**53 - 1))), ("sha256", key_s), ("statement", string(4 * caps["statement"]))])
+    st = obj([("type", string(9))] + common + [("text", string(4 * caps["text"])), ("about", string(caps["about"]))])
+    return header + 1 + b64u_len(doc) + 1 + 86, header + 1 + b64u_len(st) + 1 + 86
+
+
+def check_vectors_2() -> None:
+    """The vectors of 21, 22 and 23."""
+
+    def load(name: str):
+        return json.loads((VECTORS / name).read_text(encoding="utf-8"))
+
+    def expect(where: str, got, want) -> bool:
+        if got != want:
+            fail(where, f"got {str(got)[:120]!r}, want {str(want)[:120]!r}")
+            return False
+        return True
+
+    def refused(where: str, reason: str, run) -> None:
+        try:
+            run()
+            fail(where, f"accepted; want {reason}")
+        except Refused as exc:
+            if expect(where, exc.reason, reason):
+                vok(f"{where}: refused, {reason}")
+
+    def accepted(where: str, run, want: dict, what: str) -> None:
+        try:
+            got = run()
+        except Refused as exc:
+            fail(where, f"refused: {exc}")
+            return
+        if expect(where, {k: got.get(k) for k in want}, want):
+            vok(f"{where}: {what}")
+
+    vouch = load("vouch.json")
+    orgs = vouch["org-files"]
+    for name, p in vouch["roots"].items():
+        expect(f"vectors/vouch.json roots.{name}", kid_of(b64u_decode(p["key"])), p["kid"])
+    for name, seed_hex in [("acme", vouch["inputs"]["acme-root-seed"]), ("other", vouch["inputs"]["other-root-seed"]),
+                           ("carol", vouch["inputs"]["carol-root-seed"]), ("dana", vouch["inputs"]["dana-root-seed"]),
+                           ("erin", vouch["inputs"]["erin-root-seed"])]:
+        expect(f"vectors/vouch.json {name} root from its seed", b64u_encode(ed25519_public(bytes.fromhex(seed_hex))),
+               vouch["roots"][name]["key"])
+    for name, f in orgs.items():
+        try:
+            read_org_file(f, f["domain"])
+            vok(f"vectors/vouch.json org-files.{name}: an org file that passes 21 section 3.2")
+        except Refused as exc:
+            fail(f"vectors/vouch.json org-files.{name}", str(exc))
+    for c in vouch["cases"]:
+        accepted(f"vectors/vouch.json {c['name']}", lambda c=c: check_chain(c["chain"], orgs[c["org-file"]], c["now"], c["root"]),
+                 c["outcome"], f"a chain of {len(c['chain'])}, {c['outcome']['shown']}")
+    for c in load("vouch-refused.json")["cases"]:
+        refused(f"vectors/vouch-refused.json {c['name']}", c["reason"],
+                lambda c=c: check_chain(c["chain"], orgs[c["org-file"]], c["now"], c["root"]))
+    full_kid = "sha256:" + "A" * 43
+    biggest = {"type": "vouch", "id": "x" * 64, "org": "a" * 253, "issuer": full_kid, "subject": full_kid,
+               "subject-key": "A" * 43, "role": "\U0001F600" * 80, "may-vouch": False,
+               "issued": "2026-11-29T18:00:00Z", "until": "2026-11-29T18:00:00Z"}
+    head = b64u_encode(json.dumps({"alg": "EdDSA", "kid": full_kid}, separators=(",", ":")).encode())
+    body = b64u_encode(json.dumps(biggest, separators=(",", ":"), ensure_ascii=False).encode())
+    if all([expect("vectors/vouch.json size.at-the-caps", len(head) + 1 + len(body) + 1 + 86, vouch["size"]["at-the-caps"]),
+            expect("vectors/vouch.json size.max-jws", vouch["size"]["max-jws"], MAX_VOUCH)]):
+        vok("vectors/vouch.json: the largest vouch, counted again, fits in 2,048 bytes")
+
+    sign = load("sign.json")
+    for c in sign["cases"]:
+        where = f"vectors/sign.json {c['name']}"
+        doc = c.get("document", "").encode("utf-8")
+        if c["as"] == "bundle":
+            accepted(where, lambda c=c, doc=doc: verify_bundle(c["bundle"], doc, c["held"], orgs[c["org-file"]], c["now"]),
+                     c["outcome"], f"bundle {c['outcome']['result']}")
+            continue
+        token = c["jws"]
+        parts = token.split(".")
+        exact = all([
+            expect(f"{where} header", b64u_decode(parts[0]).decode(), c["header"]),
+            expect(f"{where} payload", b64u_decode(parts[1]).decode(), c["payload"]),
+            expect(f"{where} signing-input", parts[0] + "." + parts[1], c["signing-input"]),
+            expect(f"{where} signature", parts[2], c["signature"]),
+        ])
+        seed_hex = sign["inputs"]["bob-phone" if c["name"] == "document" else "alice-new-phone"]["sign-seed"]
+        from nacl.signing import SigningKey
+
+        again = b64u_encode(SigningKey(bytes.fromhex(seed_hex)).sign(c["signing-input"].encode()).signature)
+        if exact and expect(f"{where} signature made again", again, c["signature"]):
+            vok(f"{where}: header, payload and signature exact")
+        accepted(where, lambda c=c, doc=doc: read_signed(c["jws"], c["as"], c["held"], doc or None), c["outcome"],
+                 f"{c['as']} {c['outcome']['result']} by {c['outcome']['device']}")
+    for c in load("sign-refused.json")["cases"]:
+        where = f"vectors/sign-refused.json {c['name']}"
+        doc = c.get("document", "").encode("utf-8")
+        if c["as"] == "bundle":
+            refused(where, c["reason"], lambda c=c, doc=doc: verify_bundle(c["bundle"], doc, c["held"], orgs["acme"],
+                                                                        "2026-12-01T12:00:00Z"))
+        else:
+            refused(where, c["reason"], lambda c=c, doc=doc: read_signed(c["jws"], c["as"], c["held"], doc or None))
+    doc_max, st_max = sign_size(sign["size"]["caps"])
+    if all([expect("vectors/sign.json size.document-at-the-caps", doc_max, sign["size"]["document-at-the-caps"]),
+            expect("vectors/sign.json size.statement-at-the-caps", st_max, sign["size"]["statement-at-the-caps"]),
+            doc_max <= MAX_JWS, st_max <= MAX_JWS]):
+        vok(f"vectors/sign.json: a document ({doc_max} bytes) and a statement ({st_max}) at the caps fit")
+
+    seal = load("seal.json")
+    a1 = {k: bytes.fromhex(v) for k, v in seal["rfc9180-a1"].items() if k != "source"}
+    dh = x25519(a1["skEm"], a1["pkRm"])
+    s = hpke_schedule(dh, a1["pkEm"], a1["pkRm"], a1["info"])
+    a1_ok = all([expect("RFC 9180 A.1 pkEm", x25519_public(a1["skEm"]), a1["pkEm"]),
+                 expect("RFC 9180 A.1 pkRm", x25519_public(a1["skRm"]), a1["pkRm"]),
+                 expect("RFC 9180 A.1 DH both ways", x25519(a1["skRm"], a1["pkEm"]), dh)]
+                + [expect(f"RFC 9180 A.1 {k}", s[k], a1[k]) for k in s]
+                + [expect("RFC 9180 A.1 ct", aes128gcm_seal(s["key"], s["base_nonce"], a1["pt"], a1["aad"]), a1["ct"]),
+                   expect("RFC 9180 A.1 open", hpke_open(a1["skRm"], a1["pkEm"], a1["ct"], a1["info"], a1["aad"]), a1["pt"])])
+    if a1_ok:
+        vok("RFC 9180 A.1: this HPKE gives the RFC's shared secret, key, nonce and ciphertext, and opens it")
+    expect("vectors/seal.json head", seal["head"], HEAD)
+    expect("vectors/seal.json info", seal["info"].encode(), SEAL_INFO)
+    for c in seal["cases"]:
+        where = f"vectors/seal.json {c['name']}"
+        accepted(where, lambda c=c: open_sealed(seal["sealed"], c["kid"], bytes.fromhex(c["seal-private"]), c["root"], c["held"]),
+                 c["outcome"], f"opened, a statement by {c['outcome']['device']}")
+    try:
+        key = seal["inputs"]["content-key"]
+        pt = aes128gcm_open(bytes.fromhex(key), bytes.fromhex(seal["inputs"]["iv"]), b64u_decode(seal["sealed"]["ct"]),
+                            HEAD.encode())
+        if expect("vectors/seal.json plaintext", pt.decode() if pt else None, seal["plaintext"]):
+            vok("vectors/seal.json: the content key and iv given open ct to the plaintext given")
+    except Refused as exc:
+        fail("vectors/seal.json", str(exc))
+    for c in load("seal-refused.json")["cases"]:
+        where = f"vectors/seal-refused.json {c['name']}"
+        refused(where, c["reason"],
+                lambda c=c: open_sealed(c["sealed"], c["kid"], bytes.fromhex(c["seal-private"]), c["root"], c["held"]))
+        if c["reason"] == "head":
+            refused(f"{where} (head check skipped)", "content",
+                    lambda c=c: open_sealed(c["sealed"], c["kid"], bytes.fromhex(c["seal-private"]), c["root"], c["held"],
+                                            check_head=False))
+
+    # Examples that repeat these vectors.
+    def ex(name: str):
+        return json.loads((EXAMPLES / name).read_text(encoding="utf-8"))
+
+    chain_1 = vouch["cases"][0]["chain"]
+    chain_3 = vouch["cases"][1]["chain"]
+    bob_kid = vouch["roots"]["bob"]["kid"]
+    bundle = next(c for c in sign["cases"] if c["name"] == "bundle")["bundle"]
+    sign_doc = next(c for c in sign["cases"] if c["name"] == "document")
+    sign_st = next(c for c in sign["cases"] if c["name"] == "statement")
+    pairs = [
+        ("org.json", ex("org.json"), orgs["acme"]),
+        ("vouch.json", ex("vouch.json"), json.loads(b64u_decode(chain_1[0].split(".")[1]))),
+        ("vouches.json vouches", ex("vouches.json")["vouches"], chain_1 + chain_3),
+        ("owner-vouch.json chain", ex("owner-vouch.json")["chain"], chain_3),
+        ("signed-document.json", ex("signed-document.json"), bundle),
+        ("document.json", ex("document.json"), json.loads(sign_doc["payload"])),
+        ("statement.json", ex("statement.json"), json.loads(sign_st["payload"])),
+        ("sealed.json", ex("sealed.json"), seal["sealed"]),
+    ]
+    for name, got, want in pairs:
+        if expect(f"examples/{name}", got, want):
+            vok(f"examples/{name}: the same as the vectors")
+    shown = [check_chain(c, orgs["acme"], "2026-12-01T12:00:00Z", bob_kid)["shown"]
+             for c in split_chains(ex("vouches.json")["vouches"], bob_kid)]
+    if expect("examples/vouches.json chains", len(shown), 2):
+        vok(f"examples/vouches.json: two chains, {shown[0]!r} and {shown[1]!r}")
+    for name in ("owner-vouches.json", "owner-vouch.json"):
+        data = ex(name)
+        items = data["vouches"] if name == "owner-vouches.json" else [data]
+        want = {"vo1": chain_1, "vo2": chain_3}
+        good = True
+        for item in items:
+            got = check_chain(want[item["id"]], orgs["acme"], "2026-12-01T12:00:00Z", bob_kid)
+            good &= expect(f"examples/{name} {item['id']}", {k: item[k] for k in ("org", "role", "until")},
+                           {k: got[k] for k in ("org", "role", "until")})
+        if good:
+            vok(f"examples/{name}: org, role and until are those of the chain")
+
+
 def check_vectors() -> None:
     import base64
     import hashlib
@@ -1191,10 +1736,11 @@ def main() -> int:
     for name in sorted(set(schemas) - used):
         fail(f"schemas/{name}.json", "no example")
 
-    try:
-        check_vectors()
-    except Exception as exc:  # a vector file that cannot be read at all
-        fail("vectors", f"{type(exc).__name__}: {exc}")
+    for run in (check_vectors, check_vectors_2):
+        try:
+            run()
+        except Exception as exc:  # a vector or example file that cannot be read at all
+            fail("vectors", f"{type(exc).__name__}: {exc}")
 
     print()
     if failures:

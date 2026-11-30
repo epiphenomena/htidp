@@ -1,0 +1,13 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "signed-document",
+  "description": "A bundle that travels with a document: its signature, the signer's key set and any vouches (22 §7.1).",
+  "type": "object",
+  "required": ["type", "signature", "keys"],
+  "properties": {
+    "type": { "const": "signed-document" },
+    "signature": { "type": "string", "maxLength": 16382, "pattern": "^[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]{86}$" },
+    "keys": { "$ref": "key-set.json#/$defs/jws" },
+    "vouches": { "type": "array", "maxItems": 24, "items": { "$ref": "vouch.json#/$defs/jws" } }
+  }
+}

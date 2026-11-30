@@ -1,0 +1,92 @@
+{
+  "head": "X25519-HKDF-SHA256-AES-128-GCM",
+  "info": "htidp sealed",
+  "rfc9180-a1": {
+    "source": "RFC 9180 appendix A.1.1, sequence number 0",
+    "info": "4f6465206f6e2061204772656369616e2055726e",
+    "skEm": "52c4a758a802cd8b936eceea314432798d5baf2d7e9235dc084ab1b9cfa2f736",
+    "pkEm": "37fda3567bdbd628e88668c3c8d7e97d1d1253b6d4ea6d44c150f741f1bf4431",
+    "skRm": "4612c550263fc8ad58375df3f557aac531d26850903e55a9f23f21d8534e8ac8",
+    "pkRm": "3948cfe0ad1ddb695d780e59077195da6c56506b027329794ab02bca80815c4d",
+    "shared_secret": "fe0e18c9f024ce43799ae393c7e8fe8fce9d218875e8227b0187c04e7d2ea1fc",
+    "key_schedule_context": "00725611c9d98c07c03f60095cd32d400d8347d45ed67097bbad50fc56da742d07cb6cffde367bb0565ba28bb02c90744a20f5ef37f30523526106f637abb05449",
+    "secret": "12fff91991e93b48de37e7daddb52981084bd8aa64289c3788471d9a9712f397",
+    "key": "4531685d41d65f03dc48f6b8302c05b0",
+    "base_nonce": "56d890e5accaaf011cff4b7d",
+    "pt": "4265617574792069732074727574682c20747275746820626561757479",
+    "aad": "436f756e742d30",
+    "ct": "f938558b5d72f1a23810b4be2ab4f84331acc02fc97babc53a52ae8218a355a96d8770ac83d07bea87e13c512a"
+  },
+  "inputs": {
+    "content-key": "0b9c64b0b306ebda9c661e08d70493d2",
+    "iv": "60487d7855950969b55e1a12"
+  },
+  "plaintext": "eyJhbGciOiJFZERTQSIsImtpZCI6InNoYTI1NjowQ2Fub3owMVRKX3JPWmhZTmxwN0FmdG11RjE4ZXVWNzBISDlDcXFabGJVIn0.eyJ0eXBlIjoic3RhdGVtZW50Iiwic2lnbmVyIjoic2hhMjU2OjRXS2tlUU1acGpKbHRFdEdhTVVRU1FYZU5KQzRKQ1RxMUNQZkhUTmZpM3MiLCJ0byI6WyJzaGEyNTY6Y3g3dDA4T0F3VEpRUWtaTUNPcjlwQk1yaDBLV294dUNaZ18yaGlkWXB1YyJdLCJ0ZXh0IjoiVGhlIGVuZ2luZWVyIHdpbGwgY29tZSBvbiAyMDI2LTEyLTA4IGJldHdlZW4gMDk6MDAgYW5kIDExOjAwLiIsInNpZ25lZCI6IjIwMjYtMTItMDdUMTU6MDA6MDBaIn0.QKZ_aXrSwRi09khtQzFJTG1f6Rj7cD_2GVJ80Lfrag0LIHJyCQ8aJboSM7K7IcphvXSBmrntakPv5K3GHzFyCA",
+  "sealed": {
+    "type": "sealed",
+    "head": "X25519-HKDF-SHA256-AES-128-GCM",
+    "to": [
+      {
+        "kid": "sha256:duI0lT3DM_CIWQt7-Y4bTXFpSQdTk_gdD1e8NfmQQZg",
+        "enc": "7y_Z8jCStv6qfLYcgAtehwGtuVu4jImd7cJTqRFDd1s",
+        "key": "qcnM8j3zEP3iYTO-a4pcem5GEaxZwo2hm_O6mvKYHuY"
+      },
+      {
+        "kid": "sha256:W3uuV8UDDGRW38DD6uMXCXch1rPFFs4nbhBgjYb3sW8",
+        "enc": "ALeztu6wcmCpj2Nv4cfFhRI9bXOO6XHf76ilPMT7Ono",
+        "key": "DOfCNzK6PejqVHjn-7YM3BQgwoPiP0IROH_e1hfXChg"
+      },
+      {
+        "kid": "sha256:0Canoz01TJ_rOZhYNlp7AftmuF18euV70HH9CqqZlbU",
+        "enc": "q3d7v1wzj11bLT3C3BGgLtNf03QMBC4r7CDBczWqpBo",
+        "key": "Y3xCQmmGwYBDAEPgbTMXAEafho-TjQDrDAbFpu_phVg"
+      }
+    ],
+    "iv": "YEh9eFWVCWm1XhoS",
+    "ct": "nR7QGDuxdpgCItULTMBeoZK47qsAb5cnxcfpu4brtKBqaX6NT__NoDttWYVz8ef7-0AKNYx2XT1DeO-pturzQB4wRAPCLxnt_gSGYRQzP-oFH4nRBlYxkZlMYtrTdg5QfOWf_WV5CHM5jjaBRsrNNiAdt82LlJfBClaF7O8HBHdElMdjhRtd4Y4O_LLH5-nuB2BWKJw8y0NGgrxW1utdyQjpLSxDGaYLnDOnOafKcwUTVOeAul4gm7Vv4cFfg2pgN19UOZSKEtz2eQPkXit3R09z2Kjm2dtbpxZjrms0m_TXR2Fh3IiBAznvVyX-iDO0OKDG7lHcRtQYszBErnHec3hh95U9IhMA9jwdu8Q3cHn_X3wXpuq4-tvOp7Bl8SSvRExPESLNd6oZH88ofSFqz8e1vyNHsTxsS5Ptww1zd9e7kQxL_a-DO4Xf_cfxi6st94I8TFzKdQJwQl3soefymmqI0_Bw0BIHefDqBzREoXHKXuKADQkp-IngmNkRpyPcL0DFul_HlJzqBmE3ho1UiG1jsLMVR3o28Xhq9Msbm25Vv6sdwKbJPx7Osh5OZuZCnYE3jGNQS1b6fZj-hz-EHZ6WqO8r8_L_lpWz5yRGLdJ1pOH_Rq-dlEX1QhveOwoPveLMFGzdeQ9mePVQmuv94k4SeiWLcE15hiHLSt1b6C6G8WdYecu1O4DSVI7LLwre_ZM"
+  },
+  "cases": [
+    {
+      "name": "alice-laptop",
+      "kid": "sha256:duI0lT3DM_CIWQt7-Y4bTXFpSQdTk_gdD1e8NfmQQZg",
+      "seal-private": "630ddb3f30978a328b602e2846d2b05871627951eb2ebd418238e3668363121d",
+      "root": "sha256:cx7t08OAwTJQQkZMCOr9pBMrh0KWoxuCZg_2hidYpuc",
+      "held": "eyJhbGciOiJFZERTQSIsImtpZCI6InNoYTI1Njo0V0trZVFNWnBqSmx0RXRHYU1VUVNRWGVOSkM0SkNUcTFDUGZIVE5maTNzIn0.eyJ0eXBlIjoia2V5LXNldCIsInJvb3QiOiJ5cFpGM0ZxZnFtSkVaXzZrX3ZRcVpmbXpvNU1pSlpaajU1ZDNUREdINTFNIiwic2VxIjoxLCJpc3N1ZWQiOiIyMDI2LTExLTI5VDE4OjAwOjAwWiIsImRldmljZXMiOlt7ImtpZCI6InNoYTI1NjowQ2Fub3owMVRKX3JPWmhZTmxwN0FmdG11RjE4ZXVWNzBISDlDcXFabGJVIiwibmFtZSI6IkJvYidzIHBob25lIiwic2lnbiI6IlAtampnc1F1Wjc5NGtTZ2dWaW1URThlSU1FMXFQNEdRQVRDVVBOVDFxeEUiLCJzZWFsIjoic2tFZ3pKd2pnSTdxa0pRMmx4SHlLYUhFTHBOOXRpMnp6LVBhVnd2ZmRGbyIsImFkZGVkIjoiMjAyNi0xMS0yOVQxODowMDowMFoifV0sImhvc3RzIjpbeyJraWQiOiJzaGEyNTY6U2hGcXdpTWZsemZhbnJmWnJETHk2VkowZ1ZGc1p1a1N5Q1hPR0ZTQnEtSSIsImtleSI6IlR3Yl9nVW1PLTdmanlIdl9YaEJaZ1F3QTZEcmpLM0I4WGpmcFk1VWhmdmsiLCJtYXkiOlsicGVlci1yZXF1ZXN0cyIsImNhcmQiXSwidW50aWwiOiIyMDI3LTExLTI5VDE4OjAwOjAwWiJ9XSwicmV2b2tlZCI6W119.MLK4O0p8GVtqhVssrEJ7ec6gFy8bp8EXZayfiU8yUjAV156mp5VvQaG__f5Ww_yDPuX9yZHdundPXFC21Y1ZDA",
+      "outcome": {
+        "signer": "sha256:4WKkeQMZpjJltEtGaMUQSQXeNJC4JCTq1CPfHTNfi3s",
+        "device": "Bob's phone",
+        "type": "statement",
+        "text": "The engineer will come on 2026-12-08 between 09:00 and 11:00."
+      },
+      "note": "Alice's laptop opens it with its seal key."
+    },
+    {
+      "name": "alice-new-phone",
+      "kid": "sha256:W3uuV8UDDGRW38DD6uMXCXch1rPFFs4nbhBgjYb3sW8",
+      "seal-private": "c52016c86065940df1b32e3483371aeb0cd5acb0748952c5b926f50fe1dd2c09",
+      "root": "sha256:cx7t08OAwTJQQkZMCOr9pBMrh0KWoxuCZg_2hidYpuc",
+      "held": "eyJhbGciOiJFZERTQSIsImtpZCI6InNoYTI1Njo0V0trZVFNWnBqSmx0RXRHYU1VUVNRWGVOSkM0SkNUcTFDUGZIVE5maTNzIn0.eyJ0eXBlIjoia2V5LXNldCIsInJvb3QiOiJ5cFpGM0ZxZnFtSkVaXzZrX3ZRcVpmbXpvNU1pSlpaajU1ZDNUREdINTFNIiwic2VxIjoxLCJpc3N1ZWQiOiIyMDI2LTExLTI5VDE4OjAwOjAwWiIsImRldmljZXMiOlt7ImtpZCI6InNoYTI1NjowQ2Fub3owMVRKX3JPWmhZTmxwN0FmdG11RjE4ZXVWNzBISDlDcXFabGJVIiwibmFtZSI6IkJvYidzIHBob25lIiwic2lnbiI6IlAtampnc1F1Wjc5NGtTZ2dWaW1URThlSU1FMXFQNEdRQVRDVVBOVDFxeEUiLCJzZWFsIjoic2tFZ3pKd2pnSTdxa0pRMmx4SHlLYUhFTHBOOXRpMnp6LVBhVnd2ZmRGbyIsImFkZGVkIjoiMjAyNi0xMS0yOVQxODowMDowMFoifV0sImhvc3RzIjpbeyJraWQiOiJzaGEyNTY6U2hGcXdpTWZsemZhbnJmWnJETHk2VkowZ1ZGc1p1a1N5Q1hPR0ZTQnEtSSIsImtleSI6IlR3Yl9nVW1PLTdmanlIdl9YaEJaZ1F3QTZEcmpLM0I4WGpmcFk1VWhmdmsiLCJtYXkiOlsicGVlci1yZXF1ZXN0cyIsImNhcmQiXSwidW50aWwiOiIyMDI3LTExLTI5VDE4OjAwOjAwWiJ9XSwicmV2b2tlZCI6W119.MLK4O0p8GVtqhVssrEJ7ec6gFy8bp8EXZayfiU8yUjAV156mp5VvQaG__f5Ww_yDPuX9yZHdundPXFC21Y1ZDA",
+      "outcome": {
+        "signer": "sha256:4WKkeQMZpjJltEtGaMUQSQXeNJC4JCTq1CPfHTNfi3s",
+        "device": "Bob's phone",
+        "type": "statement",
+        "text": "The engineer will come on 2026-12-08 between 09:00 and 11:00."
+      },
+      "note": "Alice's new phone opens it too."
+    },
+    {
+      "name": "bob-phone",
+      "kid": "sha256:0Canoz01TJ_rOZhYNlp7AftmuF18euV70HH9CqqZlbU",
+      "seal-private": "d4df412f2b43e7757c79341f83ea8be91cb3484660894743b7b93c95b3a9f644",
+      "root": "sha256:4WKkeQMZpjJltEtGaMUQSQXeNJC4JCTq1CPfHTNfi3s",
+      "held": "eyJhbGciOiJFZERTQSIsImtpZCI6InNoYTI1Njo0V0trZVFNWnBqSmx0RXRHYU1VUVNRWGVOSkM0SkNUcTFDUGZIVE5maTNzIn0.eyJ0eXBlIjoia2V5LXNldCIsInJvb3QiOiJ5cFpGM0ZxZnFtSkVaXzZrX3ZRcVpmbXpvNU1pSlpaajU1ZDNUREdINTFNIiwic2VxIjoxLCJpc3N1ZWQiOiIyMDI2LTExLTI5VDE4OjAwOjAwWiIsImRldmljZXMiOlt7ImtpZCI6InNoYTI1NjowQ2Fub3owMVRKX3JPWmhZTmxwN0FmdG11RjE4ZXVWNzBISDlDcXFabGJVIiwibmFtZSI6IkJvYidzIHBob25lIiwic2lnbiI6IlAtampnc1F1Wjc5NGtTZ2dWaW1URThlSU1FMXFQNEdRQVRDVVBOVDFxeEUiLCJzZWFsIjoic2tFZ3pKd2pnSTdxa0pRMmx4SHlLYUhFTHBOOXRpMnp6LVBhVnd2ZmRGbyIsImFkZGVkIjoiMjAyNi0xMS0yOVQxODowMDowMFoifV0sImhvc3RzIjpbeyJraWQiOiJzaGEyNTY6U2hGcXdpTWZsemZhbnJmWnJETHk2VkowZ1ZGc1p1a1N5Q1hPR0ZTQnEtSSIsImtleSI6IlR3Yl9nVW1PLTdmanlIdl9YaEJaZ1F3QTZEcmpLM0I4WGpmcFk1VWhmdmsiLCJtYXkiOlsicGVlci1yZXF1ZXN0cyIsImNhcmQiXSwidW50aWwiOiIyMDI3LTExLTI5VDE4OjAwOjAwWiJ9XSwicmV2b2tlZCI6W119.MLK4O0p8GVtqhVssrEJ7ec6gFy8bp8EXZayfiU8yUjAV156mp5VvQaG__f5Ww_yDPuX9yZHdundPXFC21Y1ZDA",
+      "outcome": {
+        "signer": "sha256:4WKkeQMZpjJltEtGaMUQSQXeNJC4JCTq1CPfHTNfi3s",
+        "device": "Bob's phone",
+        "type": "statement",
+        "text": "The engineer will come on 2026-12-08 between 09:00 and 11:00."
+      },
+      "note": "Bob's own phone opens what it sealed: the signer may open, though not in to."
+    }
+  ]
+}

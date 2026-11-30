@@ -1,0 +1,42 @@
+{
+  "type": "owner-vouches",
+  "vouches": [
+    {
+      "type": "owner-vouch-summary",
+      "id": "vo1",
+      "org": "acme.example",
+      "role": "Support",
+      "until": "2027-03-01T00:00:00Z",
+      "links": { "self": { "href": "https://b.example/me/vouches/vo1" } },
+      "actions": {}
+    },
+    {
+      "type": "owner-vouch-summary",
+      "id": "vo2",
+      "org": "acme.example",
+      "role": "Support",
+      "until": "2027-03-31T00:00:00Z",
+      "links": { "self": { "href": "https://b.example/me/vouches/vo2" } },
+      "actions": {}
+    }
+  ],
+  "links": {
+    "self": { "href": "https://b.example/me/vouches" },
+    "owner": { "href": "https://b.example/me" }
+  },
+  "actions": {
+    "add": {
+      "href": "https://b.example/me/vouches/add",
+      "fields": {
+        "chain": { "type": "json", "required": true, "max": 8192 },
+        "views": {
+          "type": "list",
+          "options": [
+            { "value": "v1", "label": "Everyone" },
+            { "value": "v2", "label": "Customers" }
+          ]
+        }
+      }
+    }
+  }
+}

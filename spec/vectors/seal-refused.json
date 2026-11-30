@@ -1,0 +1,177 @@
+{
+  "carol-keys": "eyJhbGciOiJFZERTQSIsImtpZCI6InNoYTI1NjpHMUpmcHd3VzY2SWdVbmswbWVHZk9YOEhaMDBVMDhROWVYWU1WZ3pjVHlvIn0.eyJ0eXBlIjoia2V5LXNldCIsInJvb3QiOiIzMXV2WWNXa1ppSE5qWXhobklfalA5UWk4cTdDQ2JLQjJhVDZYLXBBLUp3Iiwic2VxIjoxMCwiaXNzdWVkIjoiMjAyNi0xMi0xNFQwOTozMDowMFoiLCJkZXZpY2VzIjpbeyJraWQiOiJzaGEyNTY6cHVkRS1zTXVsUnFWV095RU8zRk9rZ0tMQ2h2X3lEcGlHd0FpMlI3VE94VSIsIm5hbWUiOiJDYXJvbCdzIHBob25lIiwic2lnbiI6IjZVYk5GZUFiRkRsZ25iYTdBbTFueFNUeUJXb2dzUllEeGdyVWN4TlBuTlEiLCJzZWFsIjoieC1lcE1mR0ZtczktSVVvTVNmT0Mxa0l2eGJBV1RMd1FDSzlKQ0pUMDFBayIsImFkZGVkIjoiMjAyNi0xMi0xNFQwOTozMDowMFoifV0sImhvc3RzIjpbXSwicmV2b2tlZCI6W119.Gtjb9CnlFo0pjwOt5FgIbYSASgkYREw8XPl4TsUwPYDHqHWMpw0a5uNIphNTvxlCcpjO73p2-1DrKPKOgp2oCw",
+  "cases": [
+    {
+      "name": "wrong-key",
+      "reason": "open",
+      "sealed": {
+        "type": "sealed",
+        "head": "X25519-HKDF-SHA256-AES-128-GCM",
+        "to": [
+          {
+            "kid": "sha256:duI0lT3DM_CIWQt7-Y4bTXFpSQdTk_gdD1e8NfmQQZg",
+            "enc": "7y_Z8jCStv6qfLYcgAtehwGtuVu4jImd7cJTqRFDd1s",
+            "key": "qcnM8j3zEP3iYTO-a4pcem5GEaxZwo2hm_O6mvKYHuY"
+          },
+          {
+            "kid": "sha256:W3uuV8UDDGRW38DD6uMXCXch1rPFFs4nbhBgjYb3sW8",
+            "enc": "ALeztu6wcmCpj2Nv4cfFhRI9bXOO6XHf76ilPMT7Ono",
+            "key": "DOfCNzK6PejqVHjn-7YM3BQgwoPiP0IROH_e1hfXChg"
+          },
+          {
+            "kid": "sha256:0Canoz01TJ_rOZhYNlp7AftmuF18euV70HH9CqqZlbU",
+            "enc": "q3d7v1wzj11bLT3C3BGgLtNf03QMBC4r7CDBczWqpBo",
+            "key": "Y3xCQmmGwYBDAEPgbTMXAEafho-TjQDrDAbFpu_phVg"
+          }
+        ],
+        "iv": "YEh9eFWVCWm1XhoS",
+        "ct": "nR7QGDuxdpgCItULTMBeoZK47qsAb5cnxcfpu4brtKBqaX6NT__NoDttWYVz8ef7-0AKNYx2XT1DeO-pturzQB4wRAPCLxnt_gSGYRQzP-oFH4nRBlYxkZlMYtrTdg5QfOWf_WV5CHM5jjaBRsrNNiAdt82LlJfBClaF7O8HBHdElMdjhRtd4Y4O_LLH5-nuB2BWKJw8y0NGgrxW1utdyQjpLSxDGaYLnDOnOafKcwUTVOeAul4gm7Vv4cFfg2pgN19UOZSKEtz2eQPkXit3R09z2Kjm2dtbpxZjrms0m_TXR2Fh3IiBAznvVyX-iDO0OKDG7lHcRtQYszBErnHec3hh95U9IhMA9jwdu8Q3cHn_X3wXpuq4-tvOp7Bl8SSvRExPESLNd6oZH88ofSFqz8e1vyNHsTxsS5Ptww1zd9e7kQxL_a-DO4Xf_cfxi6st94I8TFzKdQJwQl3soefymmqI0_Bw0BIHefDqBzREoXHKXuKADQkp-IngmNkRpyPcL0DFul_HlJzqBmE3ho1UiG1jsLMVR3o28Xhq9Msbm25Vv6sdwKbJPx7Osh5OZuZCnYE3jGNQS1b6fZj-hz-EHZ6WqO8r8_L_lpWz5yRGLdJ1pOH_Rq-dlEX1QhveOwoPveLMFGzdeQ9mePVQmuv94k4SeiWLcE15hiHLSt1b6C6G8WdYecu1O4DSVI7LLwre_ZM"
+      },
+      "kid": "sha256:duI0lT3DM_CIWQt7-Y4bTXFpSQdTk_gdD1e8NfmQQZg",
+      "seal-private": "6e95edad0d143014a421504e055e226ff5b6d2a86dd1f56c8e172b5532d230a0",
+      "root": "sha256:cx7t08OAwTJQQkZMCOr9pBMrh0KWoxuCZg_2hidYpuc",
+      "held": "eyJhbGciOiJFZERTQSIsImtpZCI6InNoYTI1Njo0V0trZVFNWnBqSmx0RXRHYU1VUVNRWGVOSkM0SkNUcTFDUGZIVE5maTNzIn0.eyJ0eXBlIjoia2V5LXNldCIsInJvb3QiOiJ5cFpGM0ZxZnFtSkVaXzZrX3ZRcVpmbXpvNU1pSlpaajU1ZDNUREdINTFNIiwic2VxIjoxLCJpc3N1ZWQiOiIyMDI2LTExLTI5VDE4OjAwOjAwWiIsImRldmljZXMiOlt7ImtpZCI6InNoYTI1NjowQ2Fub3owMVRKX3JPWmhZTmxwN0FmdG11RjE4ZXVWNzBISDlDcXFabGJVIiwibmFtZSI6IkJvYidzIHBob25lIiwic2lnbiI6IlAtampnc1F1Wjc5NGtTZ2dWaW1URThlSU1FMXFQNEdRQVRDVVBOVDFxeEUiLCJzZWFsIjoic2tFZ3pKd2pnSTdxa0pRMmx4SHlLYUhFTHBOOXRpMnp6LVBhVnd2ZmRGbyIsImFkZGVkIjoiMjAyNi0xMS0yOVQxODowMDowMFoifV0sImhvc3RzIjpbeyJraWQiOiJzaGEyNTY6U2hGcXdpTWZsemZhbnJmWnJETHk2VkowZ1ZGc1p1a1N5Q1hPR0ZTQnEtSSIsImtleSI6IlR3Yl9nVW1PLTdmanlIdl9YaEJaZ1F3QTZEcmpLM0I4WGpmcFk1VWhmdmsiLCJtYXkiOlsicGVlci1yZXF1ZXN0cyIsImNhcmQiXSwidW50aWwiOiIyMDI3LTExLTI5VDE4OjAwOjAwWiJ9XSwicmV2b2tlZCI6W119.MLK4O0p8GVtqhVssrEJ7ec6gFy8bp8EXZayfiU8yUjAV156mp5VvQaG__f5Ww_yDPuX9yZHdundPXFC21Y1ZDA",
+      "note": "The laptop's entry, opened with the old phone's seal key."
+    },
+    {
+      "name": "changed-head",
+      "reason": "head",
+      "sealed": {
+        "type": "sealed",
+        "head": "X25519-HKDF-SHA256-AES-256-GCM",
+        "to": [
+          {
+            "kid": "sha256:duI0lT3DM_CIWQt7-Y4bTXFpSQdTk_gdD1e8NfmQQZg",
+            "enc": "7y_Z8jCStv6qfLYcgAtehwGtuVu4jImd7cJTqRFDd1s",
+            "key": "qcnM8j3zEP3iYTO-a4pcem5GEaxZwo2hm_O6mvKYHuY"
+          },
+          {
+            "kid": "sha256:W3uuV8UDDGRW38DD6uMXCXch1rPFFs4nbhBgjYb3sW8",
+            "enc": "ALeztu6wcmCpj2Nv4cfFhRI9bXOO6XHf76ilPMT7Ono",
+            "key": "DOfCNzK6PejqVHjn-7YM3BQgwoPiP0IROH_e1hfXChg"
+          },
+          {
+            "kid": "sha256:0Canoz01TJ_rOZhYNlp7AftmuF18euV70HH9CqqZlbU",
+            "enc": "q3d7v1wzj11bLT3C3BGgLtNf03QMBC4r7CDBczWqpBo",
+            "key": "Y3xCQmmGwYBDAEPgbTMXAEafho-TjQDrDAbFpu_phVg"
+          }
+        ],
+        "iv": "YEh9eFWVCWm1XhoS",
+        "ct": "nR7QGDuxdpgCItULTMBeoZK47qsAb5cnxcfpu4brtKBqaX6NT__NoDttWYVz8ef7-0AKNYx2XT1DeO-pturzQB4wRAPCLxnt_gSGYRQzP-oFH4nRBlYxkZlMYtrTdg5QfOWf_WV5CHM5jjaBRsrNNiAdt82LlJfBClaF7O8HBHdElMdjhRtd4Y4O_LLH5-nuB2BWKJw8y0NGgrxW1utdyQjpLSxDGaYLnDOnOafKcwUTVOeAul4gm7Vv4cFfg2pgN19UOZSKEtz2eQPkXit3R09z2Kjm2dtbpxZjrms0m_TXR2Fh3IiBAznvVyX-iDO0OKDG7lHcRtQYszBErnHec3hh95U9IhMA9jwdu8Q3cHn_X3wXpuq4-tvOp7Bl8SSvRExPESLNd6oZH88ofSFqz8e1vyNHsTxsS5Ptww1zd9e7kQxL_a-DO4Xf_cfxi6st94I8TFzKdQJwQl3soefymmqI0_Bw0BIHefDqBzREoXHKXuKADQkp-IngmNkRpyPcL0DFul_HlJzqBmE3ho1UiG1jsLMVR3o28Xhq9Msbm25Vv6sdwKbJPx7Osh5OZuZCnYE3jGNQS1b6fZj-hz-EHZ6WqO8r8_L_lpWz5yRGLdJ1pOH_Rq-dlEX1QhveOwoPveLMFGzdeQ9mePVQmuv94k4SeiWLcE15hiHLSt1b6C6G8WdYecu1O4DSVI7LLwre_ZM"
+      },
+      "kid": "sha256:duI0lT3DM_CIWQt7-Y4bTXFpSQdTk_gdD1e8NfmQQZg",
+      "seal-private": "630ddb3f30978a328b602e2846d2b05871627951eb2ebd418238e3668363121d",
+      "root": "sha256:cx7t08OAwTJQQkZMCOr9pBMrh0KWoxuCZg_2hidYpuc",
+      "held": "eyJhbGciOiJFZERTQSIsImtpZCI6InNoYTI1Njo0V0trZVFNWnBqSmx0RXRHYU1VUVNRWGVOSkM0SkNUcTFDUGZIVE5maTNzIn0.eyJ0eXBlIjoia2V5LXNldCIsInJvb3QiOiJ5cFpGM0ZxZnFtSkVaXzZrX3ZRcVpmbXpvNU1pSlpaajU1ZDNUREdINTFNIiwic2VxIjoxLCJpc3N1ZWQiOiIyMDI2LTExLTI5VDE4OjAwOjAwWiIsImRldmljZXMiOlt7ImtpZCI6InNoYTI1NjowQ2Fub3owMVRKX3JPWmhZTmxwN0FmdG11RjE4ZXVWNzBISDlDcXFabGJVIiwibmFtZSI6IkJvYidzIHBob25lIiwic2lnbiI6IlAtampnc1F1Wjc5NGtTZ2dWaW1URThlSU1FMXFQNEdRQVRDVVBOVDFxeEUiLCJzZWFsIjoic2tFZ3pKd2pnSTdxa0pRMmx4SHlLYUhFTHBOOXRpMnp6LVBhVnd2ZmRGbyIsImFkZGVkIjoiMjAyNi0xMS0yOVQxODowMDowMFoifV0sImhvc3RzIjpbeyJraWQiOiJzaGEyNTY6U2hGcXdpTWZsemZhbnJmWnJETHk2VkowZ1ZGc1p1a1N5Q1hPR0ZTQnEtSSIsImtleSI6IlR3Yl9nVW1PLTdmanlIdl9YaEJaZ1F3QTZEcmpLM0I4WGpmcFk1VWhmdmsiLCJtYXkiOlsicGVlci1yZXF1ZXN0cyIsImNhcmQiXSwidW50aWwiOiIyMDI3LTExLTI5VDE4OjAwOjAwWiJ9XSwicmV2b2tlZCI6W119.MLK4O0p8GVtqhVssrEJ7ec6gFy8bp8EXZayfiU8yUjAV156mp5VvQaG__f5Ww_yDPuX9yZHdundPXFC21Y1ZDA",
+      "note": "head changed. A reader that skipped the head check would still fail: head is the associated data."
+    },
+    {
+      "name": "changed-ct",
+      "reason": "content",
+      "sealed": {
+        "type": "sealed",
+        "head": "X25519-HKDF-SHA256-AES-128-GCM",
+        "to": [
+          {
+            "kid": "sha256:duI0lT3DM_CIWQt7-Y4bTXFpSQdTk_gdD1e8NfmQQZg",
+            "enc": "7y_Z8jCStv6qfLYcgAtehwGtuVu4jImd7cJTqRFDd1s",
+            "key": "qcnM8j3zEP3iYTO-a4pcem5GEaxZwo2hm_O6mvKYHuY"
+          },
+          {
+            "kid": "sha256:W3uuV8UDDGRW38DD6uMXCXch1rPFFs4nbhBgjYb3sW8",
+            "enc": "ALeztu6wcmCpj2Nv4cfFhRI9bXOO6XHf76ilPMT7Ono",
+            "key": "DOfCNzK6PejqVHjn-7YM3BQgwoPiP0IROH_e1hfXChg"
+          },
+          {
+            "kid": "sha256:0Canoz01TJ_rOZhYNlp7AftmuF18euV70HH9CqqZlbU",
+            "enc": "q3d7v1wzj11bLT3C3BGgLtNf03QMBC4r7CDBczWqpBo",
+            "key": "Y3xCQmmGwYBDAEPgbTMXAEafho-TjQDrDAbFpu_phVg"
+          }
+        ],
+        "iv": "YEh9eFWVCWm1XhoS",
+        "ct": "nB7QGDuxdpgCItULTMBeoZK47qsAb5cnxcfpu4brtKBqaX6NT__NoDttWYVz8ef7-0AKNYx2XT1DeO-pturzQB4wRAPCLxnt_gSGYRQzP-oFH4nRBlYxkZlMYtrTdg5QfOWf_WV5CHM5jjaBRsrNNiAdt82LlJfBClaF7O8HBHdElMdjhRtd4Y4O_LLH5-nuB2BWKJw8y0NGgrxW1utdyQjpLSxDGaYLnDOnOafKcwUTVOeAul4gm7Vv4cFfg2pgN19UOZSKEtz2eQPkXit3R09z2Kjm2dtbpxZjrms0m_TXR2Fh3IiBAznvVyX-iDO0OKDG7lHcRtQYszBErnHec3hh95U9IhMA9jwdu8Q3cHn_X3wXpuq4-tvOp7Bl8SSvRExPESLNd6oZH88ofSFqz8e1vyNHsTxsS5Ptww1zd9e7kQxL_a-DO4Xf_cfxi6st94I8TFzKdQJwQl3soefymmqI0_Bw0BIHefDqBzREoXHKXuKADQkp-IngmNkRpyPcL0DFul_HlJzqBmE3ho1UiG1jsLMVR3o28Xhq9Msbm25Vv6sdwKbJPx7Osh5OZuZCnYE3jGNQS1b6fZj-hz-EHZ6WqO8r8_L_lpWz5yRGLdJ1pOH_Rq-dlEX1QhveOwoPveLMFGzdeQ9mePVQmuv94k4SeiWLcE15hiHLSt1b6C6G8WdYecu1O4DSVI7LLwre_ZM"
+      },
+      "kid": "sha256:duI0lT3DM_CIWQt7-Y4bTXFpSQdTk_gdD1e8NfmQQZg",
+      "seal-private": "630ddb3f30978a328b602e2846d2b05871627951eb2ebd418238e3668363121d",
+      "root": "sha256:cx7t08OAwTJQQkZMCOr9pBMrh0KWoxuCZg_2hidYpuc",
+      "held": "eyJhbGciOiJFZERTQSIsImtpZCI6InNoYTI1Njo0V0trZVFNWnBqSmx0RXRHYU1VUVNRWGVOSkM0SkNUcTFDUGZIVE5maTNzIn0.eyJ0eXBlIjoia2V5LXNldCIsInJvb3QiOiJ5cFpGM0ZxZnFtSkVaXzZrX3ZRcVpmbXpvNU1pSlpaajU1ZDNUREdINTFNIiwic2VxIjoxLCJpc3N1ZWQiOiIyMDI2LTExLTI5VDE4OjAwOjAwWiIsImRldmljZXMiOlt7ImtpZCI6InNoYTI1NjowQ2Fub3owMVRKX3JPWmhZTmxwN0FmdG11RjE4ZXVWNzBISDlDcXFabGJVIiwibmFtZSI6IkJvYidzIHBob25lIiwic2lnbiI6IlAtampnc1F1Wjc5NGtTZ2dWaW1URThlSU1FMXFQNEdRQVRDVVBOVDFxeEUiLCJzZWFsIjoic2tFZ3pKd2pnSTdxa0pRMmx4SHlLYUhFTHBOOXRpMnp6LVBhVnd2ZmRGbyIsImFkZGVkIjoiMjAyNi0xMS0yOVQxODowMDowMFoifV0sImhvc3RzIjpbeyJraWQiOiJzaGEyNTY6U2hGcXdpTWZsemZhbnJmWnJETHk2VkowZ1ZGc1p1a1N5Q1hPR0ZTQnEtSSIsImtleSI6IlR3Yl9nVW1PLTdmanlIdl9YaEJaZ1F3QTZEcmpLM0I4WGpmcFk1VWhmdmsiLCJtYXkiOlsicGVlci1yZXF1ZXN0cyIsImNhcmQiXSwidW50aWwiOiIyMDI3LTExLTI5VDE4OjAwOjAwWiJ9XSwicmV2b2tlZCI6W119.MLK4O0p8GVtqhVssrEJ7ec6gFy8bp8EXZayfiU8yUjAV156mp5VvQaG__f5Ww_yDPuX9yZHdundPXFC21Y1ZDA",
+      "note": "One bit of ct flipped."
+    },
+    {
+      "name": "not-for-me",
+      "reason": "not-for-me",
+      "sealed": {
+        "type": "sealed",
+        "head": "X25519-HKDF-SHA256-AES-128-GCM",
+        "to": [
+          {
+            "kid": "sha256:duI0lT3DM_CIWQt7-Y4bTXFpSQdTk_gdD1e8NfmQQZg",
+            "enc": "7y_Z8jCStv6qfLYcgAtehwGtuVu4jImd7cJTqRFDd1s",
+            "key": "qcnM8j3zEP3iYTO-a4pcem5GEaxZwo2hm_O6mvKYHuY"
+          },
+          {
+            "kid": "sha256:W3uuV8UDDGRW38DD6uMXCXch1rPFFs4nbhBgjYb3sW8",
+            "enc": "ALeztu6wcmCpj2Nv4cfFhRI9bXOO6XHf76ilPMT7Ono",
+            "key": "DOfCNzK6PejqVHjn-7YM3BQgwoPiP0IROH_e1hfXChg"
+          },
+          {
+            "kid": "sha256:0Canoz01TJ_rOZhYNlp7AftmuF18euV70HH9CqqZlbU",
+            "enc": "q3d7v1wzj11bLT3C3BGgLtNf03QMBC4r7CDBczWqpBo",
+            "key": "Y3xCQmmGwYBDAEPgbTMXAEafho-TjQDrDAbFpu_phVg"
+          }
+        ],
+        "iv": "YEh9eFWVCWm1XhoS",
+        "ct": "nR7QGDuxdpgCItULTMBeoZK47qsAb5cnxcfpu4brtKBqaX6NT__NoDttWYVz8ef7-0AKNYx2XT1DeO-pturzQB4wRAPCLxnt_gSGYRQzP-oFH4nRBlYxkZlMYtrTdg5QfOWf_WV5CHM5jjaBRsrNNiAdt82LlJfBClaF7O8HBHdElMdjhRtd4Y4O_LLH5-nuB2BWKJw8y0NGgrxW1utdyQjpLSxDGaYLnDOnOafKcwUTVOeAul4gm7Vv4cFfg2pgN19UOZSKEtz2eQPkXit3R09z2Kjm2dtbpxZjrms0m_TXR2Fh3IiBAznvVyX-iDO0OKDG7lHcRtQYszBErnHec3hh95U9IhMA9jwdu8Q3cHn_X3wXpuq4-tvOp7Bl8SSvRExPESLNd6oZH88ofSFqz8e1vyNHsTxsS5Ptww1zd9e7kQxL_a-DO4Xf_cfxi6st94I8TFzKdQJwQl3soefymmqI0_Bw0BIHefDqBzREoXHKXuKADQkp-IngmNkRpyPcL0DFul_HlJzqBmE3ho1UiG1jsLMVR3o28Xhq9Msbm25Vv6sdwKbJPx7Osh5OZuZCnYE3jGNQS1b6fZj-hz-EHZ6WqO8r8_L_lpWz5yRGLdJ1pOH_Rq-dlEX1QhveOwoPveLMFGzdeQ9mePVQmuv94k4SeiWLcE15hiHLSt1b6C6G8WdYecu1O4DSVI7LLwre_ZM"
+      },
+      "kid": "sha256:YlBGB5PLdafvfEKJJeGNsJD_LNLFiQnYUnI2Hz2YHzw",
+      "seal-private": "6e95edad0d143014a421504e055e226ff5b6d2a86dd1f56c8e172b5532d230a0",
+      "root": "sha256:cx7t08OAwTJQQkZMCOr9pBMrh0KWoxuCZg_2hidYpuc",
+      "held": "eyJhbGciOiJFZERTQSIsImtpZCI6InNoYTI1Njo0V0trZVFNWnBqSmx0RXRHYU1VUVNRWGVOSkM0SkNUcTFDUGZIVE5maTNzIn0.eyJ0eXBlIjoia2V5LXNldCIsInJvb3QiOiJ5cFpGM0ZxZnFtSkVaXzZrX3ZRcVpmbXpvNU1pSlpaajU1ZDNUREdINTFNIiwic2VxIjoxLCJpc3N1ZWQiOiIyMDI2LTExLTI5VDE4OjAwOjAwWiIsImRldmljZXMiOlt7ImtpZCI6InNoYTI1NjowQ2Fub3owMVRKX3JPWmhZTmxwN0FmdG11RjE4ZXVWNzBISDlDcXFabGJVIiwibmFtZSI6IkJvYidzIHBob25lIiwic2lnbiI6IlAtampnc1F1Wjc5NGtTZ2dWaW1URThlSU1FMXFQNEdRQVRDVVBOVDFxeEUiLCJzZWFsIjoic2tFZ3pKd2pnSTdxa0pRMmx4SHlLYUhFTHBOOXRpMnp6LVBhVnd2ZmRGbyIsImFkZGVkIjoiMjAyNi0xMS0yOVQxODowMDowMFoifV0sImhvc3RzIjpbeyJraWQiOiJzaGEyNTY6U2hGcXdpTWZsemZhbnJmWnJETHk2VkowZ1ZGc1p1a1N5Q1hPR0ZTQnEtSSIsImtleSI6IlR3Yl9nVW1PLTdmanlIdl9YaEJaZ1F3QTZEcmpLM0I4WGpmcFk1VWhmdmsiLCJtYXkiOlsicGVlci1yZXF1ZXN0cyIsImNhcmQiXSwidW50aWwiOiIyMDI3LTExLTI5VDE4OjAwOjAwWiJ9XSwicmV2b2tlZCI6W119.MLK4O0p8GVtqhVssrEJ7ec6gFy8bp8EXZayfiU8yUjAV156mp5VvQaG__f5Ww_yDPuX9yZHdundPXFC21Y1ZDA",
+      "note": "Alice's lost phone: no entry in to has its kid."
+    },
+    {
+      "name": "forwarded",
+      "reason": "to",
+      "sealed": {
+        "type": "sealed",
+        "head": "X25519-HKDF-SHA256-AES-128-GCM",
+        "to": [
+          {
+            "kid": "sha256:pudE-sMulRqVWOyEO3FOkgKLChv_yDpiGwAi2R7TOxU",
+            "enc": "UNP6VnNLf0oxTfw6kPrx5DHUUHZotYmagZWiJIIQQUs",
+            "key": "NuyQRGu3b6L6ae6lN8Sh_MzsviOA3ru5MWe3wauXTEg"
+          }
+        ],
+        "iv": "zhXiscFQ1j42nNgh",
+        "ct": "WmHTI4krep5rqO_dOE6JLJSRsDw7AphxLqoX-FC03kTjyEAIAVx-vuR6SRo2Jeg6Z96LHtO8SscvNAr2D_H9snzZJAxGjeG2xDzIavxSoJP0pInlyOa-gGPZpHfFf1nlxke0q5kK0xiWuC3_RClRNxPfrmO2LxDH4c36_WZFAEBWzOqc4BEHRs6d0c_7TinfyhbBQaZtuPdiHLsEVLaZ4pw1XF1ZIoEEdiWJsdVqGP9nUmvYoQutt1uJPyKAkV2Mjeuxl088m5VfJAZu_DUjcw4nJac8QSBlG9JxjP4qRs-2h9NxWwTJc1yKfUuzphbYgCkUrqZnExDn0H7pY_m13Ih3nQwywwat10U_OQiCrfPQtCgpmwmiXPSRXn7DqhtbqInX30HSwA6MoLrxwyBnoZjBSeJW0OhzUZs6x6fNNHfH7R8VK_I5xbmKUy-jNoWH-ML_f4VHvm9IcVvQMdfxBNjU9-VUkQEEsAjIbRlHDcdVkhTN4rc8auCiTzVW28DLt1MpoH4AcQPKduz3nM8jQSVwHfLJO634O8U_0vMzYP74XTvG1kJiKs7Vcw2Cdxr7aPv1rNklPLB0GLIpKfDEanEn5YJYVNrgc3OTuscnMuQBCewOQskN61QTSVOm32Tc0rrdp0tixbWwcPCSQ2qMNES3VqHUZBrcdUVBHVRjrx7ApqDmcYvvxpS0XQnbvC2z8Pk"
+      },
+      "kid": "sha256:pudE-sMulRqVWOyEO3FOkgKLChv_yDpiGwAi2R7TOxU",
+      "seal-private": "1cbe11f045756032d8af914ae852a35f7ec5f9c4dc2602478c3165f94a1f761c",
+      "root": "sha256:G1JfpwwW66IgUnk0meGfOX8HZ00U08Q9eXYMVgzcTyo",
+      "held": "eyJhbGciOiJFZERTQSIsImtpZCI6InNoYTI1Njo0V0trZVFNWnBqSmx0RXRHYU1VUVNRWGVOSkM0SkNUcTFDUGZIVE5maTNzIn0.eyJ0eXBlIjoia2V5LXNldCIsInJvb3QiOiJ5cFpGM0ZxZnFtSkVaXzZrX3ZRcVpmbXpvNU1pSlpaajU1ZDNUREdINTFNIiwic2VxIjoxLCJpc3N1ZWQiOiIyMDI2LTExLTI5VDE4OjAwOjAwWiIsImRldmljZXMiOlt7ImtpZCI6InNoYTI1NjowQ2Fub3owMVRKX3JPWmhZTmxwN0FmdG11RjE4ZXVWNzBISDlDcXFabGJVIiwibmFtZSI6IkJvYidzIHBob25lIiwic2lnbiI6IlAtampnc1F1Wjc5NGtTZ2dWaW1URThlSU1FMXFQNEdRQVRDVVBOVDFxeEUiLCJzZWFsIjoic2tFZ3pKd2pnSTdxa0pRMmx4SHlLYUhFTHBOOXRpMnp6LVBhVnd2ZmRGbyIsImFkZGVkIjoiMjAyNi0xMS0yOVQxODowMDowMFoifV0sImhvc3RzIjpbeyJraWQiOiJzaGEyNTY6U2hGcXdpTWZsemZhbnJmWnJETHk2VkowZ1ZGc1p1a1N5Q1hPR0ZTQnEtSSIsImtleSI6IlR3Yl9nVW1PLTdmanlIdl9YaEJaZ1F3QTZEcmpLM0I4WGpmcFk1VWhmdmsiLCJtYXkiOlsicGVlci1yZXF1ZXN0cyIsImNhcmQiXSwidW50aWwiOiIyMDI3LTExLTI5VDE4OjAwOjAwWiJ9XSwicmV2b2tlZCI6W119.MLK4O0p8GVtqhVssrEJ7ec6gFy8bp8EXZayfiU8yUjAV156mp5VvQaG__f5Ww_yDPuX9yZHdundPXFC21Y1ZDA",
+      "note": "Alice sealed Bob's signed statement again, to Carol. It opens, and Bob's signature is good, but Carol's root is not in to and is not the signer."
+    },
+    {
+      "name": "broken-inside",
+      "reason": "signature",
+      "sealed": {
+        "type": "sealed",
+        "head": "X25519-HKDF-SHA256-AES-128-GCM",
+        "to": [
+          {
+            "kid": "sha256:duI0lT3DM_CIWQt7-Y4bTXFpSQdTk_gdD1e8NfmQQZg",
+            "enc": "_oc-LO1mK8tgjHA2ftchntOhmBNCQxzlnWSc5cxK5FY",
+            "key": "vqUufN00XeSdkoi5gif-71Pa2CG8nFU6ys2bk21na2Q"
+          }
+        ],
+        "iv": "qqFaQE0qCB1KpIZz",
+        "ct": "hpPHGZJJMoWZruxM78o4CVuBtTjuUAEV8bi3QqYCxHOe3LAOPjdwW22IoZOhrO4J4c5WBreE4tUX8n2EXqsa7OtD96f1fEmo7PWuQU7cIkhdYY86pRZjxiT-y38-SeXFmM9Xj4bVtPmvmmP5EjqWBbOILe9gl5XYZzCe8jv3MD1jbwxavupcrwPkD-nO5g-jLTRlUCU9ezRK2dFIljd1bl7rHiPLW1_iQEFSCz7D-IGtmmO1stNw1dQnFcHNq_9EoJPuxQbxtBCpQD_cY4W6Ie5OXdE3_owrGLAXT0BZ9XvadI0_uUAlQonVT5SyQoJWQd8GB2g9UQhacLGDU3YS4m5J1CDJCVhuHtadv3NIydiQGJ2MPJJcZo2PEPsg1jMpp8qcPqfybhHeBrcGDn_IHN1Yk6Xsze3rD4X41VDttp1Mphs2VMEdEkanIljvqtC6P09el0KBbZB4BUquLHXWALdVXn5fP02iwrUKXrrJIDARWHmJa3SLovu6pK_Jf1F3drfi0zgqkiQ0Fovfdosau21A_xGaQ9C_3WachJx8eyXfIpqLCo4Gz3spxQCzrRdYJjHflW58MRodX40GqMWvRYv09mNy1vWRmbZmnf5ZnwvMCHqBx9t1DxxUA89HwXZEpVqxnk89b0NEqcHqTlYoj_O1HMICGjuJF3pcut3P1sa8iIsk0SA8sNwGSDdLscVCp18"
+      },
+      "kid": "sha256:duI0lT3DM_CIWQt7-Y4bTXFpSQdTk_gdD1e8NfmQQZg",
+      "seal-private": "630ddb3f30978a328b602e2846d2b05871627951eb2ebd418238e3668363121d",
+      "root": "sha256:cx7t08OAwTJQQkZMCOr9pBMrh0KWoxuCZg_2hidYpuc",
+      "held": "eyJhbGciOiJFZERTQSIsImtpZCI6InNoYTI1Njo0V0trZVFNWnBqSmx0RXRHYU1VUVNRWGVOSkM0SkNUcTFDUGZIVE5maTNzIn0.eyJ0eXBlIjoia2V5LXNldCIsInJvb3QiOiJ5cFpGM0ZxZnFtSkVaXzZrX3ZRcVpmbXpvNU1pSlpaajU1ZDNUREdINTFNIiwic2VxIjoxLCJpc3N1ZWQiOiIyMDI2LTExLTI5VDE4OjAwOjAwWiIsImRldmljZXMiOlt7ImtpZCI6InNoYTI1NjowQ2Fub3owMVRKX3JPWmhZTmxwN0FmdG11RjE4ZXVWNzBISDlDcXFabGJVIiwibmFtZSI6IkJvYidzIHBob25lIiwic2lnbiI6IlAtampnc1F1Wjc5NGtTZ2dWaW1URThlSU1FMXFQNEdRQVRDVVBOVDFxeEUiLCJzZWFsIjoic2tFZ3pKd2pnSTdxa0pRMmx4SHlLYUhFTHBOOXRpMnp6LVBhVnd2ZmRGbyIsImFkZGVkIjoiMjAyNi0xMS0yOVQxODowMDowMFoifV0sImhvc3RzIjpbeyJraWQiOiJzaGEyNTY6U2hGcXdpTWZsemZhbnJmWnJETHk2VkowZ1ZGc1p1a1N5Q1hPR0ZTQnEtSSIsImtleSI6IlR3Yl9nVW1PLTdmanlIdl9YaEJaZ1F3QTZEcmpLM0I4WGpmcFk1VWhmdmsiLCJtYXkiOlsicGVlci1yZXF1ZXN0cyIsImNhcmQiXSwidW50aWwiOiIyMDI3LTExLTI5VDE4OjAwOjAwWiJ9XSwicmV2b2tlZCI6W119.MLK4O0p8GVtqhVssrEJ7ec6gFy8bp8EXZayfiU8yUjAV156mp5VvQaG__f5Ww_yDPuX9yZHdundPXFC21Y1ZDA",
+      "note": "It opens, but the signature of the JWS inside has one bit flipped."
+    }
+  ]
+}

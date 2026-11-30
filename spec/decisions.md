@@ -501,6 +501,115 @@ here changes what a level 1 host or peer does (20 §13).
 92. **A stolen root's only remedy is a new root.** *Why:* the root signs every key set; nothing
     above it can disown it. (20 §11)
 
+### 2026-11-29 Step 7b: vouching, signing, sealing
+
+Decided before writing (the brief, `bearings/steps/07b-spec-vouch-sign-seal.md`):
+
+93. **An organisation is an identity like a person, anchored to a domain.** Its root and key set
+    are served at `https://<domain>/.well-known/htidp-org`, a static file; no host is needed.
+    What a vouch proves is that whoever controls that domain vouches for a key, said in those
+    words. *Why:* a domain is the one name for a company that people already check, and a
+    static file is something any company can put up. Saying "controls the domain" and nothing
+    more keeps a client from claiming legal identity. (21 §1, §3)
+94. **A vouch is a JWS signed by the organisation's root or by a root vouched for with
+    `may-vouch`; a chain is at most 3 links; the verifier checks every link, every `until`,
+    the revoked list and that the last subject is the connection's root.** *Why:* a company
+    delegates to offices and team leads, but a long chain is hard to read and to revoke; 3
+    covers organisation, office, lead. Checking the subject against the connection's root is
+    what stops a vouch for Bob being shown by someone else. (21 §4)
+95. **Vouches are shown per view at a side's `vouches` link; the host checks shape only; the
+    client checks the chain against the domain before it shows "acme.example vouches: Support,
+    until 2027-03-01".** *Why:* a representative shows the employer to customers, not to
+    friends. The host is not trusted to say what the domain says, so the client fetches the
+    domain itself. (21 §5; 12 §10)
+96. **A signed document is a device-key JWS over the document's hash, sent as a bundle with
+    the signer's key set and vouches; a bundled key set alone proves only "this root".**
+    *Why:* the hash lets any file be signed without changing it; the bundle lets a reader
+    check it offline. A key set in the bundle could be anyone's, so only a root the reader
+    already holds gives the signer a name. (22 §4, §7)
+97. **A statement is the same JWS with `text` and no document.** *Why:* the authorised message
+    of level 3 needs nothing a document does not have, less the hash. (22 §5)
+98. **Sealing is HPKE base mode, X25519, HKDF-SHA256, AES-128-GCM, `info` `htidp sealed`, one
+    content key wrapped per recipient device and per sender device, sign then seal, with the
+    head as AES-GCM associated data. The signature is not deniable, and the spec says so.**
+    *Why:* all of it runs on WebCrypto; one content key keeps the content once however many
+    devices; the sender's own devices must read what was sent; signing inside tells the
+    recipient who sealed it, and the cost of that is evidence the recipient can show. (23)
+99. **HPKE vectors are "open this"; signature vectors are exact.** *Why:* WebCrypto and most
+    libraries cannot be told the ephemeral key. `check.py` has its own HPKE from primitives,
+    checked against RFC 9180 A.1, so the two readings are independent. (23 §8)
+
+Decided while writing:
+
+100. **The organisation file is `{type, domain, keys, revoked}`, and `revoked` is not signed.**
+     *Why:* the file is trusted because the domain serves it over HTTPS; signing `revoked` with
+     the root would add nothing a holder of the domain could not do, and would put the root on
+     a web server every time a vouch is revoked. Every fault in the file is reason `org`. (21
+     §3.2)
+101. **The org file is fetched with no redirects, no credentials, at most 64 KiB, and cached at
+     most an hour; it is served with CORS `*`.** *Why:* a redirect could hand the file to
+     another domain; a web client must be able to read it; an hour bounds how long a revoked
+     vouch keeps showing. (21 §3.2)
+102. **Each vouch carries `subject-key`, the subject's root public key.** *Why:* the next link is
+     signed by the subject, and without its key the reader would have to fetch the subject's key
+     set from somewhere. Its kid must be `subject` (reason `kid`). (21 §4.1)
+103. **`until` is at most 366 days after `issued`; clocks get 300 seconds; one reason, `time`,
+     covers not yet good and run out.** *Why:* 366 so that "a year from today" is always
+     allowed, leap years included; 300 seconds as for signed requests (20 §9.2); both faults
+     mean "not now", and the reader's answer is the same. The brief said "one year". (21 §4.1,
+     §4.3)
+104. **A vouch is at most 2,048 bytes.** *Why:* one with every member at its cap is 1,449 bytes,
+     so the cap only binds on padding; a chain of 3 then fits a `json` field, at 6,154 bytes as
+     JSON. (21 §4.2)
+105. **What is shown is the organisation, the last link's role and the earliest `until`.**
+     *Why:* the role is what the subject does; the chain counts only while every link does.
+     (21 §4.3)
+106. **The peer `vouches` resource is one flat list of JWSs, split into chains where a link's
+     subject is the side owner's root.** *Why:* no grouping and no ids a peer must understand;
+     a level 1 reader never fetches it. (21 §5.1)
+107. **At most 8 vouches; shown per view only, not by a connection's `also` and `except`.**
+     *Why:* 8 is far more than a representative holds and keeps the list at 24 links; per-view
+     alone keeps one rule for the owner to reason about. (12 §10)
+108. **The owner's `add` checks steps 1 to 7 of the chain and the last subject, and need not
+     fetch the domain; `409` without a key set or with 8 held.** *Why:* the host checks shape,
+     as the brief said, and a domain that is down should not stop the owner adding a vouch. (12
+     §10)
+109. **A removed view is taken out of every vouch's `views`.** *Why:* a vouch cannot point at
+     a view that is gone, and unlike a connection a vouch can do without one. (12 §5)
+110. **A signed payload names its `signer`, the root.** *Why:* the signed bytes then say whose
+     they are, so a device two roots listed could not sign for one and be read as the other.
+     (22 §3)
+111. **`to` names the roots a payload is meant for; it is required inside a sealed payload, and
+     the signer is always allowed.** *Why:* it stops a recipient from sealing a statement again
+     to a third person as if it had been meant for them; the signer's own devices read what they
+     sent. (22 §3; 23 §6)
+112. **A device counts only while the highest-`seq` key set lists it, so a later-revoked device
+     fails old signatures too.** *Why:* a key set lists devices now and says nothing of when a
+     device stopped being trusted; refusing is the safe reading. (22 §6, §9)
+113. **A bundle whose key set has another root than the one held is refused, `root`; one read
+     with no key set held is `root-only`.** *Why:* the first is someone else's bundle; the second
+     proves only "this root", and the client must show the root or a safety number, not a name.
+     (22 §7.2)
+114. **A bundle may carry a key set newer than the one held; the higher `seq` is used.** *Why:*
+     a device added since the reader last fetched still checks. (22 §7.2)
+115. **The wrap's HPKE `aad` is empty; the head is the associated data of the content.** *Why:*
+     the content is under its own key, so binding the head there covers it once; the wrap only
+     carries a key. (23 §3)
+116. **A wrap's `kid` is the device's signing kid.** *Why:* every reader of the key set knows
+     it; a kid of the seal key would be a second name for the same device. (23 §4)
+117. **A sealed payload has no cap at level 2.** *Why:* level 2 carries none anywhere; level 3
+     sets the cap for messages. (23 §7)
+118. **Only a statement is sealed.** *Why:* one inner kind, with `to` required, keeps opening to
+     one path. How files travel sealed is for levels 3 and 4. (23 §5)
+119. **A signed document or statement is at most 16,382 bytes, the size of a key set.** *Why:*
+     either then fits a `json` field as a string; at the caps a document is 8,671 bytes and a
+     statement 14,905. (22 §4.4)
+120. **An organisation's key set may list devices, and they may sign.** *Why:* a front desk
+     signing a receipt is an organisation signing; nothing about it differs from a person.
+     (21 §3.3)
+121. **Vouch ids are random, from at least 16 bytes.** *Why:* `revoked` names them, and a guessable
+     id would let anyone predict which ids exist. (21 §4.1)
+
 ## Where the brief was changed, and why
 
 The brief is `bearings/steps/01-spec-level-1.md`. In six places the specification does not do
@@ -540,6 +649,16 @@ Step 7a (`bearings/steps/07a-spec-keys.md`) is changed in two places, and one ha
     to a URL with a fragment, so the fragment goes only in the QR code drawn face to face. (70;
     20 §10.1, §13)
 
+Step 7b (`bearings/steps/07b-spec-vouch-sign-seal.md`) is changed in two places:
+
+12. **366 days, not one year.** The brief caps `until` at "one year after `issued`". A year is
+    365 or 366 days by the calendar, and a reader should not need a calendar to check it. (103;
+    21 §4.1)
+13. **The sealed vector is for three devices, not two.** The brief asks for two recipient
+    devices. The sender's own device is in `to` as well, as decision 6 of the brief requires,
+    so the vector shows it opening too: Alice's laptop, her new phone, and Bob's phone. (98;
+    23 §8)
+
 ## Known to be thin
 
 - A leaked side URL lets its holder read the card, end the connection, and take it over with
@@ -549,7 +668,20 @@ Step 7a (`bearings/steps/07a-spec-keys.md`) is changed in two places, and one ha
   key; the thief can still read the card, since GETs are not refused (77; 20 §9.3, §14).
 - A level 1 client that scans an in-person QR code posts its fragment and gets `422` from a level
   1 host. Nothing is made; the plain link works. (70; 20 §13)
-- Device keys are listed but sign and seal nothing until part two (7b). (89)
+- A vouch proves only that whoever controlled the domain at the time vouched. Someone who takes
+  the domain, even for an hour, can issue vouches that last up to 366 days; only `revoked`, once
+  the domain is back, ends them. (93, 103; 21 §8)
+- `revoked` is unsigned and read fresh at most hourly, so a revoked vouch can show for up to an
+  hour, and a client offline with a cached file shows it longer. (100, 101)
+- A device revoked today fails every signature it ever made, including good ones. There is no
+  record of when a key was trusted. (112; 22 §9)
+- A reader holding an old key set, given a bundle carrying the same old one, accepts a signature
+  from a device the signer has since dropped. (22 §9)
+- Sealing has no forward secrecy and is not deniable; `ct` gives away the statement's length.
+  (98; 23 §1, §10)
+- A sealed payload has no size cap until level 3. (117)
+- `check.py` reads the vectors with its own code, but nothing yet issues, shows or checks a
+  vouch on a live host or in a client; steps 8 and 9 do.
 - A stolen root lets the thief race the owner on `seq` wherever the thief can publish. Peers see a
   conflict; the only remedy is a new root, which every contact must verify again. (92; 20 §11)
 - A host can serve an old key set to a peer that never saw a newer one, and can withhold a new

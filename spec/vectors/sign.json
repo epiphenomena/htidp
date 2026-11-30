@@ -1,0 +1,112 @@
+{
+  "inputs": {
+    "bob-phone": {
+      "sign-seed": "31cc5ada467830cff55530ed746113961d8fa63f1d326c81e8fc5b2daf1d114d",
+      "seal-private": "d4df412f2b43e7757c79341f83ea8be91cb3484660894743b7b93c95b3a9f644"
+    },
+    "alice-new-phone": {
+      "sign-seed": "40109aafdb74df979a2c099420f0e5ba8e6eb3409f652e2b5a674d054571f728",
+      "seal-private": "c52016c86065940df1b32e3483371aeb0cd5acb0748952c5b926f50fe1dd2c09"
+    }
+  },
+  "document": "Service order 4471\n\nAcme Example will replace the router at 1 Main Street, Springfield,\non 2026-12-08. Price: 120.00 USD.\n",
+  "cases": [
+    {
+      "name": "document",
+      "as": "document",
+      "jws": "eyJhbGciOiJFZERTQSIsImtpZCI6InNoYTI1NjowQ2Fub3owMVRKX3JPWmhZTmxwN0FmdG11RjE4ZXVWNzBISDlDcXFabGJVIn0.eyJ0eXBlIjoiZG9jdW1lbnQiLCJzaWduZXIiOiJzaGEyNTY6NFdLa2VRTVpwakpsdEV0R2FNVVFTUVhlTkpDNEpDVHExQ1BmSFROZmkzcyIsIm5hbWUiOiJvcmRlci00NDcxLnR4dCIsIm1lZGlhLXR5cGUiOiJ0ZXh0L3BsYWluOyBjaGFyc2V0PXV0Zi04Iiwic2l6ZSI6MTIyLCJzaGEyNTYiOiJxSVJtZE5hOU9PNnJ0OVlBYk94ZGY3T1ZJVUl2Q3Iway1HeE9mVTY4T2xvIiwic2lnbmVkIjoiMjAyNi0xMi0wMVQxMjowNTowMFoiLCJzdGF0ZW1lbnQiOiJJIGNvbmZpcm0gdGhpcyBvcmRlciBmb3IgQWNtZSBFeGFtcGxlLiJ9.UkkFM12ivvxmRJLDduFQL3tm_mNuMl5jvQL_skeVAJhUO2RsJT4fDz6qo65f3cGDAlRBts1d5omEt4DcgB9QCw",
+      "document": "Service order 4471\n\nAcme Example will replace the router at 1 Main Street, Springfield,\non 2026-12-08. Price: 120.00 USD.\n",
+      "held": "eyJhbGciOiJFZERTQSIsImtpZCI6InNoYTI1Njo0V0trZVFNWnBqSmx0RXRHYU1VUVNRWGVOSkM0SkNUcTFDUGZIVE5maTNzIn0.eyJ0eXBlIjoia2V5LXNldCIsInJvb3QiOiJ5cFpGM0ZxZnFtSkVaXzZrX3ZRcVpmbXpvNU1pSlpaajU1ZDNUREdINTFNIiwic2VxIjoxLCJpc3N1ZWQiOiIyMDI2LTExLTI5VDE4OjAwOjAwWiIsImRldmljZXMiOlt7ImtpZCI6InNoYTI1NjowQ2Fub3owMVRKX3JPWmhZTmxwN0FmdG11RjE4ZXVWNzBISDlDcXFabGJVIiwibmFtZSI6IkJvYidzIHBob25lIiwic2lnbiI6IlAtampnc1F1Wjc5NGtTZ2dWaW1URThlSU1FMXFQNEdRQVRDVVBOVDFxeEUiLCJzZWFsIjoic2tFZ3pKd2pnSTdxa0pRMmx4SHlLYUhFTHBOOXRpMnp6LVBhVnd2ZmRGbyIsImFkZGVkIjoiMjAyNi0xMS0yOVQxODowMDowMFoifV0sImhvc3RzIjpbeyJraWQiOiJzaGEyNTY6U2hGcXdpTWZsemZhbnJmWnJETHk2VkowZ1ZGc1p1a1N5Q1hPR0ZTQnEtSSIsImtleSI6IlR3Yl9nVW1PLTdmanlIdl9YaEJaZ1F3QTZEcmpLM0I4WGpmcFk1VWhmdmsiLCJtYXkiOlsicGVlci1yZXF1ZXN0cyIsImNhcmQiXSwidW50aWwiOiIyMDI3LTExLTI5VDE4OjAwOjAwWiJ9XSwicmV2b2tlZCI6W119.MLK4O0p8GVtqhVssrEJ7ec6gFy8bp8EXZayfiU8yUjAV156mp5VvQaG__f5Ww_yDPuX9yZHdundPXFC21Y1ZDA",
+      "header": "{\"alg\":\"EdDSA\",\"kid\":\"sha256:0Canoz01TJ_rOZhYNlp7AftmuF18euV70HH9CqqZlbU\"}",
+      "payload": "{\"type\":\"document\",\"signer\":\"sha256:4WKkeQMZpjJltEtGaMUQSQXeNJC4JCTq1CPfHTNfi3s\",\"name\":\"order-4471.txt\",\"media-type\":\"text/plain; charset=utf-8\",\"size\":122,\"sha256\":\"qIRmdNa9OO6rt9YAbOxdf7OVIUIvCr0k-GxOfU68Olo\",\"signed\":\"2026-12-01T12:05:00Z\",\"statement\":\"I confirm this order for Acme Example.\"}",
+      "signing-input": "eyJhbGciOiJFZERTQSIsImtpZCI6InNoYTI1NjowQ2Fub3owMVRKX3JPWmhZTmxwN0FmdG11RjE4ZXVWNzBISDlDcXFabGJVIn0.eyJ0eXBlIjoiZG9jdW1lbnQiLCJzaWduZXIiOiJzaGEyNTY6NFdLa2VRTVpwakpsdEV0R2FNVVFTUVhlTkpDNEpDVHExQ1BmSFROZmkzcyIsIm5hbWUiOiJvcmRlci00NDcxLnR4dCIsIm1lZGlhLXR5cGUiOiJ0ZXh0L3BsYWluOyBjaGFyc2V0PXV0Zi04Iiwic2l6ZSI6MTIyLCJzaGEyNTYiOiJxSVJtZE5hOU9PNnJ0OVlBYk94ZGY3T1ZJVUl2Q3Iway1HeE9mVTY4T2xvIiwic2lnbmVkIjoiMjAyNi0xMi0wMVQxMjowNTowMFoiLCJzdGF0ZW1lbnQiOiJJIGNvbmZpcm0gdGhpcyBvcmRlciBmb3IgQWNtZSBFeGFtcGxlLiJ9",
+      "signature": "UkkFM12ivvxmRJLDduFQL3tm_mNuMl5jvQL_skeVAJhUO2RsJT4fDz6qo65f3cGDAlRBts1d5omEt4DcgB9QCw",
+      "outcome": {
+        "result": "verified",
+        "signer": "sha256:4WKkeQMZpjJltEtGaMUQSQXeNJC4JCTq1CPfHTNfi3s",
+        "device": "Bob's phone"
+      },
+      "note": "Bob's phone signs the order. The verifier holds Bob's key set."
+    },
+    {
+      "name": "statement",
+      "as": "statement",
+      "jws": "eyJhbGciOiJFZERTQSIsImtpZCI6InNoYTI1NjpXM3V1VjhVRERHUlczOERENnVNWENYY2gxclBGRnM0bmJoQmdqWWIzc1c4In0.eyJ0eXBlIjoic3RhdGVtZW50Iiwic2lnbmVyIjoic2hhMjU2OmN4N3QwOE9Bd1RKUVFrWk1DT3I5cEJNcmgwS1dveHVDWmdfMmhpZFlwdWMiLCJ0ZXh0IjoiSSBhcHByb3ZlIHNlcnZpY2Ugb3JkZXIgNDQ3MS4iLCJzaWduZWQiOiIyMDI2LTEyLTE1VDEwOjAwOjAwWiIsImFib3V0Ijoic2hhMjU2OnFJUm1kTmE5T082cnQ5WUFiT3hkZjdPVklVSXZDcjBrLUd4T2ZVNjhPbG8ifQ.nRrmiiazDUHCw37t8vUkSLbKRRjhpwVlIUzKEA3r0E315PptiUl36gga0_cPEnWXA8GiQPm_XLqaR8_ZNDdtCg",
+      "held": "eyJhbGciOiJFZERTQSIsImtpZCI6InNoYTI1NjpjeDd0MDhPQXdUSlFRa1pNQ09yOXBCTXJoMEtXb3h1Q1pnXzJoaWRZcHVjIn0.eyJ0eXBlIjoia2V5LXNldCIsInJvb3QiOiJDb1g1d2pTOWMyd2Y0ZWh5dExzR1lzQW5DY2sySzgyYW1xRWhONUZON3lNIiwic2VxIjoyLCJpc3N1ZWQiOiIyMDI2LTEyLTE0VDA5OjMwOjAwWiIsImRldmljZXMiOlt7ImtpZCI6InNoYTI1NjpkdUkwbFQzRE1fQ0lXUXQ3LVk0YlRYRnBTUWRUa19nZEQxZThOZm1RUVpnIiwibmFtZSI6IkFsaWNlJ3MgbGFwdG9wIiwic2lnbiI6IlROMUdLUDBDVmREZmpRZlBOS1NWQjVrQmVQbG9yTk05YXZFemI5VXZsaWMiLCJzZWFsIjoiRlhfY1loWndHSHFpUmZkdkFUNUZaZERPOURMYzREWklMLTZaUUpUcEtDOCIsImFkZGVkIjoiMjAyNi0xMS0yOVQxODowMDowMFoifSx7ImtpZCI6InNoYTI1NjpXM3V1VjhVRERHUlczOERENnVNWENYY2gxclBGRnM0bmJoQmdqWWIzc1c4IiwibmFtZSI6IkFsaWNlJ3MgbmV3IHBob25lIiwic2lnbiI6IjNKdkJDN1BzNlEtdVl2dEx0Ykg5SDVFenJlb1ZNbGl4ODJXbU1ZM0kxYTgiLCJzZWFsIjoiTnc0R1IxalZLZndoX1pZc25iejVzMldyS2dVUndYbVVUVV9fcFFFeU4ySSIsImFkZGVkIjoiMjAyNi0xMi0xNFQwOTozMDowMFoifV0sImhvc3RzIjpbeyJraWQiOiJzaGEyNTY6VndqSmFoS21hMm5jaUhuLVJiOXVoYV9sOC1sWFpuT3dybldZbXBuTFdCcyIsImtleSI6IkF3WURQT2I1N3FRRGhtNzBmZ2h5X2NfNHhpZVl2U3ZsTFNzNm83RDRtS2ciLCJtYXkiOlsicGVlci1yZXF1ZXN0cyIsImNhcmQiXSwidW50aWwiOiIyMDI3LTExLTI5VDE4OjAwOjAwWiJ9XSwicmV2b2tlZCI6WyJzaGEyNTY6WWxCR0I1UExkYWZ2ZkVLSkplR05zSkRfTE5MRmlRbllVbkkySHoyWUh6dyJdfQ.iQ9sssP0TOGjnH0sP4EXHWQa0fBWJF-BNK-IYMVBU7xAiqeXqZiEtGJ8yjNQgrcNiKRUV8XrVdpN1QKlQNqcAg",
+      "header": "{\"alg\":\"EdDSA\",\"kid\":\"sha256:W3uuV8UDDGRW38DD6uMXCXch1rPFFs4nbhBgjYb3sW8\"}",
+      "payload": "{\"type\":\"statement\",\"signer\":\"sha256:cx7t08OAwTJQQkZMCOr9pBMrh0KWoxuCZg_2hidYpuc\",\"text\":\"I approve service order 4471.\",\"signed\":\"2026-12-15T10:00:00Z\",\"about\":\"sha256:qIRmdNa9OO6rt9YAbOxdf7OVIUIvCr0k-GxOfU68Olo\"}",
+      "signing-input": "eyJhbGciOiJFZERTQSIsImtpZCI6InNoYTI1NjpXM3V1VjhVRERHUlczOERENnVNWENYY2gxclBGRnM0bmJoQmdqWWIzc1c4In0.eyJ0eXBlIjoic3RhdGVtZW50Iiwic2lnbmVyIjoic2hhMjU2OmN4N3QwOE9Bd1RKUVFrWk1DT3I5cEJNcmgwS1dveHVDWmdfMmhpZFlwdWMiLCJ0ZXh0IjoiSSBhcHByb3ZlIHNlcnZpY2Ugb3JkZXIgNDQ3MS4iLCJzaWduZWQiOiIyMDI2LTEyLTE1VDEwOjAwOjAwWiIsImFib3V0Ijoic2hhMjU2OnFJUm1kTmE5T082cnQ5WUFiT3hkZjdPVklVSXZDcjBrLUd4T2ZVNjhPbG8ifQ",
+      "signature": "nRrmiiazDUHCw37t8vUkSLbKRRjhpwVlIUzKEA3r0E315PptiUl36gga0_cPEnWXA8GiQPm_XLqaR8_ZNDdtCg",
+      "outcome": {
+        "result": "verified",
+        "signer": "sha256:cx7t08OAwTJQQkZMCOr9pBMrh0KWoxuCZg_2hidYpuc",
+        "device": "Alice's new phone"
+      },
+      "note": "Alice's new phone approves the order; about is the order's hash."
+    },
+    {
+      "name": "bundle",
+      "as": "bundle",
+      "bundle": {
+        "type": "signed-document",
+        "signature": "eyJhbGciOiJFZERTQSIsImtpZCI6InNoYTI1NjowQ2Fub3owMVRKX3JPWmhZTmxwN0FmdG11RjE4ZXVWNzBISDlDcXFabGJVIn0.eyJ0eXBlIjoiZG9jdW1lbnQiLCJzaWduZXIiOiJzaGEyNTY6NFdLa2VRTVpwakpsdEV0R2FNVVFTUVhlTkpDNEpDVHExQ1BmSFROZmkzcyIsIm5hbWUiOiJvcmRlci00NDcxLnR4dCIsIm1lZGlhLXR5cGUiOiJ0ZXh0L3BsYWluOyBjaGFyc2V0PXV0Zi04Iiwic2l6ZSI6MTIyLCJzaGEyNTYiOiJxSVJtZE5hOU9PNnJ0OVlBYk94ZGY3T1ZJVUl2Q3Iway1HeE9mVTY4T2xvIiwic2lnbmVkIjoiMjAyNi0xMi0wMVQxMjowNTowMFoiLCJzdGF0ZW1lbnQiOiJJIGNvbmZpcm0gdGhpcyBvcmRlciBmb3IgQWNtZSBFeGFtcGxlLiJ9.UkkFM12ivvxmRJLDduFQL3tm_mNuMl5jvQL_skeVAJhUO2RsJT4fDz6qo65f3cGDAlRBts1d5omEt4DcgB9QCw",
+        "keys": "eyJhbGciOiJFZERTQSIsImtpZCI6InNoYTI1Njo0V0trZVFNWnBqSmx0RXRHYU1VUVNRWGVOSkM0SkNUcTFDUGZIVE5maTNzIn0.eyJ0eXBlIjoia2V5LXNldCIsInJvb3QiOiJ5cFpGM0ZxZnFtSkVaXzZrX3ZRcVpmbXpvNU1pSlpaajU1ZDNUREdINTFNIiwic2VxIjoxLCJpc3N1ZWQiOiIyMDI2LTExLTI5VDE4OjAwOjAwWiIsImRldmljZXMiOlt7ImtpZCI6InNoYTI1NjowQ2Fub3owMVRKX3JPWmhZTmxwN0FmdG11RjE4ZXVWNzBISDlDcXFabGJVIiwibmFtZSI6IkJvYidzIHBob25lIiwic2lnbiI6IlAtampnc1F1Wjc5NGtTZ2dWaW1URThlSU1FMXFQNEdRQVRDVVBOVDFxeEUiLCJzZWFsIjoic2tFZ3pKd2pnSTdxa0pRMmx4SHlLYUhFTHBOOXRpMnp6LVBhVnd2ZmRGbyIsImFkZGVkIjoiMjAyNi0xMS0yOVQxODowMDowMFoifV0sImhvc3RzIjpbeyJraWQiOiJzaGEyNTY6U2hGcXdpTWZsemZhbnJmWnJETHk2VkowZ1ZGc1p1a1N5Q1hPR0ZTQnEtSSIsImtleSI6IlR3Yl9nVW1PLTdmanlIdl9YaEJaZ1F3QTZEcmpLM0I4WGpmcFk1VWhmdmsiLCJtYXkiOlsicGVlci1yZXF1ZXN0cyIsImNhcmQiXSwidW50aWwiOiIyMDI3LTExLTI5VDE4OjAwOjAwWiJ9XSwicmV2b2tlZCI6W119.MLK4O0p8GVtqhVssrEJ7ec6gFy8bp8EXZayfiU8yUjAV156mp5VvQaG__f5Ww_yDPuX9yZHdundPXFC21Y1ZDA",
+        "vouches": [
+          "eyJhbGciOiJFZERTQSIsImtpZCI6InNoYTI1NjpsOVU5bS1CeWptUEpFYnR4MXViY2tIRnMxZjBiaEJ1ZWRVVnZpOS1MdXBrIn0.eyJ0eXBlIjoidm91Y2giLCJpZCI6InBmNGRFM2tDSHV3OFlTMDdDMlNKNjEiLCJvcmciOiJhY21lLmV4YW1wbGUiLCJpc3N1ZXIiOiJzaGEyNTY6bDlVOW0tQnlqbVBKRWJ0eDF1YmNrSEZzMWYwYmhCdWVkVVZ2aTktTHVwayIsInN1YmplY3QiOiJzaGEyNTY6NFdLa2VRTVpwakpsdEV0R2FNVVFTUVhlTkpDNEpDVHExQ1BmSFROZmkzcyIsInN1YmplY3Qta2V5IjoieXBaRjNGcWZxbUpFWl82a192UXFaZm16bzVNaUpaWmo1NWQzVERHSDUxTSIsInJvbGUiOiJTdXBwb3J0IiwibWF5LXZvdWNoIjpmYWxzZSwiaXNzdWVkIjoiMjAyNi0xMS0yOVQxODowMDowMFoiLCJ1bnRpbCI6IjIwMjctMDMtMDFUMDA6MDA6MDBaIn0.ucqWqIs2xLjD8I00ffLHBEDRvRZSj7QC_t6lGS9VATHJSgZWjkceeBtZQlXxasVzigI7eB7qxT9pc3queG5mAw"
+        ]
+      },
+      "document": "Service order 4471\n\nAcme Example will replace the router at 1 Main Street, Springfield,\non 2026-12-08. Price: 120.00 USD.\n",
+      "held": "eyJhbGciOiJFZERTQSIsImtpZCI6InNoYTI1Njo0V0trZVFNWnBqSmx0RXRHYU1VUVNRWGVOSkM0SkNUcTFDUGZIVE5maTNzIn0.eyJ0eXBlIjoia2V5LXNldCIsInJvb3QiOiJ5cFpGM0ZxZnFtSkVaXzZrX3ZRcVpmbXpvNU1pSlpaajU1ZDNUREdINTFNIiwic2VxIjoxLCJpc3N1ZWQiOiIyMDI2LTExLTI5VDE4OjAwOjAwWiIsImRldmljZXMiOlt7ImtpZCI6InNoYTI1NjowQ2Fub3owMVRKX3JPWmhZTmxwN0FmdG11RjE4ZXVWNzBISDlDcXFabGJVIiwibmFtZSI6IkJvYidzIHBob25lIiwic2lnbiI6IlAtampnc1F1Wjc5NGtTZ2dWaW1URThlSU1FMXFQNEdRQVRDVVBOVDFxeEUiLCJzZWFsIjoic2tFZ3pKd2pnSTdxa0pRMmx4SHlLYUhFTHBOOXRpMnp6LVBhVnd2ZmRGbyIsImFkZGVkIjoiMjAyNi0xMS0yOVQxODowMDowMFoifV0sImhvc3RzIjpbeyJraWQiOiJzaGEyNTY6U2hGcXdpTWZsemZhbnJmWnJETHk2VkowZ1ZGc1p1a1N5Q1hPR0ZTQnEtSSIsImtleSI6IlR3Yl9nVW1PLTdmanlIdl9YaEJaZ1F3QTZEcmpLM0I4WGpmcFk1VWhmdmsiLCJtYXkiOlsicGVlci1yZXF1ZXN0cyIsImNhcmQiXSwidW50aWwiOiIyMDI3LTExLTI5VDE4OjAwOjAwWiJ9XSwicmV2b2tlZCI6W119.MLK4O0p8GVtqhVssrEJ7ec6gFy8bp8EXZayfiU8yUjAV156mp5VvQaG__f5Ww_yDPuX9yZHdundPXFC21Y1ZDA",
+      "org-file": "acme",
+      "now": "2026-12-01T12:00:00Z",
+      "outcome": {
+        "result": "verified",
+        "signer": "sha256:4WKkeQMZpjJltEtGaMUQSQXeNJC4JCTq1CPfHTNfi3s",
+        "device": "Bob's phone",
+        "vouches": [
+          "acme.example vouches: Support, until 2027-03-01"
+        ]
+      },
+      "note": "The bundle as Alice receives it; she holds Bob's key set from their connection."
+    },
+    {
+      "name": "bundle-root-only",
+      "as": "bundle",
+      "bundle": {
+        "type": "signed-document",
+        "signature": "eyJhbGciOiJFZERTQSIsImtpZCI6InNoYTI1NjowQ2Fub3owMVRKX3JPWmhZTmxwN0FmdG11RjE4ZXVWNzBISDlDcXFabGJVIn0.eyJ0eXBlIjoiZG9jdW1lbnQiLCJzaWduZXIiOiJzaGEyNTY6NFdLa2VRTVpwakpsdEV0R2FNVVFTUVhlTkpDNEpDVHExQ1BmSFROZmkzcyIsIm5hbWUiOiJvcmRlci00NDcxLnR4dCIsIm1lZGlhLXR5cGUiOiJ0ZXh0L3BsYWluOyBjaGFyc2V0PXV0Zi04Iiwic2l6ZSI6MTIyLCJzaGEyNTYiOiJxSVJtZE5hOU9PNnJ0OVlBYk94ZGY3T1ZJVUl2Q3Iway1HeE9mVTY4T2xvIiwic2lnbmVkIjoiMjAyNi0xMi0wMVQxMjowNTowMFoiLCJzdGF0ZW1lbnQiOiJJIGNvbmZpcm0gdGhpcyBvcmRlciBmb3IgQWNtZSBFeGFtcGxlLiJ9.UkkFM12ivvxmRJLDduFQL3tm_mNuMl5jvQL_skeVAJhUO2RsJT4fDz6qo65f3cGDAlRBts1d5omEt4DcgB9QCw",
+        "keys": "eyJhbGciOiJFZERTQSIsImtpZCI6InNoYTI1Njo0V0trZVFNWnBqSmx0RXRHYU1VUVNRWGVOSkM0SkNUcTFDUGZIVE5maTNzIn0.eyJ0eXBlIjoia2V5LXNldCIsInJvb3QiOiJ5cFpGM0ZxZnFtSkVaXzZrX3ZRcVpmbXpvNU1pSlpaajU1ZDNUREdINTFNIiwic2VxIjoxLCJpc3N1ZWQiOiIyMDI2LTExLTI5VDE4OjAwOjAwWiIsImRldmljZXMiOlt7ImtpZCI6InNoYTI1NjowQ2Fub3owMVRKX3JPWmhZTmxwN0FmdG11RjE4ZXVWNzBISDlDcXFabGJVIiwibmFtZSI6IkJvYidzIHBob25lIiwic2lnbiI6IlAtampnc1F1Wjc5NGtTZ2dWaW1URThlSU1FMXFQNEdRQVRDVVBOVDFxeEUiLCJzZWFsIjoic2tFZ3pKd2pnSTdxa0pRMmx4SHlLYUhFTHBOOXRpMnp6LVBhVnd2ZmRGbyIsImFkZGVkIjoiMjAyNi0xMS0yOVQxODowMDowMFoifV0sImhvc3RzIjpbeyJraWQiOiJzaGEyNTY6U2hGcXdpTWZsemZhbnJmWnJETHk2VkowZ1ZGc1p1a1N5Q1hPR0ZTQnEtSSIsImtleSI6IlR3Yl9nVW1PLTdmanlIdl9YaEJaZ1F3QTZEcmpLM0I4WGpmcFk1VWhmdmsiLCJtYXkiOlsicGVlci1yZXF1ZXN0cyIsImNhcmQiXSwidW50aWwiOiIyMDI3LTExLTI5VDE4OjAwOjAwWiJ9XSwicmV2b2tlZCI6W119.MLK4O0p8GVtqhVssrEJ7ec6gFy8bp8EXZayfiU8yUjAV156mp5VvQaG__f5Ww_yDPuX9yZHdundPXFC21Y1ZDA",
+        "vouches": [
+          "eyJhbGciOiJFZERTQSIsImtpZCI6InNoYTI1NjpsOVU5bS1CeWptUEpFYnR4MXViY2tIRnMxZjBiaEJ1ZWRVVnZpOS1MdXBrIn0.eyJ0eXBlIjoidm91Y2giLCJpZCI6InBmNGRFM2tDSHV3OFlTMDdDMlNKNjEiLCJvcmciOiJhY21lLmV4YW1wbGUiLCJpc3N1ZXIiOiJzaGEyNTY6bDlVOW0tQnlqbVBKRWJ0eDF1YmNrSEZzMWYwYmhCdWVkVVZ2aTktTHVwayIsInN1YmplY3QiOiJzaGEyNTY6NFdLa2VRTVpwakpsdEV0R2FNVVFTUVhlTkpDNEpDVHExQ1BmSFROZmkzcyIsInN1YmplY3Qta2V5IjoieXBaRjNGcWZxbUpFWl82a192UXFaZm16bzVNaUpaWmo1NWQzVERHSDUxTSIsInJvbGUiOiJTdXBwb3J0IiwibWF5LXZvdWNoIjpmYWxzZSwiaXNzdWVkIjoiMjAyNi0xMS0yOVQxODowMDowMFoiLCJ1bnRpbCI6IjIwMjctMDMtMDFUMDA6MDA6MDBaIn0.ucqWqIs2xLjD8I00ffLHBEDRvRZSj7QC_t6lGS9VATHJSgZWjkceeBtZQlXxasVzigI7eB7qxT9pc3queG5mAw"
+        ]
+      },
+      "document": "Service order 4471\n\nAcme Example will replace the router at 1 Main Street, Springfield,\non 2026-12-08. Price: 120.00 USD.\n",
+      "held": null,
+      "org-file": "acme",
+      "now": "2026-12-01T12:00:00Z",
+      "outcome": {
+        "result": "root-only",
+        "signer": "sha256:4WKkeQMZpjJltEtGaMUQSQXeNJC4JCTq1CPfHTNfi3s",
+        "device": "Bob's phone",
+        "vouches": [
+          "acme.example vouches: Support, until 2027-03-01"
+        ]
+      },
+      "note": "The same bundle at a verifier that holds no key set for Bob: it proves only this root."
+    }
+  ],
+  "size": {
+    "max-jws": 16382,
+    "caps": {
+      "name": 255,
+      "media-type": 255,
+      "statement": 1000,
+      "text": 2000,
+      "about": 2048,
+      "to": 16
+    },
+    "document-at-the-caps": 8671,
+    "statement-at-the-caps": 14905,
+    "how": "Every member at its longest, text in four-byte characters, 16 roots in to."
+  }
+}

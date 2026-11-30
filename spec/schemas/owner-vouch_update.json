@@ -1,0 +1,9 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "owner-vouch_update",
+  "description": "Request body of the update action of a vouch. A field left out is left unchanged (12 §10).",
+  "type": "object",
+  "properties": {
+    "views": { "type": "array", "uniqueItems": true, "items": { "type": "string", "pattern": "^[A-Za-z0-9_-]{1,64}$" } }
+  }
+}

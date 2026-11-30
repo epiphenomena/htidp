@@ -1,27 +1,33 @@
 # /// script
 # requires-python = ">=3.11"
-# dependencies = ["cryptography>=44"]
+# dependencies = ["cryptography>=50"]
 # ///
-"""Write the test vectors of 20-keys.md into spec/vectors/.
+"""Write the test vectors of 20-keys.md, 21-vouch.md, 22-sign.md and 23-seal.md into
+spec/vectors/.
 
 Run:  uv run --script spec/vectors/make.py
 
 Every value comes from fixed inputs (seeds made from fixed labels, fixed times), so a second run
 writes the same files byte for byte. Ed25519 signatures are deterministic, so they are exact.
-spec/check.py reads these files and checks each value its own way; it does not import this.
+Sealing is not: a real sealer draws a fresh ephemeral key, content key and iv each time. Here
+they come from fixed labels too, so that the files stay the same; the vectors say "open this",
+not "sealing gives exactly this" (23 §8). spec/check.py reads these files and checks each value
+its own way; it does not import this.
 """
 
 from __future__ import annotations
 
 import base64
 import hashlib
+import hmac
 import json
 from datetime import datetime, timezone
 from pathlib import Path
 
-from cryptography.hazmat.primitives import hashes, serialization
+from cryptography.hazmat.primitives import hashes, hpke, serialization
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
-from cryptography.hazmat.primitives.asymmetric.x25519 import X25519PrivateKey
+from cryptography.hazmat.primitives.asymmetric.x25519 import X25519PrivateKey, X25519PublicKey
+from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from cryptography.hazmat.primitives.kdf.hkdf import HKDF
 
 HERE = Path(__file__).resolve().parent
@@ -357,6 +363,376 @@ def budget() -> dict:
     }
 
 
+# --- 21: organisations and vouches ---------------------------------------------------------------
+
+MAX_VOUCH = 2048
+NOW = "2026-12-01T12:00:00Z"
+V_UNTIL = "2027-03-01T00:00:00Z"
+ACME = "acme.example"
+
+acme = Person("acme")
+acme_desk = device("acme desk", "Acme front desk", ISSUED_1)
+acme_1 = jws(header_for(acme), key_set_payload(acme, 1, ISSUED_1, [acme_desk], [], []), acme.seed)
+other = Person("other")
+other_1 = jws(header_for(other), key_set_payload(other, 1, ISSUED_1, [], [], []), other.seed)
+dana, erin = Person("dana"), Person("erin")
+
+
+def vouch_id(label: str) -> str:
+    return b64u(seed("vouch id " + label))[:22]
+
+
+def vouch(label: str, issuer: Person, subject: Person, role: str, may_vouch: bool, until: str,
+          org: str = ACME, issued: str = ISSUED_1, subject_key: bytes | None = None, signer: bytes | None = None) -> str:
+    payload = {"type": "vouch", "id": vouch_id(label), "org": org, "issuer": issuer.kid, "subject": subject.kid,
+               "subject-key": b64u(subject_key or subject.root), "role": role, "may-vouch": may_vouch,
+               "issued": issued, "until": until}
+    token = jws(header_for(issuer), payload, signer or issuer.seed)["jws"]
+    assert len(token) <= MAX_VOUCH
+    return token
+
+
+def org_file(domain: str, key_set: dict, revoked: list[str]) -> dict:
+    return {"type": "org", "domain": domain, "keys": key_set["jws"], "revoked": revoked}
+
+
+v_bob = vouch("acme bob", acme, bob, "Support", False, V_UNTIL)
+v_carol = vouch("acme carol", acme, carol, "Regional office", True, "2027-06-01T00:00:00Z")
+v_dana = vouch("carol dana", carol, dana, "Support lead", True, "2027-03-31T00:00:00Z")
+v_dana_bob = vouch("dana bob", dana, bob, "Support", False, "2027-04-15T00:00:00Z")
+chain_1, chain_3 = [v_bob], [v_carol, v_dana, v_dana_bob]
+
+org_files = {
+    "acme": org_file(ACME, acme_1, [vouch_id("acme old")]),
+    "acme-revoked": org_file(ACME, acme_1, [vouch_id("acme old"), vouch_id("carol dana")]),
+    "other": org_file("other.example", other_1, []),
+}
+
+
+def shown(org: str, role: str, until: str) -> str:
+    return f"{org} vouches: {role}, until {until[:10]}"
+
+
+vouch_cases = [
+    {"name": "chain-of-1", "org-file": "acme", "chain": chain_1, "now": NOW, "root": bob.kid,
+     "outcome": {"org": ACME, "role": "Support", "until": V_UNTIL, "shown": shown(ACME, "Support", V_UNTIL)},
+     "note": "Acme's root vouches for Bob."},
+    {"name": "chain-of-3", "org-file": "acme", "chain": chain_3, "now": NOW, "root": bob.kid,
+     "outcome": {"org": ACME, "role": "Support", "until": "2027-03-31T00:00:00Z",
+                 "shown": shown(ACME, "Support", "2027-03-31T00:00:00Z")},
+     "note": "Acme vouches for Carol, Carol for Dana, Dana for Bob. The role is the last link's; "
+             "the chain counts until its earliest until, Dana's."},
+]
+
+
+def vouch_refused() -> list[dict]:
+    cases = []
+
+    def case(name: str, reason: str, chain: list[str], note: str, org: str = "acme", now: str = NOW,
+             root: str = bob.kid) -> None:
+        cases.append({"name": name, "reason": reason, "org-file": org, "chain": chain, "now": now, "root": root,
+                      "note": note})
+
+    big = jws(header_for(acme), {"type": "vouch", "id": vouch_id("big"), "org": ACME, "issuer": acme.kid,
+                                 "subject": bob.kid, "subject-key": b64u(bob.root), "role": "Support",
+                                 "may-vouch": False, "issued": ISSUED_1, "until": V_UNTIL, "x": "x" * 1200},
+              acme.seed)["jws"]
+    assert len(big) > MAX_VOUCH
+    case("too-long", "too-long", [big], f"{len(big)} bytes, more than {MAX_VOUCH}. (The unknown member x "
+         "would be ignored, but the size is checked first.)")
+    year = vouch("year", acme, bob, "Support", False, "2027-12-01T18:00:00Z")
+    case("more-than-a-year", "payload", [year], "until is 367 days after issued; at most 366.")
+    case("subject-key", "kid", [vouch("subject key", acme, bob, "Support", False, V_UNTIL, subject_key=alice.root)],
+         "subject-key is Alice's root key; subject is Bob's root kid.")
+    v_erin = vouch("dana erin", dana, erin, "Support lead", True, "2027-03-31T00:00:00Z")
+    v_erin_bob = vouch("erin bob", erin, bob, "Support", False, V_UNTIL)
+    case("four-links", "chain", [v_carol, v_dana, v_erin, v_erin_bob], "Four links; at most three.")
+    case("broken", "chain", [v_carol, v_dana_bob],
+         "The second link's issuer is Dana; the first link's subject is Carol.")
+    v_other = vouch("acme other", acme, bob, "Support", False, V_UNTIL, org="other.example")
+    case("wrong-domain", "org", [v_other], "Acme's root signed a vouch for other.example. The file at "
+         "other.example names another root.", org="other")
+    case("bad-signature", "signature", [tamper_signature(v_bob)], "One bit of the signature flipped.")
+    forged = vouch("forged", dana, bob, "Support", False, V_UNTIL, signer=bob.seed)
+    case("forged-link", "signature", [v_carol, v_dana, forged],
+         "The last link names Dana as issuer but is signed by Bob's root.")
+    v_carol_plain = vouch("acme carol plain", acme, carol, "Regional office", False, "2027-06-01T00:00:00Z")
+    case("no-may-vouch", "may-vouch", [v_carol_plain, vouch("carol bob", carol, bob, "Support", False, V_UNTIL)],
+         "Acme vouched for Carol without may-vouch; Carol vouches for Bob anyway.")
+    case("expired", "time", chain_1, "now is the until of the vouch: a vouch counts before its until.",
+         now=V_UNTIL)
+    case("not-yet", "time", chain_1, "now is 301 seconds before issued; the allowance is 300.",
+         now="2026-11-29T17:54:59Z")
+    case("revoked", "revoked", chain_3, "The org file lists the id of the middle link, Carol's vouch for Dana.",
+         org="acme-revoked")
+    case("wrong-subject", "subject", chain_1, "A good chain for Bob, shown on a connection whose root is Alice's.",
+         root=alice.kid)
+    return cases
+
+
+def vouch_size() -> dict:
+    t = "2026-11-29T18:00:00Z"
+    full_kid = "sha256:" + b64u(bytes(32))
+    payload = {"type": "vouch", "id": "x" * 64, "org": ("a" * 63 + ".") * 3 + "a" * 61, "issuer": full_kid,
+               "subject": full_kid, "subject-key": b64u(bytes(32)), "role": "\U0001F600" * 80, "may-vouch": False,
+               "issued": t, "until": t}
+    assert len(payload["org"]) == 253
+    n = len(b64u(compact({"alg": "EdDSA", "kid": full_kid}))) + 1 + len(b64u(compact(payload))) + 1 + 86
+    assert n <= MAX_VOUCH
+    return {"max-jws": MAX_VOUCH, "at-the-caps": n,
+            "how": "Every member at its longest: id 64, org 253, role 80 four-byte characters, may-vouch false."}
+
+
+# --- 22: signed documents and statements ------------------------------------------------------------
+
+DOCUMENT = ("Service order 4471\n\nAcme Example will replace the router at 1 Main Street, Springfield,\n"
+            "on 2026-12-08. Price: 120.00 USD.\n").encode("utf-8")
+DOC_HASH = b64u(hashlib.sha256(DOCUMENT).digest())
+SIGN_CAPS = {"name": 255, "media-type": 255, "statement": 1000, "text": 2000, "about": 2048, "to": 16}
+
+
+def device_header(d: dict) -> dict:
+    return {"alg": "EdDSA", "kid": d["entry"]["kid"]}
+
+
+def device_seed(d: dict) -> bytes:
+    return bytes.fromhex(d["inputs"]["sign-seed"])
+
+
+doc_payload = {"type": "document", "signer": bob.kid, "name": "order-4471.txt", "media-type": "text/plain; charset=utf-8",
+               "size": len(DOCUMENT), "sha256": DOC_HASH, "signed": "2026-12-01T12:05:00Z",
+               "statement": "I confirm this order for Acme Example."}
+doc_sig = jws(device_header(bob_phone), doc_payload, device_seed(bob_phone))
+bundle = {"type": "signed-document", "signature": doc_sig["jws"], "keys": bob_1["jws"], "vouches": chain_1}
+statement_payload = {"type": "statement", "signer": alice.kid, "text": "I approve service order 4471.",
+                     "signed": "2026-12-15T10:00:00Z", "about": "sha256:" + DOC_HASH}
+statement = jws(device_header(new_phone), statement_payload, device_seed(new_phone))
+
+
+def sign_size() -> dict:
+    t = "2026-11-29T18:00:00Z"
+    full_kid = "sha256:" + b64u(bytes(32))
+    wide = "\U0001F600"
+    common = {"signer": full_kid, "signed": t, "to": [full_kid] * SIGN_CAPS["to"]}
+    doc = {"type": "document", **common, "name": wide * SIGN_CAPS["name"], "media-type": "a" * SIGN_CAPS["media-type"],
+           "size": 2**53 - 1, "sha256": b64u(bytes(32)), "statement": wide * SIGN_CAPS["statement"]}
+    st = {"type": "statement", **common, "text": wide * SIGN_CAPS["text"], "about": "h" * SIGN_CAPS["about"]}
+
+    def size(p):
+        return len(b64u(compact({"alg": "EdDSA", "kid": full_kid}))) + 1 + len(b64u(compact(p))) + 1 + 86
+
+    out = {"max-jws": MAX_JWS, "caps": SIGN_CAPS, "document-at-the-caps": size(doc), "statement-at-the-caps": size(st),
+           "how": "Every member at its longest, text in four-byte characters, 16 roots in to."}
+    assert out["document-at-the-caps"] <= MAX_JWS and out["statement-at-the-caps"] <= MAX_JWS
+    return out
+
+
+def sign_vectors() -> dict:
+    return {
+        "inputs": {"bob-phone": bob_phone["inputs"], "alice-new-phone": new_phone["inputs"]},
+        "document": DOCUMENT.decode("utf-8"),
+        "cases": [
+            {"name": "document", "as": "document", "jws": doc_sig["jws"], "document": DOCUMENT.decode("utf-8"),
+             "held": bob_1["jws"], **{k: doc_sig[k] for k in ("header", "payload", "signing-input", "signature")},
+             "outcome": {"result": "verified", "signer": bob.kid, "device": "Bob's phone"},
+             "note": "Bob's phone signs the order. The verifier holds Bob's key set."},
+            {"name": "statement", "as": "statement", "jws": statement["jws"], "held": alice_2["jws"],
+             **{k: statement[k] for k in ("header", "payload", "signing-input", "signature")},
+             "outcome": {"result": "verified", "signer": alice.kid, "device": "Alice's new phone"},
+             "note": "Alice's new phone approves the order; about is the order's hash."},
+            {"name": "bundle", "as": "bundle", "bundle": bundle, "document": DOCUMENT.decode("utf-8"),
+             "held": bob_1["jws"], "org-file": "acme", "now": NOW,
+             "outcome": {"result": "verified", "signer": bob.kid, "device": "Bob's phone",
+                         "vouches": [shown(ACME, "Support", V_UNTIL)]},
+             "note": "The bundle as Alice receives it; she holds Bob's key set from their connection."},
+            {"name": "bundle-root-only", "as": "bundle", "bundle": bundle, "document": DOCUMENT.decode("utf-8"),
+             "held": None, "org-file": "acme", "now": NOW,
+             "outcome": {"result": "root-only", "signer": bob.kid, "device": "Bob's phone",
+                         "vouches": [shown(ACME, "Support", V_UNTIL)]},
+             "note": "The same bundle at a verifier that holds no key set for Bob: it proves only this root."},
+        ],
+        "size": sign_size(),
+    }
+
+
+def sign_refused() -> list[dict]:
+    changed = DOCUMENT.replace(b"120.00", b"12.00").decode("utf-8")
+    old_phone = jws(device_header(phone), dict(statement_payload, signed="2026-11-30T10:00:00Z"), device_seed(phone))
+    claims = jws(device_header(bob_phone), dict(statement_payload, signer=bob.kid), device_seed(bob_phone))
+    return [
+        {"name": "changed-document", "reason": "document", "as": "document", "jws": doc_sig["jws"], "document": changed,
+         "held": bob_1["jws"], "note": "The price in the document changed from 120.00 to 12.00."},
+        {"name": "revoked-device", "reason": "device", "as": "statement", "jws": old_phone["jws"], "held": alice_2["jws"],
+         "note": "Signed by Alice's lost phone, which her key set 2 revokes."},
+        {"name": "statement-as-document", "reason": "payload", "as": "document", "jws": statement["jws"],
+         "document": DOCUMENT.decode("utf-8"), "held": alice_2["jws"],
+         "note": "A statement offered where a document signature is expected."},
+        {"name": "bad-signature", "reason": "signature", "as": "statement", "jws": tamper_signature(statement["jws"]),
+         "held": alice_2["jws"], "note": "One bit of the signature flipped."},
+        {"name": "other-signer", "reason": "device", "as": "statement", "jws": claims["jws"], "held": alice_2["jws"],
+         "note": "Bob's phone signs as Bob, checked against Alice's key set: signer is not its root."},
+        {"name": "bundle-other-root", "reason": "root", "as": "bundle", "bundle": bundle,
+         "document": DOCUMENT.decode("utf-8"), "held": alice_2["jws"],
+         "note": "The bundle is from Bob; the verifier expected it from Alice, whose key set it holds."},
+    ]
+
+
+# --- 23: sealed payloads ------------------------------------------------------------------------------
+
+HEAD = "X25519-HKDF-SHA256-AES-128-GCM"
+INFO = b"htidp sealed"
+KEM_ID, KDF_ID, AEAD_ID = 0x0020, 0x0001, 0x0001
+
+
+def i2osp(n: int, w: int) -> bytes:
+    return n.to_bytes(w, "big")
+
+
+def extract(salt: bytes, ikm: bytes) -> bytes:
+    return hmac.new(salt, ikm, hashlib.sha256).digest()
+
+
+def _expand(prk: bytes, info: bytes, length: int) -> bytes:
+    """RFC 5869 Expand. (The library's HKDF does extract and expand together; HPKE needs them apart.)"""
+    out, block, i = b"", b"", 1
+    while len(out) < length:
+        block = hmac.new(prk, block + info + bytes([i]), hashlib.sha256).digest()
+        out, i = out + block, i + 1
+    return out[:length]
+
+
+def labeled_extract(suite: bytes, salt: bytes, label: bytes, ikm: bytes) -> bytes:
+    return extract(salt, b"HPKE-v1" + suite + label + ikm)
+
+
+def labeled_expand(suite: bytes, prk: bytes, label: bytes, info: bytes, length: int) -> bytes:
+    return _expand(prk, i2osp(length, 2) + b"HPKE-v1" + suite + label + info, length)
+
+
+KEM_SUITE = b"KEM" + i2osp(KEM_ID, 2)
+HPKE_SUITE = b"HPKE" + i2osp(KEM_ID, 2) + i2osp(KDF_ID, 2) + i2osp(AEAD_ID, 2)
+
+
+def hpke_seal(pk_r: bytes, sk_e: bytes, info: bytes, aad: bytes, pt: bytes) -> dict:
+    """RFC 9180 base mode, single shot, by hand from X25519, HMAC-SHA256 and AES-128-GCM."""
+    enc = x_public(sk_e)
+    dh = X25519PrivateKey.from_private_bytes(sk_e).exchange(X25519PublicKey.from_public_bytes(pk_r))
+    eae_prk = labeled_extract(KEM_SUITE, b"", b"eae_prk", dh)
+    shared = labeled_expand(KEM_SUITE, eae_prk, b"shared_secret", enc + pk_r, 32)
+    context = b"\x00" + labeled_extract(HPKE_SUITE, b"", b"psk_id_hash", b"") + \
+        labeled_extract(HPKE_SUITE, b"", b"info_hash", info)
+    secret = labeled_extract(HPKE_SUITE, shared, b"secret", b"")
+    key = labeled_expand(HPKE_SUITE, secret, b"key", context, 16)
+    nonce = labeled_expand(HPKE_SUITE, secret, b"base_nonce", context, 12)
+    return {"enc": enc, "shared": shared, "context": context, "secret": secret, "key": key, "nonce": nonce,
+            "ct": AESGCM(key).encrypt(nonce, pt, aad)}
+
+
+def rfc9180_a1() -> dict:
+    """RFC 9180 appendix A.1.1, the first encryption: our HPKE must give the RFC's bytes."""
+    want = {
+        "info": "4f6465206f6e2061204772656369616e2055726e",
+        "skEm": "52c4a758a802cd8b936eceea314432798d5baf2d7e9235dc084ab1b9cfa2f736",
+        "pkEm": "37fda3567bdbd628e88668c3c8d7e97d1d1253b6d4ea6d44c150f741f1bf4431",
+        "skRm": "4612c550263fc8ad58375df3f557aac531d26850903e55a9f23f21d8534e8ac8",
+        "pkRm": "3948cfe0ad1ddb695d780e59077195da6c56506b027329794ab02bca80815c4d",
+        "shared_secret": "fe0e18c9f024ce43799ae393c7e8fe8fce9d218875e8227b0187c04e7d2ea1fc",
+        "key_schedule_context": "00725611c9d98c07c03f60095cd32d400d8347d45ed67097bbad50fc56da742d07cb6cffde"
+                                "367bb0565ba28bb02c90744a20f5ef37f30523526106f637abb05449",
+        "secret": "12fff91991e93b48de37e7daddb52981084bd8aa64289c3788471d9a9712f397",
+        "key": "4531685d41d65f03dc48f6b8302c05b0",
+        "base_nonce": "56d890e5accaaf011cff4b7d",
+        "pt": "4265617574792069732074727574682c20747275746820626561757479",
+        "aad": "436f756e742d30",
+        "ct": "f938558b5d72f1a23810b4be2ab4f84331acc02fc97babc53a52ae8218a355a96d8770ac83d07bea87e13c512a",
+    }
+    got = hpke_seal(bytes.fromhex(want["pkRm"]), bytes.fromhex(want["skEm"]), bytes.fromhex(want["info"]),
+                    bytes.fromhex(want["aad"]), bytes.fromhex(want["pt"]))
+    assert x_public(bytes.fromhex(want["skRm"])).hex() == want["pkRm"]
+    for name, value in [("pkEm", got["enc"]), ("shared_secret", got["shared"]), ("key_schedule_context", got["context"]),
+                        ("secret", got["secret"]), ("key", got["key"]), ("base_nonce", got["nonce"]), ("ct", got["ct"])]:
+        assert value.hex() == want[name], f"RFC 9180 A.1 {name} differs"
+    return {"source": "RFC 9180 appendix A.1.1, sequence number 0", **want}
+
+
+def seal(plaintext: bytes, recipients: list[dict], label: str) -> dict:
+    content_key = seed(label + " content key")[:16]
+    iv = seed(label + " iv")[:12]
+    to = []
+    for d in recipients:
+        pk = b64u_decode_strict(d["entry"]["seal"])
+        wrap = hpke_seal(pk, seed(label + " ephemeral " + d["entry"]["kid"]), INFO, b"", content_key)
+        # Read again by the library's own HPKE, which takes enc || ct.
+        lib = hpke.Suite(hpke.KEM.X25519, hpke.KDF.HKDF_SHA256, hpke.AEAD.AES_128_GCM)
+        private = X25519PrivateKey.from_private_bytes(bytes.fromhex(d["inputs"]["seal-private"]))
+        assert lib.decrypt(wrap["enc"] + wrap["ct"], private, info=INFO) == content_key
+        to.append({"kid": d["entry"]["kid"], "enc": b64u(wrap["enc"]), "key": b64u(wrap["ct"])})
+    ct = AESGCM(content_key).encrypt(iv, plaintext, HEAD.encode("ascii"))
+    return {"sealed": {"type": "sealed", "head": HEAD, "to": to, "iv": b64u(iv), "ct": b64u(ct)},
+            "inputs": {"content-key": content_key.hex(), "iv": iv.hex()}}
+
+
+def b64u_decode_strict(text: str) -> bytes:
+    return base64.urlsafe_b64decode(text + "=" * (-len(text) % 4))
+
+
+carol_phone = device("carol phone", "Carol's phone", ISSUED_2)
+carol_10 = jws(header_for(carol), key_set_payload(carol, 10, ISSUED_2, [carol_phone], [], []), carol.seed)
+inner_payload = {"type": "statement", "signer": bob.kid, "to": [alice.kid],
+                 "text": "The engineer will come on 2026-12-08 between 09:00 and 11:00.", "signed": "2026-12-07T15:00:00Z"}
+inner = jws(device_header(bob_phone), inner_payload, device_seed(bob_phone))
+sealed_main = seal(inner["jws"].encode("ascii"), [laptop, new_phone, bob_phone], "bob to alice")
+
+
+def opener(d: dict, root: Person, held: dict) -> dict:
+    return {"kid": d["entry"]["kid"], "seal-private": d["inputs"]["seal-private"], "root": root.kid, "held": held["jws"]}
+
+
+def seal_vectors() -> dict:
+    outcome = {"signer": bob.kid, "device": "Bob's phone", "type": "statement", "text": inner_payload["text"]}
+    return {
+        "head": HEAD,
+        "info": INFO.decode("ascii"),
+        "rfc9180-a1": rfc9180_a1(),
+        "inputs": sealed_main["inputs"],
+        "plaintext": inner["jws"],
+        "sealed": sealed_main["sealed"],
+        "cases": [
+            {"name": "alice-laptop", **opener(laptop, alice, bob_1), "outcome": outcome,
+             "note": "Alice's laptop opens it with its seal key."},
+            {"name": "alice-new-phone", **opener(new_phone, alice, bob_1), "outcome": outcome,
+             "note": "Alice's new phone opens it too."},
+            {"name": "bob-phone", **opener(bob_phone, bob, bob_1), "outcome": outcome,
+             "note": "Bob's own phone opens what it sealed: the signer may open, though not in to."},
+        ],
+    }
+
+
+def seal_refused() -> list[dict]:
+    main = sealed_main["sealed"]
+    raw_ct = bytearray(b64u_decode_strict(main["ct"]))
+    raw_ct[0] ^= 0x01
+    forwarded = seal(inner["jws"].encode("ascii"), [carol_phone], "alice to carol")["sealed"]
+    broken = seal(tamper_signature(inner["jws"]).encode("ascii"), [laptop], "broken inside")["sealed"]
+    wrong = dict(opener(laptop, alice, bob_1), **{"seal-private": phone["inputs"]["seal-private"]})
+    return [
+        {"name": "wrong-key", "reason": "open", "sealed": main, **wrong,
+         "note": "The laptop's entry, opened with the old phone's seal key."},
+        {"name": "changed-head", "reason": "head", "sealed": dict(main, head="X25519-HKDF-SHA256-AES-256-GCM"),
+         **opener(laptop, alice, bob_1),
+         "note": "head changed. A reader that skipped the head check would still fail: head is the associated data."},
+        {"name": "changed-ct", "reason": "content", "sealed": dict(main, ct=b64u(bytes(raw_ct))),
+         **opener(laptop, alice, bob_1), "note": "One bit of ct flipped."},
+        {"name": "not-for-me", "reason": "not-for-me", "sealed": main, **opener(phone, alice, bob_1),
+         "note": "Alice's lost phone: no entry in to has its kid."},
+        {"name": "forwarded", "reason": "to", "sealed": forwarded, **opener(carol_phone, carol, bob_1),
+         "note": "Alice sealed Bob's signed statement again, to Carol. It opens, and Bob's signature is good, "
+                 "but Carol's root is not in to and is not the signer."},
+        {"name": "broken-inside", "reason": "signature", "sealed": broken, **opener(laptop, alice, bob_1),
+         "note": "It opens, but the signature of the JWS inside has one bit flipped."},
+    ]
+
+
 # --- write ------------------------------------------------------------------------------------------
 
 
@@ -429,6 +805,23 @@ def main() -> None:
         {"name": "alice-bob", "a": b64u(alice.root), "b": b64u(bob.root), **safety_number(alice.root, bob.root)},
     ]})
     write("size.json", budget())
+
+    write("vouch.json", {
+        "inputs": {"acme-root-seed": acme.seed.hex(), "acme-devices": {"desk": acme_desk["inputs"]},
+                   "other-root-seed": other.seed.hex(), "carol-root-seed": carol.seed.hex(),
+                   "dana-root-seed": dana.seed.hex(), "erin-root-seed": erin.seed.hex()},
+        "roots": {name: {"key": b64u(p.root), "kid": p.kid}
+                  for name, p in [("acme", acme), ("other", other), ("alice", alice), ("bob", bob), ("carol", carol),
+                                  ("dana", dana), ("erin", erin)]},
+        "org-files": org_files,
+        "cases": vouch_cases,
+        "size": vouch_size(),
+    })
+    write("vouch-refused.json", {"cases": vouch_refused()})
+    write("sign.json", sign_vectors())
+    write("sign-refused.json", {"cases": sign_refused()})
+    write("seal.json", seal_vectors())
+    write("seal-refused.json", {"carol-keys": carol_10["jws"], "cases": seal_refused()})
 
 
 if __name__ == "__main__":

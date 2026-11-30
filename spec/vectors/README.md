@@ -1,6 +1,7 @@
 # Test vectors for level 2
 
-The vectors of [20-keys.md](../20-keys.md). They come from code, never from typing:
+The vectors of [20-keys.md](../20-keys.md), [21-vouch.md](../21-vouch.md),
+[22-sign.md](../22-sign.md) and [23-seal.md](../23-seal.md). They come from code, never from typing:
 `make.py` writes every `.json` file here, and `../check.py` reads each one again by other code.
 
 ```sh
@@ -10,7 +11,9 @@ uv run --script spec/check.py          # checks them, with the examples
 
 `make.py` uses `cryptography`. `check.py` uses PyNaCl (libsodium) and its own HKDF, BIP39,
 base64url, JWS reader, seq rule, RFC 9421 signature base, safety number and size count, written
-from the text of 20 and not from `make.py`. Ed25519 is deterministic, so every signature is exact.
+from the text of 20 and not from `make.py`. For 21 to 23 it adds its own chain reader, signed
+payload reader, bundle reader and HPKE, built from X25519, HMAC-SHA256 and AES-128-GCM and
+checked against RFC 9180's vector A.1. Ed25519 is deterministic, so every signature is exact.
 
 ## Where the inputs come from
 
@@ -18,6 +21,13 @@ Nothing here is random. Every seed and entropy is SHA-256 of `htidp vector: ` an
 `make.py` reads as the recipe: Alice's entropy is SHA-256 of `htidp vector: alice entropy`. The
 seeds are given in hex in each file's `inputs`, so a reader need not rebuild them. Times are
 fixed, starting at `2026-11-29T18:00:00Z` (1795975200).
+
+Sealing is the same. A real sealer draws a fresh ephemeral key, content key and `iv` each
+time; here each is SHA-256 of a label too, so that `make.py` writes the same bytes every run and
+a reader can follow every step. `make.py` seals by its own HPKE so that it can fix the ephemeral
+key, checks that HPKE against RFC 9180's vector A.1, and opens every wrap again with the
+library's HPKE. The vectors are still "open this", since a sealer cannot be told which ephemeral
+key to use (23 §8).
 
 These keys are public. Never use them for anything.
 
@@ -35,6 +45,15 @@ These keys are public. Never use them for anything.
 | `signed-response.json`  | Alice's side, a `200` signed by her host key.                       | 9.4 |
 | `safety-number.json`    | The safety number of Alice and Bob, with the bytes hashed.          | 10.2 |
 | `size.json`             | How many devices fit in a key set of 16,382 bytes.                  | 7.4 |
+
+| file                    | what it holds                                                       | §       |
+|-------------------------|---------------------------------------------------------------------|---------|
+| `vouch.json`            | Acme's org files, a chain of 1 and a chain of 3 with what each shows, and the size of a vouch at the caps. | 21 §4 |
+| `vouch-refused.json`    | Chains a reader refuses, one for each way, with the reason of 21 §4.3. | 21 §4.3 |
+| `sign.json`             | A document signed by Bob's phone, a statement signed by Alice's new phone, the bundle read with and without Bob's key set held, and the sizes at the caps. | 22 |
+| `sign-refused.json`     | Six signed payloads and bundles a reader refuses, with the reason of 22 §6 or §7.2. | 22 §6, §7.2 |
+| `seal.json`             | The head, `info`, RFC 9180 A.1, the inputs, a statement sealed to three devices, and what each device opens. | 23 |
+| `seal-refused.json`     | Six sealed payloads refused, with the reason of 23 §6.              | 23 §6   |
 
 ## The word list
 
@@ -56,8 +75,22 @@ the BIP39 test vectors do.
 | Alice | `sha256:cx7t08OAwTJQQkZMCOr9pBMrh0KWoxuCZg_2hidYpuc` | `sha256:VwjJahKma2nciHn-Rb9uha_l8-lXZnOwrnWYmpnLWBs` |
 | Bob   | `sha256:4WKkeQMZpjJltEtGaMUQSQXeNJC4JCTq1CPfHTNfi3s` | `sha256:ShFqwiMflzfanrfZrDLy6VJ0gVFsZukSyCXOGFSBq-I` |
 
-Carol appears once, in `seq.json`, as another root. Alice's key set 2 drops her phone, adds a
+Carol appears in `seq.json` as another root. Alice's key set 2 drops her phone, adds a
 new one, and lists the phone in `revoked`, as recovery after a lost phone does (20 §11).
+
+21 to 23 add an organisation and three more people. Their roots are in `vouch.json`, under
+`roots`:
+
+| who   | root kid                                              | part                                         |
+|-------|-------------------------------------------------------|----------------------------------------------|
+| Acme  | `sha256:l9U9m-ByjmPJEbtx1ubckHFs1f0bhBuedUVvi9-Lupk` | The organisation at `acme.example`, with one device, its front desk. |
+| other | `sha256:KZNO3FjQgRRiSFqBYG74336cWK-uHwmiUS982F7X6CI` | The organisation at `other.example`, for `wrong-domain`. |
+| Carol | `sha256:G1JfpwwW66IgUnk0meGfOX8HZ00U08Q9eXYMVgzcTyo` | Acme's regional office, with `may-vouch`; in `seal-refused.json`, the one a statement is forwarded to. |
+| Dana  | `sha256:nWfqyj1qROeEHEt3oMN-o5noLopuuVs3W_AsBp2A3wc` | Vouched for by Carol, and vouches for Bob: the chain of 3. |
+| Erin  | `sha256:1VRljfjwuVp1Zw5eYh8ZxXzeWUJi_jABim71cNktYW4` | Only in `four-links`.                        |
+
+Bob is Acme's support representative. Acme vouches for him directly in the chain of 1, and
+through Carol and Dana in the chain of 3.
 
 The examples use the same values: `examples/key-set.json` is the payload of Alice's key set 1,
 the key sets in `examples/` are those of `key-set.json`, and `examples/connection.keyed.json`

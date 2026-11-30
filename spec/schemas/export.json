@@ -34,6 +34,20 @@
         }
       }
     },
+    "vouches": {
+      "type": "array",
+      "maxItems": 8,
+      "description": "The owner's vouches (12 §8, §10). Left out by a host before level 2.",
+      "items": {
+        "type": "object",
+        "required": ["id", "chain", "views"],
+        "properties": {
+          "id": { "$ref": "#/$defs/id" },
+          "chain": { "$ref": "vouch.json#/$defs/chain" },
+          "views": { "type": "array", "items": { "$ref": "#/$defs/id" } }
+        }
+      }
+    },
     "connections": {
       "type": "array",
       "items": {

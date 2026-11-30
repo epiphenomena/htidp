@@ -1,0 +1,18 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "document",
+  "description": "The payload of a document signature (22 §4.2). Lengths in code points are checked by a verifier; the schema's maxLength counts the same.",
+  "type": "object",
+  "required": ["type", "signer", "name", "media-type", "size", "sha256", "signed"],
+  "properties": {
+    "type": { "const": "document" },
+    "signer": { "$ref": "key-set.json#/$defs/kid" },
+    "name": { "type": "string", "minLength": 1, "maxLength": 255 },
+    "media-type": { "type": "string", "minLength": 1, "maxLength": 255, "pattern": "^[\\x20-\\x7e]+$" },
+    "size": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
+    "sha256": { "type": "string", "pattern": "^[A-Za-z0-9_-]{43}$" },
+    "signed": { "$ref": "key-set.json#/$defs/time" },
+    "statement": { "type": "string", "minLength": 1, "maxLength": 1000 },
+    "to": { "$ref": "statement.json#/$defs/to" }
+  }
+}

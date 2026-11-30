@@ -244,11 +244,12 @@ A host MUST keep the JSON form of a side under 64 KiB, the most a peer will read
 
 Links:
 
-| link    | when shown                                                                  |
-|---------|-----------------------------------------------------------------------------|
-| `self`  | always                                                                      |
-| `vcard` | when the side is `active` and the host has a vCard form                     |
-| `keys`  | level 2: when this side's owner has published a key set (20, section 8.1)   |
+| link      | when shown                                                                  |
+|-----------|-----------------------------------------------------------------------------|
+| `self`    | always                                                                      |
+| `vcard`   | when the side is `active` and the host has a vCard form                     |
+| `keys`    | level 2: when this side's owner has published a key set (20, section 8.1)   |
+| `vouches` | level 2: when this side's view shows a vouch (21, section 5.1)              |
 
 **The peer digest.** `peer` is `sha256:` followed by the SHA-256 hash of the peer URL, written
 in base64url with no padding (RFC 4648, section 5): 43 characters. The hash is taken over the

@@ -1,0 +1,13 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "org",
+  "description": "The organisation file at https://<domain>/.well-known/htidp-org (21 §3.2).",
+  "type": "object",
+  "required": ["type", "domain", "keys", "revoked"],
+  "properties": {
+    "type": { "const": "org" },
+    "domain": { "$ref": "vouch.json#/$defs/domain" },
+    "keys": { "$ref": "key-set.json#/$defs/jws" },
+    "revoked": { "type": "array", "maxItems": 512, "uniqueItems": true, "items": { "$ref": "vouch.json#/$defs/id" } }
+  }
+}

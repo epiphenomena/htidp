@@ -1,0 +1,9 @@
+{
+  "type": "owner-vouch-summary",
+  "id": "vo1",
+  "org": "acme.example",
+  "role": "Support",
+  "until": "2027-03-01T00:00:00Z",
+  "links": { "self": { "href": "https://b.example/me/vouches/vo1" } },
+  "actions": {}
+}

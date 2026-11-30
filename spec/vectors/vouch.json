@@ -1,0 +1,111 @@
+{
+  "inputs": {
+    "acme-root-seed": "c55eda804056f7247906318cce5108196c73975260fcd7941aa2ca9db91861f8",
+    "acme-devices": {
+      "desk": {
+        "sign-seed": "1336c00bc9b50212cb8197bb148616ff649d08207506b7e6a7abcb4b8e8b3e61",
+        "seal-private": "0a9ec84029761f740e46ab9fca098285d1f5ef1b74f114e4a51f7fe9063b485a"
+      }
+    },
+    "other-root-seed": "11d11696758c3875083c0f29ff7bf8cf32f1597b9f2f4199f25c5096f0e07d9e",
+    "carol-root-seed": "177305a44d6586bdd24e7ecbf8604703a5d8d1fee1dd74b9212720f9abca22d5",
+    "dana-root-seed": "a97f5a889b32373a5e11ff859059dc9c960d5dbe24824a52c35f946104ee7e60",
+    "erin-root-seed": "44317c255aefc0369f146e6ad09bf7d5973677a2057ee0b6a7c673d586014cfd"
+  },
+  "roots": {
+    "acme": {
+      "key": "M9ZPKX0OOGBGiHNOAD7iW5k5L66BkDhCdm5AYX5_lwY",
+      "kid": "sha256:l9U9m-ByjmPJEbtx1ubckHFs1f0bhBuedUVvi9-Lupk"
+    },
+    "other": {
+      "key": "maT__EOAluoodqF-ztl3LZjWP6hxe9KonAkkeCsfYuE",
+      "kid": "sha256:KZNO3FjQgRRiSFqBYG74336cWK-uHwmiUS982F7X6CI"
+    },
+    "alice": {
+      "key": "CoX5wjS9c2wf4ehytLsGYsAnCck2K82amqEhN5FN7yM",
+      "kid": "sha256:cx7t08OAwTJQQkZMCOr9pBMrh0KWoxuCZg_2hidYpuc"
+    },
+    "bob": {
+      "key": "ypZF3FqfqmJEZ_6k_vQqZfmzo5MiJZZj55d3TDGH51M",
+      "kid": "sha256:4WKkeQMZpjJltEtGaMUQSQXeNJC4JCTq1CPfHTNfi3s"
+    },
+    "carol": {
+      "key": "31uvYcWkZiHNjYxhnI_jP9Qi8q7CCbKB2aT6X-pA-Jw",
+      "kid": "sha256:G1JfpwwW66IgUnk0meGfOX8HZ00U08Q9eXYMVgzcTyo"
+    },
+    "dana": {
+      "key": "RXCiW5zEYpLk1Qfg_fwRexEX55AM-iDalyULA3U2_hA",
+      "kid": "sha256:nWfqyj1qROeEHEt3oMN-o5noLopuuVs3W_AsBp2A3wc"
+    },
+    "erin": {
+      "key": "HPkTT1LofgVnAmUsEwL2WINLsMNHz2JA5m6GEtGyWAs",
+      "kid": "sha256:1VRljfjwuVp1Zw5eYh8ZxXzeWUJi_jABim71cNktYW4"
+    }
+  },
+  "org-files": {
+    "acme": {
+      "type": "org",
+      "domain": "acme.example",
+      "keys": "eyJhbGciOiJFZERTQSIsImtpZCI6InNoYTI1NjpsOVU5bS1CeWptUEpFYnR4MXViY2tIRnMxZjBiaEJ1ZWRVVnZpOS1MdXBrIn0.eyJ0eXBlIjoia2V5LXNldCIsInJvb3QiOiJNOVpQS1gwT09HQkdpSE5PQUQ3aVc1azVMNjZCa0RoQ2RtNUFZWDVfbHdZIiwic2VxIjoxLCJpc3N1ZWQiOiIyMDI2LTExLTI5VDE4OjAwOjAwWiIsImRldmljZXMiOlt7ImtpZCI6InNoYTI1NjpQaGdEOVA3LW1HRkd0SVZjQlZiR1dYZXRiZkVoWExZcHFHbkx1TmtUNVFNIiwibmFtZSI6IkFjbWUgZnJvbnQgZGVzayIsInNpZ24iOiJnZ293QWpKZVV3TjJkRGNkLThPRWtPcDRXR0t3NUQwUUl2eFdaN25RSllRIiwic2VhbCI6IkJqQXY1SWZ4TUU4bnZrMlA2UTRjVkpTaGlXY1gxRC1yeGtIenRZTnhYQnciLCJhZGRlZCI6IjIwMjYtMTEtMjlUMTg6MDA6MDBaIn1dLCJob3N0cyI6W10sInJldm9rZWQiOltdfQ.qfRzH-Z9FyGoNSwJ9zXfLHx4b0HQuyrG2E2af1EhTvHzBHRidBhmMle1nZe6ZPrLHEXSRLqAOtik1J9jdGXkDw",
+      "revoked": [
+        "ss5_AmEYqNA1TKz0kHR752"
+      ]
+    },
+    "acme-revoked": {
+      "type": "org",
+      "domain": "acme.example",
+      "keys": "eyJhbGciOiJFZERTQSIsImtpZCI6InNoYTI1NjpsOVU5bS1CeWptUEpFYnR4MXViY2tIRnMxZjBiaEJ1ZWRVVnZpOS1MdXBrIn0.eyJ0eXBlIjoia2V5LXNldCIsInJvb3QiOiJNOVpQS1gwT09HQkdpSE5PQUQ3aVc1azVMNjZCa0RoQ2RtNUFZWDVfbHdZIiwic2VxIjoxLCJpc3N1ZWQiOiIyMDI2LTExLTI5VDE4OjAwOjAwWiIsImRldmljZXMiOlt7ImtpZCI6InNoYTI1NjpQaGdEOVA3LW1HRkd0SVZjQlZiR1dYZXRiZkVoWExZcHFHbkx1TmtUNVFNIiwibmFtZSI6IkFjbWUgZnJvbnQgZGVzayIsInNpZ24iOiJnZ293QWpKZVV3TjJkRGNkLThPRWtPcDRXR0t3NUQwUUl2eFdaN25RSllRIiwic2VhbCI6IkJqQXY1SWZ4TUU4bnZrMlA2UTRjVkpTaGlXY1gxRC1yeGtIenRZTnhYQnciLCJhZGRlZCI6IjIwMjYtMTEtMjlUMTg6MDA6MDBaIn1dLCJob3N0cyI6W10sInJldm9rZWQiOltdfQ.qfRzH-Z9FyGoNSwJ9zXfLHx4b0HQuyrG2E2af1EhTvHzBHRidBhmMle1nZe6ZPrLHEXSRLqAOtik1J9jdGXkDw",
+      "revoked": [
+        "ss5_AmEYqNA1TKz0kHR752",
+        "73nS0vFgDnSeF6Zto1rPU5"
+      ]
+    },
+    "other": {
+      "type": "org",
+      "domain": "other.example",
+      "keys": "eyJhbGciOiJFZERTQSIsImtpZCI6InNoYTI1NjpLWk5PM0ZqUWdSUmlTRnFCWUc3NDMzNmNXSy11SHdtaVVTOTgyRjdYNkNJIn0.eyJ0eXBlIjoia2V5LXNldCIsInJvb3QiOiJtYVRfX0VPQWx1b29kcUYtenRsM0xaaldQNmh4ZTlLb25Ba2tlQ3NmWXVFIiwic2VxIjoxLCJpc3N1ZWQiOiIyMDI2LTExLTI5VDE4OjAwOjAwWiIsImRldmljZXMiOltdLCJob3N0cyI6W10sInJldm9rZWQiOltdfQ.1LsKD6gYmMxfTeobFszhWKuuX5FrlYiCWTWhg-4sw16TZkNN5BJF8zvwqH6okaWzvENpoLjZEs-5u1I6RTWpCw",
+      "revoked": []
+    }
+  },
+  "cases": [
+    {
+      "name": "chain-of-1",
+      "org-file": "acme",
+      "chain": [
+        "eyJhbGciOiJFZERTQSIsImtpZCI6InNoYTI1NjpsOVU5bS1CeWptUEpFYnR4MXViY2tIRnMxZjBiaEJ1ZWRVVnZpOS1MdXBrIn0.eyJ0eXBlIjoidm91Y2giLCJpZCI6InBmNGRFM2tDSHV3OFlTMDdDMlNKNjEiLCJvcmciOiJhY21lLmV4YW1wbGUiLCJpc3N1ZXIiOiJzaGEyNTY6bDlVOW0tQnlqbVBKRWJ0eDF1YmNrSEZzMWYwYmhCdWVkVVZ2aTktTHVwayIsInN1YmplY3QiOiJzaGEyNTY6NFdLa2VRTVpwakpsdEV0R2FNVVFTUVhlTkpDNEpDVHExQ1BmSFROZmkzcyIsInN1YmplY3Qta2V5IjoieXBaRjNGcWZxbUpFWl82a192UXFaZm16bzVNaUpaWmo1NWQzVERHSDUxTSIsInJvbGUiOiJTdXBwb3J0IiwibWF5LXZvdWNoIjpmYWxzZSwiaXNzdWVkIjoiMjAyNi0xMS0yOVQxODowMDowMFoiLCJ1bnRpbCI6IjIwMjctMDMtMDFUMDA6MDA6MDBaIn0.ucqWqIs2xLjD8I00ffLHBEDRvRZSj7QC_t6lGS9VATHJSgZWjkceeBtZQlXxasVzigI7eB7qxT9pc3queG5mAw"
+      ],
+      "now": "2026-12-01T12:00:00Z",
+      "root": "sha256:4WKkeQMZpjJltEtGaMUQSQXeNJC4JCTq1CPfHTNfi3s",
+      "outcome": {
+        "org": "acme.example",
+        "role": "Support",
+        "until": "2027-03-01T00:00:00Z",
+        "shown": "acme.example vouches: Support, until 2027-03-01"
+      },
+      "note": "Acme's root vouches for Bob."
+    },
+    {
+      "name": "chain-of-3",
+      "org-file": "acme",
+      "chain": [
+        "eyJhbGciOiJFZERTQSIsImtpZCI6InNoYTI1NjpsOVU5bS1CeWptUEpFYnR4MXViY2tIRnMxZjBiaEJ1ZWRVVnZpOS1MdXBrIn0.eyJ0eXBlIjoidm91Y2giLCJpZCI6IjB3ek5NeFZzbXhydWxlZHlnMHJHOHgiLCJvcmciOiJhY21lLmV4YW1wbGUiLCJpc3N1ZXIiOiJzaGEyNTY6bDlVOW0tQnlqbVBKRWJ0eDF1YmNrSEZzMWYwYmhCdWVkVVZ2aTktTHVwayIsInN1YmplY3QiOiJzaGEyNTY6RzFKZnB3d1c2NklnVW5rMG1lR2ZPWDhIWjAwVTA4UTllWFlNVmd6Y1R5byIsInN1YmplY3Qta2V5IjoiMzF1dlljV2taaUhOall4aG5JX2pQOVFpOHE3Q0NiS0IyYVQ2WC1wQS1KdyIsInJvbGUiOiJSZWdpb25hbCBvZmZpY2UiLCJtYXktdm91Y2giOnRydWUsImlzc3VlZCI6IjIwMjYtMTEtMjlUMTg6MDA6MDBaIiwidW50aWwiOiIyMDI3LTA2LTAxVDAwOjAwOjAwWiJ9.f58COd9u4Xbip5JKfX0CQgxbW9PCxvyFzMBJSDHqB_iXJDwzIozAiaQ8ZFq_8G6e3ivp7c-9uw6wuIjpTEVjBg",
+        "eyJhbGciOiJFZERTQSIsImtpZCI6InNoYTI1NjpHMUpmcHd3VzY2SWdVbmswbWVHZk9YOEhaMDBVMDhROWVYWU1WZ3pjVHlvIn0.eyJ0eXBlIjoidm91Y2giLCJpZCI6IjczblMwdkZnRG5TZUY2WnRvMXJQVTUiLCJvcmciOiJhY21lLmV4YW1wbGUiLCJpc3N1ZXIiOiJzaGEyNTY6RzFKZnB3d1c2NklnVW5rMG1lR2ZPWDhIWjAwVTA4UTllWFlNVmd6Y1R5byIsInN1YmplY3QiOiJzaGEyNTY6bldmcXlqMXFST2VFSEV0M29NTi1vNW5vTG9wdXVWczNXX0FzQnAyQTN3YyIsInN1YmplY3Qta2V5IjoiUlhDaVc1ekVZcExrMVFmZ19md1JleEVYNTVBTS1pRGFseVVMQTNVMl9oQSIsInJvbGUiOiJTdXBwb3J0IGxlYWQiLCJtYXktdm91Y2giOnRydWUsImlzc3VlZCI6IjIwMjYtMTEtMjlUMTg6MDA6MDBaIiwidW50aWwiOiIyMDI3LTAzLTMxVDAwOjAwOjAwWiJ9.ilPwWsbEaIitdkk0sInoiNZ_fKLXPcECOqPWtqWo7GaybBSvaV-a0hm7aHUArD9tlEeVrephAP7mZS2xXt1ODw",
+        "eyJhbGciOiJFZERTQSIsImtpZCI6InNoYTI1NjpuV2ZxeWoxcVJPZUVIRXQzb01OLW81bm9Mb3B1dVZzM1dfQXNCcDJBM3djIn0.eyJ0eXBlIjoidm91Y2giLCJpZCI6Im1SZFJrMEdTVGtOYWstalV0ZU1Vb2IiLCJvcmciOiJhY21lLmV4YW1wbGUiLCJpc3N1ZXIiOiJzaGEyNTY6bldmcXlqMXFST2VFSEV0M29NTi1vNW5vTG9wdXVWczNXX0FzQnAyQTN3YyIsInN1YmplY3QiOiJzaGEyNTY6NFdLa2VRTVpwakpsdEV0R2FNVVFTUVhlTkpDNEpDVHExQ1BmSFROZmkzcyIsInN1YmplY3Qta2V5IjoieXBaRjNGcWZxbUpFWl82a192UXFaZm16bzVNaUpaWmo1NWQzVERHSDUxTSIsInJvbGUiOiJTdXBwb3J0IiwibWF5LXZvdWNoIjpmYWxzZSwiaXNzdWVkIjoiMjAyNi0xMS0yOVQxODowMDowMFoiLCJ1bnRpbCI6IjIwMjctMDQtMTVUMDA6MDA6MDBaIn0.04bkHYbMmy4T2tpvTmjEOBxWky360niFy-ZLZz7Zo-VHP1aAo6p2gUM8NdVfVKlLSqQhBLnYBOmxBvXjPn4zAQ"
+      ],
+      "now": "2026-12-01T12:00:00Z",
+      "root": "sha256:4WKkeQMZpjJltEtGaMUQSQXeNJC4JCTq1CPfHTNfi3s",
+      "outcome": {
+        "org": "acme.example",
+        "role": "Support",
+        "until": "2027-03-31T00:00:00Z",
+        "shown": "acme.example vouches: Support, until 2027-03-31"
+      },
+      "note": "Acme vouches for Carol, Carol for Dana, Dana for Bob. The role is the last link's; the chain counts until its earliest until, Dana's."
+    }
+  ],
+  "size": {
+    "max-jws": 2048,
+    "at-the-caps": 1449,
+    "how": "Every member at its longest: id 64, org 253, role 80 four-byte characters, may-vouch false."
+  }
+}

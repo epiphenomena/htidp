@@ -1,0 +1,30 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "vouch",
+  "description": "The payload of a vouch: one link of a chain from an organisation's root to a key (21 §4.1). The schema checks shape; the limits on until and the chain are checked by a verifier (21 §4.3).",
+  "type": "object",
+  "required": ["type", "id", "org", "issuer", "subject", "subject-key", "role", "may-vouch", "issued", "until"],
+  "properties": {
+    "type": { "const": "vouch" },
+    "id": { "$ref": "#/$defs/id" },
+    "org": { "$ref": "#/$defs/domain" },
+    "issuer": { "$ref": "key-set.json#/$defs/kid" },
+    "subject": { "$ref": "key-set.json#/$defs/kid" },
+    "subject-key": { "$ref": "key-set.json#/$defs/key" },
+    "role": { "type": "string", "minLength": 1, "maxLength": 80 },
+    "may-vouch": { "type": "boolean" },
+    "issued": { "$ref": "key-set.json#/$defs/time" },
+    "until": { "$ref": "key-set.json#/$defs/time" }
+  },
+  "$defs": {
+    "id": { "type": "string", "pattern": "^[A-Za-z0-9_-]{1,64}$", "description": "A vouch id (21 §4.1)." },
+    "domain": {
+      "type": "string",
+      "maxLength": 253,
+      "pattern": "^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\\.)+[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$",
+      "description": "A lowercase host name with at least one dot (21 §3.1)."
+    },
+    "jws": { "type": "string", "maxLength": 2048, "pattern": "^[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]{86}$", "description": "A vouch: a compact JWS (21 §4.2)." },
+    "chain": { "type": "array", "minItems": 1, "maxItems": 3, "items": { "$ref": "#/$defs/jws" }, "description": "A chain, the org end first (21 §4.3)." }
+  }
+}

@@ -49,6 +49,9 @@ with them:
 | connection summary | `owner-connection-summary` | item of connections | none                                |
 | connection   | `owner-connection`  | link `self` of its summary    | `approve`, `share`, `rename`, `refresh`, `end`, `remove`, `forward`, `verify` |
 | keys         | `owner-keys`        | link `keys` (level 2)         | `publish`                                 |
+| vouches      | `owner-vouches`     | link `vouches` (level 2)      | `add`                                     |
+| vouch summary | `owner-vouch-summary` | item of vouches             | none                                      |
+| vouch        | `owner-vouch`       | link `self` of its summary    | `update`, `remove`                        |
 
 Rules for all of them:
 
@@ -105,7 +108,7 @@ repository start it from the account's name in `HTIDP_ACCOUNTS` (hosts/README.md
 SHOULD NOT rely on its exact form.
 
 Links: `self`, `card`, `views`, `invites`, `connections`. All required. A level 2 host also
-shows `keys` (section 9).
+shows `keys` (section 9) and `vouches` (section 10).
 
 ### `update`
 
@@ -233,7 +236,8 @@ Result: the view, `200`. To an HTML request, `303` to the views list.
 ### `remove` (on a view)
 
 No fields. `409` while any connection that has not ended, or any live invite, uses the view; the
-owner moves them first. Otherwise `204`; to an HTML request, `303` to the views list.
+owner moves them first. Otherwise `204`; to an HTML request, `303` to the views list. A view
+removed is taken out of the `views` of every vouch (section 10).
 
 Examples: [owner-views_create.json](examples/owner-views_create.json),
 [owner-view_update.json](examples/owner-view_update.json).
@@ -543,6 +547,10 @@ owner's key set lists the new host's key: the owner publishes one that does (20,
 key set the owner has already published at this host stays when it has the dump's root and a
 higher `seq`; a published key set does not make the owner "not empty".
 
+At level 2 the dump also holds `vouches`, a list of `{id, chain, views}`, one for each vouch
+(section 10). Import checks each chain as `add` does and keeps its views; a vouch that fails is
+`422`.
+
 The dump holds every side URL. It is as secret as all of them together.
 
 ### `import` (on the owner)
@@ -647,3 +655,74 @@ changes the `ETag` of every side, and posts `changed` to every peer. Result: the
 `200`; to an HTML request, `303` to it.
 
 Example: [owner-keys_publish.json](examples/owner-keys_publish.json).
+
+## 10. Vouches (level 2)
+
+The vouches the owner holds: chains by which an organisation stands behind the owner's root (21).
+Reached by the owner's link `vouches`. Schemas
+[schemas/owner-vouches.json](schemas/owner-vouches.json),
+[schemas/owner-vouch-summary.json](schemas/owner-vouch-summary.json),
+[schemas/owner-vouch.json](schemas/owner-vouch.json); examples
+[owner-vouches.json](examples/owner-vouches.json) and
+[owner-vouches.html](examples/owner-vouches.html),
+[owner-vouch-summary.json](examples/owner-vouch-summary.json),
+[owner-vouch.json](examples/owner-vouch.json) and [owner-vouch.html](examples/owner-vouch.html).
+
+The list: `type: "owner-vouches"`, `vouches`: list of vouch summaries (section 2), at most 8.
+Summaries, because each vouch carries one option per view. A summary has `type:
+"owner-vouch-summary"` and the vouch's `id`, `org`, `role` and `until`; its one link is `self`.
+
+| member  | type        | meaning                                                         |
+|---------|-------------|-----------------------------------------------------------------|
+| `type`  | string      | `owner-vouch`                                                   |
+| `id`    | id          | The host's id for this vouch, not the `id` of any link.         |
+| `org`   | string      | The `org` of the chain.                                         |
+| `role`  | string      | The `role` of its last link.                                    |
+| `until` | time        | The earliest `until` of its links.                              |
+| `chain` | list of JWSs | The chain, the organisation's end first (21, section 4.3).     |
+| `views` | list of ids | The views whose connections see it. Order does not matter.      |
+
+`org`, `role` and `until` are what the chain says, read by the host without fetching the
+domain. They are for the owner's lists. A client that wants to know the chain is good checks it
+itself (21, section 5.2).
+
+A vouch is shown **per view only**. A connection sees every vouch whose `views` holds the
+connection's view; a connection's `also` and `except` choose entries, and do not touch vouches.
+A vouch in no view is held and shown to nobody. Any change to which vouches a view shows takes
+effect on its sides at once, as section 2 says for entries: the side's `vouches` link appears or
+goes, its `ETag` changes, and the host posts `changed`.
+
+### `add` (on vouches)
+
+| field   | type | required | max   | meaning                                                   |
+|---------|------|----------|-------|-----------------------------------------------------------|
+| `chain` | json | yes      | 8,192 | The chain: a list of 1 to 3 vouch JWSs, the organisation's end first. |
+| `views` | list | no       |       | View ids, with options (section 2). Default: none.        |
+
+The host answers:
+
+- `409` when the owner has not published a key set (section 9): there is no root to vouch for.
+- `409` when the owner already holds 8 vouches.
+- `422`, with `errors` naming `chain`, when the chain fails steps 1 to 7 of 21, section 4.3, or
+  its last subject is not the owner's root kid. The `detail` MAY give the reason name. The host
+  need not fetch the domain, and SHOULD NOT refuse a chain only because the domain is down.
+- `422` when an id in `views` is not a view.
+
+Otherwise `201` with the new vouch; to an HTML request, `303` to the vouches list.
+
+A host MAY drop a vouch whose `until` has passed, and SHOULD NOT show one on any side.
+
+### `update` (on a vouch)
+
+Field `views` (list, with options), not required. Left out, it stays as it was. Its current
+value is the vouch's `views`, so the page shows them ticked. Result: the vouch, `200`; to an HTML
+request, `303` to the vouches list.
+
+### `remove` (on a vouch)
+
+No fields. `204`; to an HTML request, `303` to the vouches list. The host stops showing it at
+once. Anyone who kept a copy still holds a vouch that counts until it runs out or the
+organisation revokes it (21, section 4.5).
+
+Examples: [owner-vouches_add.json](examples/owner-vouches_add.json),
+[owner-vouch_update.json](examples/owner-vouch_update.json).

@@ -1,0 +1,18 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "owner-vouch",
+  "description": "One vouch the owner holds: its chain and the views it is shown in (12 §10).",
+  "type": "object",
+  "required": ["type", "id", "org", "role", "until", "chain", "views", "links", "actions"],
+  "properties": {
+    "type": { "const": "owner-vouch" },
+    "id": { "type": "string", "pattern": "^[A-Za-z0-9_-]{1,64}$" },
+    "org": { "$ref": "vouch.json#/$defs/domain" },
+    "role": { "type": "string", "minLength": 1, "maxLength": 80 },
+    "until": { "$ref": "key-set.json#/$defs/time" },
+    "chain": { "$ref": "vouch.json#/$defs/chain" },
+    "views": { "type": "array", "uniqueItems": true, "items": { "type": "string", "pattern": "^[A-Za-z0-9_-]{1,64}$" } },
+    "links": { "allOf": [{ "$ref": "links.json" }, { "required": ["self"] }] },
+    "actions": { "allOf": [{ "$ref": "actions.json" }, { "required": ["update", "remove"] }] }
+  }
+}
