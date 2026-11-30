@@ -7,7 +7,7 @@ home: wally
 zmx: w.htidp
 waiting_on: []
 blocked: []
-next: [step 9 level 2 client (running), step 10 level 3 messages spec, step 11 level 3 hosts and suite]
+next: [step 10 level 3 messages spec (running), step 11 level 3 hosts and suite, step 12 level 3 client]
 ---
 ## Upkeep
 - README / CLAUDE.md: when how to build, run or test changes.
@@ -35,10 +35,12 @@ next: [step 9 level 2 client (running), step 10 level 3 messages spec, step 11 l
 - [x] 8a Python host and level 2 suite
 - [x] 8b Workers host
 - [x] 8c Go host
-- [ ] 9 Client
+- [x] 9 Client
 
 ### Level 3 messages
-- [ ] 10 Spec  - [ ] 11 Hosts and suite  - [ ] 12 Client
+- [ ] 10 Spec: inbox, policy, contact form, sealed messages, push
+- [ ] 11 Hosts and suite (split by host, as 8)
+- [ ] 12 Client
 
 ### Level 4 calls and data
 - [ ] 13 Spec  - [ ] 14 Hosts and suite  - [ ] 15 Client
@@ -78,16 +80,9 @@ next: [step 9 level 2 client (running), step 10 level 3 messages spec, step 11 l
 ## Inbox
 
 ## Done
+- 2026-11-30 Step 9: level 2 client; vectors 88 passed; flow passes on three host pairs; suite 334 passed, 1 skipped
 - 2026-11-30 Step 8c: level 2 on the Go host; suite 332 passed, 1 skipped on all three hosts; level 2 tests pass for every pair with go
 - 2026-11-30 Step 8b: level 2 on the Workers host; suite 332 passed, 1 skipped (ts); python:ts level 2 pass
-- 2026-11-29 Step 8a: level 2 on the Python host; suite 332 passed, 1 skipped (python); level 2 tests skip on ts and go
-- 2026-11-29 Step 7b: vouching, signing, sealing spec (21-23); check.py 183 passed incl. 102 vector checks and RFC 9180 A.1
-- 2026-11-29 Step 7a: level 2 keys spec (spec/20-keys.md); check.py 111 passed incl. 45 vector checks; level 1 suite unchanged
-- 2026-11-29 Step 6: Go host; suite 291 passed, 1 skipped; all nine host pairs connect
-- 2026-11-29 Step 5: TypeScript Workers host; suite 291 passed, 1 skipped; both pairs with python pass
-- 2026-11-29 Step 4b: owner lists hold summaries; connections list 1/30 the size; suite 291 passed, 1 skipped
-- 2026-11-29 Step 4: client app; flow test passes in a headless browser; owner list 4x faster
-- 2026-11-29 Step 3: conformance suite, 287 passed and 1 skipped against python:python (JSON and HTML runs)
-- 2026-11-29 Step 2: Python host, 63 tests; two live hosts exchange cards (hosts/python/demo.sh)
 - 2026-11-29 Step 1: level 1 spec written; spec/check.py passes (47 examples, 30 schemas)
 - 2026-11-29 Started; adopted the existing repository; plan agreed.
+- 9 earlier items in [bearings/done.md](bearings/done.md).
