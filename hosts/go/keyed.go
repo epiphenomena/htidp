@@ -349,7 +349,7 @@ func (l *lvl2) vouchesRes(view, self string) *Res {
 
 // sideShown is the hash a peer was last told about: the side and its marker (10 section 5.1).
 func (a *App) sideShown(c *Conn) string {
-	return hashOf(append(a.sideJSON(c), a.level2(c.Account).marker(c.View)...))
+	return hashOf(append(a.sideJSON(c), a.level2(c.Account).marker(c.View)+a.policyOf(c).marker()...))
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -518,6 +518,7 @@ func (a *App) afterSide200(acct, id string, body []byte) {
 		a.fetchKeys(acct, id, href)
 	}
 	a.fetchVouches(acct, id, linkOf(body, "vouches"))
+	a.fetchInbox(acct, id, linkOf(body, "inbox"))
 }
 
 var vouchForm = regexp.MustCompile(`^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]{86}$`)

@@ -2,6 +2,7 @@ package main
 
 import (
 	"html/template"
+	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -83,6 +84,13 @@ var memberLabels = map[string]string{
 	"verified": "Verified", "safety-number": "Safety number", "org": "Organization", "role": "Role",
 	"until": "Until", "chain": "Chain", "views": "Views", "vouches": "Vouches", "keys": "Keys",
 	"conflict": "Conflicting key set", "offered": "Offered key set",
+	"policy": "Policy", "may-send": "May send", "kinds": "Kinds", "urgency": "Urgency",
+	"digest-times": "Digest times", "zone": "Time zone", "on": "On", "endpoint": "Endpoint",
+	"vapid": "Server key", "pushes": "Devices", "requests": "Requests", "messages": "Messages",
+	"direction": "Direction", "delivery": "Delivery", "reason": "Reason", "sealed": "Sealed",
+	"text": "Text", "fields": "Fields", "retracts": "Retracts", "message": "Message", "tel": "Phone",
+	"email": "Email", "received": "Received", "added": "Added", "kind": "Kind", "at": "At",
+	"count": "Count",
 }
 
 func labelOf(name string) string {
@@ -195,6 +203,27 @@ func writeMember(b *strings.Builder, name string, v any) {
 			b.WriteString("</li>\n")
 		}
 		b.WriteString("</ul>\n")
+	case map[string]any: // JSON as another host sent it: a sealed payload (32 §5)
+		b.WriteString(`<div class="obj" ` + dm + `>` + "\n")
+		keys := make([]string, 0, len(x))
+		for k := range x {
+			keys = append(keys, k)
+		}
+		sort.Strings(keys)
+		for _, k := range keys {
+			writeMember(b, k, x[k])
+		}
+		b.WriteString("</div>\n")
+	case []any:
+		for _, item := range x {
+			writeMember(b, name, item)
+		}
+	case float64:
+		s := strconv.FormatFloat(x, 'f', -1, 64)
+		b.WriteString(`<p>` + esc(labelOf(name)) + `: <data ` + dm + ` value="` + s + `">` + s + `</data></p>` + "\n")
+	case int64:
+		s := strconv.FormatInt(x, 10)
+		b.WriteString(`<p>` + esc(labelOf(name)) + `: <data ` + dm + ` value="` + s + `">` + s + `</data></p>` + "\n")
 	case []*Res:
 		b.WriteString(`<ul class="items">` + "\n")
 		for _, r := range x {
@@ -230,7 +259,8 @@ var actionLabels = map[string]string{
 	"accept": "Accept", "approve": "Approve", "share": "Save", "rename": "Rename", "refresh": "Fetch their card now",
 	"end": "End this connection", "forward": "Forward", "export": "Download a copy", "import": "Import",
 	"connect": "Connect", "leave-card": "Send", "changed": "Tell this side it changed", "moved": "Moved",
-	"verify": "Save", "publish": "Publish", "add": "Add",
+	"verify": "Save", "publish": "Publish", "add": "Add", "policy": "Save", "digest": "Save", "send": "Send",
+	"invite": "Invite", "delete": "Delete",
 }
 
 func writeForm(b *strings.Builder, a *Action, members Obj) {
@@ -342,7 +372,13 @@ func writeField(b *strings.Builder, f *Field, a *Action, members Obj) {
 		}
 		b.WriteString(`<p><label>` + esc(label) + ` <input name="` + name + `" type="number" min="1"` + reqAttr + mx + `></label></p>` + "\n")
 	case f.Type == "boolean":
-		b.WriteString(`<p><label><input name="` + name + `" type="checkbox" value="true"> ` + esc(label) + `</label></p>` + "\n")
+		checked := ""
+		if a.Prefill {
+			if v, ok := members.Get(f.Name); ok && v == true {
+				checked = " checked"
+			}
+		}
+		b.WriteString(`<p><label><input name="` + name + `" type="checkbox" value="true"` + checked + `> ` + esc(label) + `</label></p>` + "\n")
 	case f.Long:
 		b.WriteString(`<p><label>` + esc(label) + ` <textarea name="` + name + `"` + reqAttr + maxAttr + `>` + esc(prefill) +
 			`</textarea></label></p>` + "\n")

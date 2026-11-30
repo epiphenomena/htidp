@@ -253,13 +253,15 @@ func (a *App) sidePath(q *Q, sec string, rest []string) {
 		}
 		q.w.Header().Set("Cache-Control", "private, max-age=3600")
 		res := a.sideRes(c)
-		q.salt = a.level2(c.Account).marker(c.View)
+		q.salt = a.level2(c.Account).marker(c.View) + a.policyOf(c).marker()
 		q.sign = a.responseSigner(c.Account, self)
 		var vc []byte
 		if card := res.Members.getCard(); card != nil {
 			vc = vcard(card, c.Name)
 		}
 		q.resource(res, vc, vcardName(c.Name))
+	case "inbox":
+		a.inboxPath(q, c)
 	case "card.vcf":
 		if c.State != "active" {
 			q.problem(404, "A pending side has no vCard.")

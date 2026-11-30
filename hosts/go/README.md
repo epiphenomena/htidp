@@ -18,6 +18,9 @@ to find what the spec leaves unsaid. It is one binary with its data in one SQLit
 | `fetch.go`     | Fetching supplied URLs by the rules of 00 §11.                                 |
 | `card.go`      | Cards: building, checking, HTML, summaries, vCard 4.0 with CRLF.               |
 | `store.go`     | SQLite tables and queries.                                                     |
+| `messaging.go` | Level 3 (30 to 32): policy, inboxes, messages, events, push, contact form.     |
+| `inbox.go`     | The checks of a posted message and policy fields, digest times; no store.      |
+| `webpush.go`   | Web Push from the standard library: RFC 8291 encryption, RFC 8292 VAPID.       |
 
 URLs: an account's owner interface is under `/o/<account>`; invites are under `/i/<secret>`,
 sides under `/c/<secret>`, sign-in at `/signin`.
@@ -40,7 +43,12 @@ a temporary directory removed on exit.
 
 Work after a response, such as checking a new peer's side, runs first in a goroutine. Each piece
 is a row in the `jobs` table with a due time, and a loop that wakes each second runs the rows that
-are due, so retries survive a restart.
+are due, so retries survive a restart. Delivery of messages is one `deliver` row per
+connection, rescheduled after each failure that may pass; pushes and digests run on the same
+loop.
+
+`HTIDP_EVENTS_WAIT` (seconds, default 25) is how long the event stream stays open;
+`HTIDP_VAPID_SUB` (default `mailto:operator@htidp.invalid`) is the `sub` of VAPID tokens.
 
 ## Dependencies
 

@@ -7,8 +7,8 @@ profile below, so that one conformance suite and one client can start and use an
 | host       | language                     | state        |
 |------------|------------------------------|--------------|
 | `python/`  | Python, Starlette, sqlite3   | level 3      |
-| `ts/`      | TypeScript, Workers, D1      | level 2      |
-| `go/`      | Go, net/http, modernc SQLite | level 2      |
+| `ts/`      | TypeScript, Workers, D1      | level 3      |
+| `go/`      | Go, net/http, modernc SQLite | level 3      |
 
 ## The host profile
 

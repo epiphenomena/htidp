@@ -25,11 +25,21 @@ func (a *App) ownerRes(acct *Account) *Res {
 	o := a.ownerURL(acct.Name)
 	r := &Res{Type: "owner", Title: acct.OwnerName}
 	r.Members.Put("name", acct.OwnerName)
+	d := a.digestOf(acct.Name)
+	r.Members.Put("digest-times", IDs(d.Times))
+	r.Members.Put("zone", d.Zone)
 	r.Links = []Link{{"self", o, ""}, {"card", o + "/card", "Card"}, {"views", o + "/views", "Views"},
 		{"invites", o + "/invites", "Invites"}, {"connections", o + "/connections", "Contacts"},
-		{"keys", o + "/keys", "Keys"}, {"vouches", o + "/vouches", "Vouches"}}
+		{"keys", o + "/keys", "Keys"}, {"vouches", o + "/vouches", "Vouches"},
+		{"requests", o + "/requests", "Requests"}, {"contact-form", o + "/contact-form", "Contact form"},
+		{"pushes", o + "/pushes", "Devices"}, {"events", o + "/events", "Events"}}
+	hours := []Opt{}
+	for _, h := range digestHours {
+		hours = append(hours, Opt{h, h})
+	}
 	r.Actions = []*Action{
 		{Name: "update", Href: o + "/update", Prefill: true, Fields: []*Field{req(text("name", "Your name", 80))}},
+		{Name: "digest", Href: o + "/digest", Prefill: true, Fields: []*Field{listField("digest-times", "Digest times", hours), text("zone", "Time zone", 64)}},
 		{Name: "export", Href: o + "/export"},
 		{Name: "import", Href: o + "/import", Fields: []*Field{req(&Field{Name: "data", Type: "json", Max: 4194304, Label: "Export file"})}},
 	}
@@ -87,9 +97,11 @@ func (a *App) viewRes(acct string, v *View, entries []*Entry) *Res {
 	r.Members.Put("id", v.ID)
 	r.Members.Put("name", v.Name)
 	r.Members.Put("entries", IDs(v.Entries))
+	policyMembers(&r.Members, a.viewPolicy(acct, v.ID))
 	r.Links = []Link{{"self", self, ""}}
 	r.Actions = []*Action{
 		{Name: "update", Href: self + "/update", Prefill: true, Fields: []*Field{text("name", "Name", 40), listField("entries", "Entries", a.entryOpts(entries))}},
+		{Name: "policy", Href: self + "/policy", Prefill: true, Fields: policyFields(false)},
 		{Name: "remove", Href: self + "/remove"},
 	}
 	return r
@@ -244,8 +256,19 @@ func (a *App) connRes(c *Conn, entries []*Entry, views []*View) *Res {
 	if len(c.Was) > 0 {
 		r.Members.Put("was", IDs(c.Was))
 	}
+	if !c.OneSided {
+		if c.Policy != nil {
+			r.Members.Put("policy", "own")
+		} else {
+			r.Members.Put("policy", "view")
+		}
+		policyMembers(&r.Members, a.policyOf(c))
+	}
 	r.Links = a.connLinks(c)
-	rename := &Action{Name: "rename", Href: self + "/rename", Prefill: true, Fields: []*Field{text("petname", "Your name for them", 80)}}
+	if !c.OneSided {
+		r.Links = append(r.Links, Link{"messages", self + "/messages", "Messages"})
+	}
+	rename :=&Action{Name: "rename", Href: self + "/rename", Prefill: true, Fields: []*Field{text("petname", "Your name for them", 80)}}
 	if c.Forward != "" {
 		r.Actions = []*Action{rename, {Name: "remove", Href: self + "/remove"}}
 		return r
@@ -258,6 +281,9 @@ func (a *App) connRes(c *Conn, entries []*Entry, views []*View) *Res {
 		eo := a.entryOpts(entries)
 		r.Actions = append(r.Actions, &Action{Name: "share", Href: self + "/share", Fields: []*Field{
 			choice("view", "View", a.viewOpts(views)), listField("also", "Also shown", eo), listField("except", "Never shown", eo)}})
+	}
+	if !c.ended() && !c.OneSided {
+		r.Actions = append(r.Actions, &Action{Name: "policy", Href: self + "/policy", Prefill: true, Fields: policyFields(true)})
 	}
 	r.Actions = append(r.Actions, rename)
 	if !c.ended() && !c.OneSided {
@@ -334,6 +360,9 @@ func (a *App) sideRes(c *Conn) *Res {
 		r.Links = append(r.Links, Link{"vcard", self + "/card.vcf", ""})
 	}
 	r.Links = append(r.Links, a.level2(c.Account).sideLinks(c.View, self)...)
+	if a.inboxShown(c) {
+		r.Links = append(r.Links, Link{"inbox", self + "/inbox", "Inbox"})
+	}
 	if hasPeer {
 		r.Actions = append(r.Actions, &Action{Name: "changed", Href: self + "/changed"},
 			&Action{Name: "moved", Href: self + "/moved", Fields: []*Field{req(urlField("side", "New URL of the other side"))}})

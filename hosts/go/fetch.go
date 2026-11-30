@@ -127,6 +127,31 @@ func (f *Fetcher) Do(ctx context.Context, method, target string, body any, etag 
 	return f.Signed(ctx, nil, method, target, body, etag)
 }
 
+// Push posts a sealed push message (32 §2.1) to a push service. It follows no redirects. The
+// answer is the status, or an error when there was none.
+func (f *Fetcher) Push(ctx context.Context, target string, body []byte, headers map[string]string) (int, error) {
+	if err := checkURL(target, f.dev, false); err != nil {
+		return 0, err
+	}
+	client := &http.Client{Transport: f.transport, Timeout: 10 * time.Second,
+		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, target, bytes.NewReader(body))
+	if err != nil {
+		return 0, err
+	}
+	req.Header.Set("User-Agent", f.agent)
+	for k, v := range headers {
+		req.Header.Set(k, v)
+	}
+	resp, err := client.Do(req)
+	if err != nil {
+		return 0, err
+	}
+	io.Copy(io.Discard, io.LimitReader(resp.Body, maxBody))
+	resp.Body.Close()
+	return resp.StatusCode, nil
+}
+
 // Signer gives the headers that sign one request (20 §9.1).
 type Signer func(method, uri string, body []byte) http.Header
 

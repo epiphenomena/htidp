@@ -33,6 +33,9 @@ func (a *App) ownerPath(q *Q, name string, rest []string) {
 	case len(rest) == 3 && rest[0] == "connections" && rest[2] == "refresh":
 		a.refresh(q, rest[1])
 		return
+	case len(rest) == 1 && rest[0] == "events":
+		a.eventsPath(q)
+		return
 	}
 	a.locked(func() {
 		switch rest[0] {
@@ -58,6 +61,20 @@ func (a *App) ownerPath(q *Q, name string, rest []string) {
 			return
 		case "vouches":
 			a.vouchesPath(q, rest[1:])
+			return
+		case "digest":
+			if len(rest) == 1 {
+				a.digestAction(q)
+				return
+			}
+		case "contact-form":
+			a.ownerFormPath(q, rest[1:])
+			return
+		case "requests":
+			a.requestsPath(q, rest[1:])
+			return
+		case "pushes":
+			a.pushesPath(q, rest[1:])
 			return
 		}
 		q.problem(404, "No such resource.")
@@ -373,6 +390,17 @@ func (a *App) viewsPath(q *Q, rest []string) {
 		a.st.putView(acct, v)
 		a.touched(acct)
 		q.changed(a.viewRes(acct, v, entries), list)
+	case "policy":
+		if !q.post() {
+			return
+		}
+		p, _, ok := readPolicyAction(q, a.viewPolicy(acct, v.ID), false)
+		if !ok {
+			return
+		}
+		a.putViewPolicy(acct, v.ID, p)
+		a.touched(acct)
+		q.changed(a.viewRes(acct, v, entries), list)
 	case "remove":
 		if !q.post() {
 			return
@@ -498,6 +526,10 @@ func (a *App) connsPath(q *Q, rest []string) {
 		return
 	}
 	c := a.st.conn(acct, rest[0])
+	if c != nil && len(rest) >= 2 && rest[1] == "messages" {
+		a.messagesPath(q, c, rest[2:])
+		return
+	}
 	if c == nil || len(rest) > 2 {
 		q.problem(404, "No such connection.")
 		return
@@ -510,7 +542,7 @@ func (a *App) connsPath(q *Q, rest []string) {
 	}
 	action := rest[1]
 	switch action {
-	case "approve", "share", "rename", "end", "remove", "forward", "verify":
+	case "approve", "share", "rename", "end", "remove", "forward", "verify", "policy":
 	default:
 		q.problem(404, "No such resource.")
 		return
@@ -532,7 +564,18 @@ func (a *App) connsPath(q *Q, rest []string) {
 	var view, petname, side string
 	var also, except []string
 	var hasView, hasAlso, hasExcept bool
+	var policy Policy
+	var useView bool
 	switch action {
+	case "policy":
+		var got map[string]any
+		got, useView = readPolicy(f, true)
+		if !useView && len(f.Errs()) == 0 {
+			var bad string
+			if policy, bad = policyChange(a.policyOf(c), got); bad != "" {
+				f.fail(bad, "Not among the options.")
+			}
+		}
 	case "share":
 		view, hasView = f.Text("view", 64, false)
 		if view == "" {
@@ -583,6 +626,14 @@ func (a *App) connsPath(q *Q, rest []string) {
 	case "rename":
 		c.Petname = petname
 		a.st.putConn(c)
+	case "policy":
+		if useView {
+			c.Policy = nil
+		} else {
+			c.Policy = &policy
+		}
+		a.st.putConn(c)
+		a.touched(acct)
 	case "end":
 		a.endMine(c, true)
 	case "remove":
@@ -590,6 +641,7 @@ func (a *App) connsPath(q *Q, rest []string) {
 			a.st.bury(c.Secret)
 		}
 		a.dropJobs(c)
+		a.forgetMessages(c)
 		a.st.deleteConn(acct, c.ID)
 		q.none(list)
 		return
@@ -602,7 +654,7 @@ func (a *App) connsPath(q *Q, rest []string) {
 }
 
 func (a *App) dropJobs(c *Conn) {
-	for _, k := range []string{"check", "fetch", "changed", "end", "moved"} {
+	for _, k := range []string{"check", "fetch", "changed", "end", "moved", "deliver"} {
 		a.st.deleteJobs(k, c.Account, c.ID)
 	}
 }
@@ -610,8 +662,10 @@ func (a *App) dropJobs(c *Conn) {
 // endMine ends my side of a connection (10 §6). With tell, the peer is posted end.
 func (a *App) endMine(c *Conn, tell bool) {
 	c.State = "ended"
+	c.Inbox = nil
 	a.dropJobs(c)
 	a.st.putConn(c)
+	a.endMessages(c)
 	if tell && c.Peer != "" && !c.OneSided {
 		a.addJob(&Job{Kind: "end", Account: c.Account, Conn: c.ID, Target: c.Peer, Due: now()})
 	}

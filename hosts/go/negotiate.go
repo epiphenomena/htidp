@@ -108,10 +108,12 @@ func readRaw(r *http.Request, limit int64) ([]byte, error) {
 
 func parseBody(r *http.Request, raw []byte) (*Body, error) {
 	b := &Body{vals: map[string]any{}, lists: map[string]bool{}, repeats: map[string]int{}}
+	mt, _, _ := mime.ParseMediaType(r.Header.Get("Content-Type"))
 	if len(bytes.TrimSpace(raw)) == 0 {
+		// An empty form is a form with no fields: its booleans are false (00 §5 rule 4).
+		b.form = mt == "application/x-www-form-urlencoded"
 		return b, nil
 	}
-	mt, _, _ := mime.ParseMediaType(r.Header.Get("Content-Type"))
 	switch mt {
 	case "application/json":
 		if !utf8.Valid(raw) {

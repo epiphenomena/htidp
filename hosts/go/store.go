@@ -28,11 +28,24 @@ CREATE TABLE IF NOT EXISTS jobs (id INTEGER PRIMARY KEY AUTOINCREMENT, kind TEXT
   body TEXT, due INTEGER, tries INTEGER, until_ INTEGER);
 CREATE TABLE IF NOT EXISTS account_keys (account TEXT PRIMARY KEY, seed TEXT NOT NULL, key TEXT NOT NULL, jws TEXT);
 CREATE TABLE IF NOT EXISTS vouches (account TEXT, id TEXT, pos INTEGER, chain TEXT, views TEXT, PRIMARY KEY (account, id));
+CREATE TABLE IF NOT EXISTS view_policies (account TEXT, id TEXT, policy TEXT, PRIMARY KEY (account, id));
+CREATE TABLE IF NOT EXISTS messages (account TEXT, conn TEXT, seq INTEGER, id TEXT, direction TEXT, kind TEXT,
+  urgency TEXT, at INTEGER, body TEXT, file TEXT, delivery TEXT, reason TEXT,
+  PRIMARY KEY (account, conn, seq), UNIQUE (account, conn, id));
+CREATE TABLE IF NOT EXISTS digests (account TEXT PRIMARY KEY, times TEXT, zone TEXT, next INTEGER, count INTEGER);
+CREATE TABLE IF NOT EXISTS contact_forms (account TEXT PRIMARY KEY, secret TEXT, is_on INTEGER);
+CREATE TABLE IF NOT EXISTS form_hits (form TEXT, who TEXT, at INTEGER);
+CREATE TABLE IF NOT EXISTS requests (account TEXT, id TEXT, name TEXT, tel TEXT, email TEXT, message TEXT,
+  received INTEGER, PRIMARY KEY (account, id));
+CREATE TABLE IF NOT EXISTS pushes (account TEXT, id TEXT, name TEXT, endpoint TEXT, p256dh TEXT, auth TEXT,
+  added INTEGER, PRIMARY KEY (account, id));
+CREATE TABLE IF NOT EXISTS host_values (name TEXT PRIMARY KEY, value TEXT);
 `
 
-// Level 2 came after level 1 databases were made: the two tables above are added to an older
-// file by CREATE TABLE IF NOT EXISTS, and a connection's level 2 fields are optional members of
-// its JSON, so an older file opens as it is.
+// Levels 2 and 3 came after level 1 databases were made: their tables are added to an older
+// file by CREATE TABLE IF NOT EXISTS, and a connection's later fields (keys, policy, the peer's
+// inbox) are optional members of its JSON, so an older file opens as it is. Retry times of
+// delivery are the due times of deliver jobs.
 
 type Store struct {
 	db *sql.DB
@@ -244,6 +257,7 @@ func (s *Store) putView(account string, v *View) {
 
 func (s *Store) deleteView(account, id string) {
 	s.exec(`DELETE FROM views WHERE account = ? AND id = ?`, account, id)
+	s.exec(`DELETE FROM view_policies WHERE account = ? AND id = ?`, account, id)
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -335,6 +349,17 @@ type Conn struct {
 	PeerKeys    *PeerKeys `json:"peer_keys,omitempty"`    // their key set as held (20 §8.3)
 	Verified    string    `json:"verified,omitempty"`     // no, safety-number, in-person
 	KeysFetched int64     `json:"keys_fetched,omitempty"` // when their keys were last read, for the gap of 20 §9.2
+
+	Policy *Policy     `json:"policy,omitempty"` // its own policy; nil follows the view's (30 §2.1)
+	Inbox  *PeerInbox  `json:"inbox,omitempty"`  // their inbox as held (30 §3)
+}
+
+// PeerInbox is the peer's inbox as last fetched: where to post, and the fields of its send.
+type PeerInbox struct {
+	URL    string          `json:"url"`
+	Href   string          `json:"href"`
+	ETag   string          `json:"etag,omitempty"`
+	Fields json.RawMessage `json:"fields"`
 }
 
 // PeerKeys is a peer's key set as held, with a conflict or a new root on offer (20 §8.3).

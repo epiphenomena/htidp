@@ -384,8 +384,15 @@ func (a *App) refresh(q *Q, id string) {
 		// 20 §8.1, and 12 refresh: their side may be as it was while their key set is not.
 		if ans.Status == 200 {
 			after = func() { a.afterSide200(acct, id, ans.Body) }
-		} else if href := c.Hrefs["keys"]; href != "" {
-			after = func() { a.fetchKeys(acct, id, href) }
+		} else {
+			// Their inbox may have changed while their side did not (30 §3).
+			href := c.Hrefs["keys"]
+			after = func() {
+				if href != "" {
+					a.fetchKeys(acct, id, href)
+				}
+				a.inboxAgain(acct, id)
+			}
 		}
 	}
 	switch outcome {
@@ -507,6 +514,7 @@ func (a *App) runJobs() {
 			a.inflight[j.ID] = true
 			go a.runJob(j)
 		}
+		a.runDigests()
 		a.mu.Unlock()
 	}
 }
@@ -531,6 +539,10 @@ func (a *App) runJob(j *Job) {
 		a.jobEnd(j)
 	case "moved":
 		a.jobMoved(j)
+	case "deliver":
+		a.jobDeliver(j)
+	case "push":
+		a.jobPush(j)
 	default:
 		a.locked(func() { a.st.deleteJob(j.ID) })
 	}
@@ -644,9 +656,12 @@ func (a *App) jobFetch(j *Job) {
 		err = errUnsigned // 20 §9.4: a failed fetch
 	}
 	var after []byte
+	again := false
 	defer func() {
 		if after != nil {
 			a.afterSide200(j.Account, j.Conn, after)
+		} else if again {
+			a.inboxAgain(j.Account, j.Conn)
 		}
 	}()
 	a.mu.Lock()
@@ -662,6 +677,8 @@ func (a *App) jobFetch(j *Job) {
 	case "ok":
 		if ans.Status == 200 {
 			after = ans.Body
+		} else {
+			again = true
 		}
 		a.st.putConn(c)
 		a.scheduleFetch(c, a.nextFetch(c))

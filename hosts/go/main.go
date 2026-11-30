@@ -8,6 +8,7 @@ import (
 	"net/url"
 	"os"
 	"os/signal"
+	"strconv"
 	"strings"
 	"syscall"
 	"time"
@@ -61,7 +62,14 @@ func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGTERM, syscall.SIGINT)
 	defer stop()
 	app := &App{base: base, origin: u.Scheme + "://" + u.Host, dev: dev, clients: clients, st: st,
-		f: newFetcher(dev), ctx: ctx, kick: make(chan struct{}, 1), inflight: map[int64]bool{}}
+		f: newFetcher(dev), ctx: ctx, kick: make(chan struct{}, 1), inflight: map[int64]bool{},
+		streams: map[string]map[chan []byte]bool{}, eventsWait: 25 * time.Second, vapidSub: os.Getenv("HTIDP_VAPID_SUB")}
+	if s, err := strconv.ParseFloat(os.Getenv("HTIDP_EVENTS_WAIT"), 64); err == nil && s > 0 {
+		app.eventsWait = time.Duration(s * float64(time.Second))
+	}
+	if app.vapidSub == "" {
+		app.vapidSub = "mailto:operator@htidp.invalid"
+	}
 	srv := &http.Server{Addr: ":" + port, Handler: app, ReadHeaderTimeout: 10 * time.Second}
 	go app.runJobs()
 	go func() {

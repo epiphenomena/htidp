@@ -28,6 +28,12 @@ type App struct {
 
 	kick     chan struct{}
 	inflight map[int64]bool // jobs running now; under mu
+
+	// Level 3: the open event streams of each account (under mu), how long a stream stays
+	// open, and the subject of the VAPID header.
+	streams    map[string]map[chan []byte]bool
+	eventsWait time.Duration
+	vapidSub   string
 }
 
 const sessionCookie = "htidp_session"
@@ -54,6 +60,13 @@ func (s *statusWriter) WriteHeader(code int) {
 	s.ResponseWriter.WriteHeader(code)
 }
 
+// Flush sends what is written so far: the event stream needs it (32 §2.2).
+func (s *statusWriter) Flush() {
+	if f, ok := s.ResponseWriter.(http.Flusher); ok {
+		f.Flush()
+	}
+}
+
 func (a *App) ServeHTTP(rw http.ResponseWriter, r *http.Request) {
 	start := time.Now()
 	w := &statusWriter{ResponseWriter: rw, status: 200}
@@ -71,7 +84,7 @@ func (a *App) ServeHTTP(rw http.ResponseWriter, r *http.Request) {
 		log.Printf("%s %s %d %dms", r.Method, redact(path), w.status, time.Since(start).Milliseconds())
 	}()
 	h := w.Header()
-	secretPath := strings.HasPrefix(path, "/i/") || strings.HasPrefix(path, "/c/")
+	secretPath := strings.HasPrefix(path, "/i/") || strings.HasPrefix(path, "/c/") || strings.HasPrefix(path, "/f/")
 	if secretPath {
 		h.Set("Cache-Control", "private")
 		h.Set("X-Robots-Tag", "noindex")
@@ -117,6 +130,8 @@ func (a *App) ServeHTTP(rw http.ResponseWriter, r *http.Request) {
 		a.invitePath(q, parts[1], parts[2:])
 	case parts[0] == "c" && len(parts) >= 2:
 		a.sidePath(q, parts[1], parts[2:])
+	case parts[0] == "f" && len(parts) >= 2:
+		a.formPath(q, parts[1], parts[2:])
 	case parts[0] == "o" && len(parts) >= 2:
 		a.ownerPath(q, parts[1], parts[2:])
 	default:

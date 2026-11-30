@@ -41,6 +41,7 @@ type Field struct {
 	Long     bool   // a textarea
 	Input    string // the HTML input type for plain text fields: tel, email
 	NoHTML   bool   // a field only a program fills; the page leaves it out (00 §4)
+	Raw      json.RawMessage // a field another host declared, passed on as it came (30 §3)
 }
 
 // Obj is an object whose members keep their order.
@@ -125,6 +126,9 @@ func (ids IDs) MarshalJSON() ([]byte, error) {
 }
 
 func (f *Field) MarshalJSON() ([]byte, error) {
+	if f.Raw != nil {
+		return f.Raw, nil
+	}
 	o := Obj{{"type", f.Type}}
 	if f.Required {
 		o = append(o, KV{"required", true})
