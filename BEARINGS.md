@@ -61,6 +61,9 @@ next: [step 5 TypeScript host on Workers, step 6 Go host, step 7 level 2 spec]
 - 2026-11-29 Owner lists hold summaries with a self link and no actions; the full item carries the actions (step 4b).
 
 ## Notes for later
+### at public deploy of the Workers host
+- Add rate limits (10 §9) and session expiry; neither exists in hosts/ts yet.
+- Check that Cloudflare refuses fetches to private addresses (decision 52 rests on its docs, untested).
 
 ## Ideas
 - Companion mode: a data channel alongside an ordinary phone call, as the first level 4 demo.
