@@ -7,7 +7,7 @@ home: wally
 zmx: w.htidp
 waiting_on: []
 blocked: []
-next: [step 5 TypeScript host on Workers, step 6 Go host, step 7 level 2 spec]
+next: [step 7a level 2 keys spec, step 7b delegation, signatures and sealing spec, step 8 level 2 hosts and suite]
 ---
 ## Upkeep
 - README / CLAUDE.md: when how to build, run or test changes.
@@ -24,13 +24,15 @@ next: [step 5 TypeScript host on Workers, step 6 Go host, step 7 level 2 spec]
 - [x] 3 Conformance suite (JSON and HTML), two Python hosts connected
 - [x] 4 Client PWA
 - [x] 5 TypeScript host on Cloudflare Workers, run locally
-- [ ] 6 Go host; all nine host pairs connect
+- [x] 6 Go host; all nine host pairs connect
 - [x] 1b Spec patch: list fields as checkboxes, peer link as a digest, owner HTML examples
 - [x] Python host: owner pages took 27-39 s once an account held a suite's worth of connections; find the slow path and fix it
 - [x] 4b Owner lists carry summaries, not whole items (the connections list grew as connections x entries: 4.4 MB at 200 x 100)
 
 ### Level 2 keys
-- [ ] 7 Spec  - [ ] 8 Hosts and suite  - [ ] 9 Client
+- [ ] 7a Spec: keys, key set, recovery, verifying, host keys, signed requests
+- [ ] 7b Spec: delegation, document signatures, sealed payloads
+- [ ] 8 Hosts and suite  - [ ] 9 Client
 
 ### Level 3 messages
 - [ ] 10 Spec  - [ ] 11 Hosts and suite  - [ ] 12 Client
@@ -59,6 +61,8 @@ next: [step 5 TypeScript host on Workers, step 6 Go host, step 7 level 2 spec]
 - 2026-11-29 A side shows a digest of its peer's URL, not the URL, so one leaked secret does not give away the other (step 1b).
 - 2026-11-29 Choosing entries for a view or a contact is checkboxes in the plain page, not typed ids (step 1b).
 - 2026-11-29 Owner lists hold summaries with a self link and no actions; the full item carries the actions (step 4b).
+- 2026-11-29 A spec change from a later host that alters what an earlier host does is fixed in that host and tested in the suite in the same commit (step 6, decision 58).
+- 2026-11-29 Level 2 settled before writing: one root key per person (linkable, stated); recovery phrase is the root; a host key named by the root signs host-to-host requests; JWS everywhere, no canonical JSON; HPKE X25519/AES-128-GCM. Brief: bearings/steps/07a-spec-keys.md.
 
 ## Notes for later
 ### at public deploy of the Workers host
@@ -71,6 +75,7 @@ next: [step 5 TypeScript host on Workers, step 6 Go host, step 7 level 2 spec]
 ## Inbox
 
 ## Done
+- 2026-11-29 Step 6: Go host; suite 291 passed, 1 skipped; all nine host pairs connect
 - 2026-11-29 Step 5: TypeScript Workers host; suite 291 passed, 1 skipped; both pairs with python pass
 - 2026-11-29 Step 4b: owner lists hold summaries; connections list 1/30 the size; suite 291 passed, 1 skipped
 - 2026-11-29 Step 4: client app; flow test passes in a headless browser; owner list 4x faster
