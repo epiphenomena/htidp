@@ -93,7 +93,8 @@ Level 2
    7a. keys, device keys, the key set, recovery phrase, verifying a contact, host keys and
        signed requests; test vectors.
    7b. organisation delegation, document signatures, sealed payloads; test vectors.
-8. Hosts (all three) and suite: key fields, signed requests, delegation chains.
+8. Hosts (all three) and suite: key fields, signed requests, delegation chains. Split by host
+   (2026-11-29): 8a Python and the level 2 suite, 8b Workers, 8c Go.
 9. Client: key creation and recovery, verification screen, sign and verify, organization
    badge.
 
