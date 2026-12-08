@@ -67,7 +67,7 @@ next: [close the level 3 and 4 gaps (call tests first), deploy the Workers host 
 ## Inbox
 
 ## Done
-- 2026-12-08 2026-12-08 Pushed to GitHub (843d700..491e6d3), after stripping the 22 MB Go binary from the 71 unpushed commits
+- 2026-12-08 Pushed to GitHub (843d700..491e6d3), after stripping the 22 MB Go binary from the 71 unpushed commits
 - 2026-11-30 Step 15: level 4 client; vectors 150 passed; flow with real calls passes on three host pairs. All four levels built
 - 2026-11-30 Step 14c: level 4 on the Go host; all three hosts at level 4; suite 382 passed, 5 skipped on every host and pair
 - 2026-11-30 Step 14b: level 4 on the Workers host; keyed hosts post changed (224); suite ts 382/5, go 368/19
