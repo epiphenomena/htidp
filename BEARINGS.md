@@ -7,7 +7,7 @@ home: wally
 zmx: w.htidp
 waiting_on: []
 blocked: []
-next: [step 16d (running): the Refresh check, notes alike on all three hosts]
+next: [push steps 16a-16d, deploy the Workers host and client (rate limits and session expiry first), relay credentials]
 ---
 ## Upkeep
 - README / CLAUDE.md: when how to build, run or test changes.
@@ -32,8 +32,8 @@ next: [step 16d (running): the Refresh check, notes alike on all three hosts]
 - [x] 16b Unit tests for the Workers host's relay credentials (hosts/ts/src/relay.ts): reuse until half-life, config change, Cloudflare failure
 - [x] 16c Notes from card replies kept by the owner's host, not one browser's localStorage (supersedes decision 229)
 - [ ] Calls tested only on one machine with no relay; try two networks once a TURN server exists (waits on relay credentials)
-- [ ] Flow lost its check that Bob does not see a new phone number before Refresh (16a removed it: the peer's changed can arrive first); make Refresh's effect testable again
-- [ ] Notes on Workers and Go HTML pages: no Notes heading, Edit or Address group (Python has them); a bad field on a forwarded connection is 409 on Python, 422 on the others
+- [x] Flow lost its check that Bob does not see a new phone number before Refresh (16a removed it: the peer's changed can arrive first); make Refresh's effect testable again
+- [x] Notes on Workers and Go HTML pages: no Notes heading, Edit or Address group (Python has them); a bad field on a forwarded connection is 409 on Python, 422 on the others
 
 ### Yours, when you choose
 - [ ] Deploy the Workers host and client to a public address
@@ -69,6 +69,7 @@ next: [step 16d (running): the Refresh check, notes alike on all three hosts]
 ## Inbox
 
 ## Done
+- 2026-12-10 Step 16d: Refresh check restored (248); notes pages alike and 422 before 409 on all hosts (247)
 - 2026-12-10 Step 16c: notes on a contact kept by the owner's host in all three hosts (239-246); suite 388 passed, 5 skipped each
 - 2026-12-09 Step 16b: relay credential tests on the Workers host (61 tests); Cloudflare empty-answer bug fixed in all three hosts (238)
 - 2026-12-09 Step 16a: call tests for glare, busy, missed, stale, refused, mute, push open; two client bugs fixed (235, 236); vectors 172
