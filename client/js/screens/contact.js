@@ -1,12 +1,12 @@
 // One contact: their card, what I share with them, and what I can do with the connection.
 import { h, icon, avatar, toast, sheet, confirmSheet, field, busy, timeEl } from "../ui.js";
-import { values, photoUrl, vcard, linkFor, showEntry, PROP_LABEL } from "../card.js";
+import { values, photoUrl, vcard, linkFor, showEntry, entryText, PROP_LABEL } from "../card.js";
 import { top, viewPicker, cardLines, badgeFor, displayName, isEnded } from "../parts.js";
 import { myKeys } from "../mykeys.js";
 import { contactKeys } from "../contactkeys.js";
 import { policyPanel } from "../policy.js";
 import { keyring } from "../messages.js";
-import { canCall, startCall, notesOf, dropNote } from "../calls.js";
+import { canCall, startCall } from "../calls.js";
 
 export default async function contact(ctx, idParam) {
   const id = decodeURIComponent(idParam);
@@ -72,15 +72,21 @@ export default async function contact(ctx, idParam) {
     }
   }
 
-  // -- what came in replies, kept on this device
-  const notes = notesOf(ctx.host.acct.id, conn.id);
+  // -- what came in replies, kept with the contact at my host (12 section 7)
+  const notes = conn.notes || [];
+  const noteRemove = (n) => {
+    if (!n.actions?.remove) return null;
+    const b = h("button", { type: "button", class: "btn icon quiet", "aria-label": "Remove" }, icon("close"));
+    b.addEventListener("click", busy(b, () => after(ctx.host.act(n.actions.remove))));
+    return b;
+  };
   const notesSection = notes.length ? h("section", { class: "section", "data-notes": "" },
     h("div", { class: "section-head" }, h("h3", null, "Notes")),
-    h("div", { class: "panel" }, h("ul", { class: "card-lines" }, notes.map((n, i) =>
-      h("li", { "data-property": n.property },
+    h("div", { class: "panel" }, h("ul", { class: "card-lines" }, notes.map((n) =>
+      h("li", { "data-property": n.property, "data-note": n.id },
         icon("note", "ico"),
-        h("div", { class: "val" }, n.text, h("div", { class: "lab" }, [n.label, PROP_LABEL[n.property] || n.property].filter(Boolean).join(" · "))),
-        h("button", { type: "button", class: "btn icon quiet", "aria-label": "Remove", onclick: () => { dropNote(ctx.host.acct.id, conn.id, i); ctx.redraw(); } }, icon("close"))))))) : null;
+        h("div", { class: "val" }, entryText(n), h("div", { class: "lab" }, [n.label, PROP_LABEL[n.property] || n.property].filter(Boolean).join(" · "))),
+        noteRemove(n)))))) : null;
 
   // -- their card
   const refresh = acts.refresh ? h("button", { type: "button", class: "btn quiet" }, icon("refresh"), "Refresh") : null;

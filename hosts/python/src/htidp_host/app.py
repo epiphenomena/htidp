@@ -839,7 +839,32 @@ class App:
         host.revoke_invite(inv)
         return self.done(request, 204, html_to=invites_url)
 
-    CONNECTION_ACTIONS = ("approve", "share", "policy", "rename", "refresh", "verify", "end", "remove", "forward")
+    CONNECTION_ACTIONS = ("approve", "share", "policy", "rename", "add-note", "refresh", "verify", "end", "remove",
+                          "forward")
+
+    async def notes_area(self, request: Request, conn: dict, rest: list[str]) -> Response:
+        """12, section 7: /connections/{id}/notes/{note} and its update and remove."""
+        host = self.host
+        conn_url = host.u(conn["account"], "connections", conn["id"])
+        note = host.note(conn, rest[0])
+        if note is None or len(rest) > 2 or (len(rest) == 2 and rest[1] not in ("update", "remove")):
+            raise Problem(404, "No such note.")
+        if len(rest) == 1:
+            self.method(request, GET)
+            return self.owner_page(request, conn["account"], host.note_json(conn, note), "owner-note.html",
+                                   f"Note {note['id']}")
+        self.method(request, ("POST",))
+        read = Reader(request)
+        shown = host.note_json(conn, note)["actions"]
+        if rest[1] not in shown:
+            await read.body()
+            raise Problem(409, f"The action {rest[1]} is not open on this note now.")
+        if rest[1] == "update":
+            data = host.note_json(conn, host.update_note(conn, note, await read(shown["update"]["fields"])))
+            return self.done(request, 200, data, html_to=conn_url)
+        await read.drain()
+        host.remove_note(conn, note)
+        return self.done(request, 204, html_to=conn_url)
 
     async def connections_area(self, request: Request, account: str, rest: list[str]) -> Response:
         host = self.host
@@ -864,6 +889,8 @@ class App:
         conn = host.connection(account, rest[0])
         if conn is not None and len(rest) >= 2 and rest[1] == "messages":
             return await self.messages_area(request, conn, rest[2:])
+        if conn is not None and len(rest) >= 3 and rest[1] == "notes":
+            return await self.notes_area(request, conn, rest[2:])
         if conn is None or len(rest) > 2 or (len(rest) == 2 and rest[1] not in self.CONNECTION_ACTIONS):
             raise Problem(404, "No such connection.")
         title = conn["petname"] or (conn["theirs"] or {}).get("name") or conn["id"]
@@ -888,6 +915,9 @@ class App:
         if name == "remove":
             host.remove(conn)
             return self.done(request, 204, html_to=list_url)
+        if name == "add-note":
+            data = host.note_json(conn, host.add_note(conn, got))
+            return self.done(request, 201, data, location=data["links"]["self"]["href"], html_to=url)
         if name == "approve":
             host.approve(conn)
         elif name == "share":

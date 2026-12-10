@@ -34,7 +34,7 @@ def test_end(alice, bob, visitor, who, request):
     if ender.run == "json":
         assert out.res["state"] == "ended"
     assert mine.link("side") is None and mine.link("peer") is None
-    assert sorted(mine["actions"]) == ["remove", "rename"], sorted(mine["actions"])
+    assert sorted(mine["actions"]) == ["add-note", "remove", "rename"], sorted(mine["actions"])
     _ended_everywhere(visitor, a_side if who == "alice" else b_side, mine)
 
     theirs = flows.poll(lambda: (lambda c: c if c["state"] == "ended" else None)(other.refetch(other_conn)),

@@ -37,6 +37,12 @@ def test_move(three, people, visitor, run, request):
     p = flows.connect_pair(alice, bob, "move")
     flows.wait_checked(alice, p.a)
     old_side = p.a_side
+    # 12 §7, §8: the owner's notes go with the move (decision 245)
+    a = alice.refetch(p.a)
+    alice.act(a, "add-note", {"property": "email", "value": "bob@home.example",
+                              "from": "Rk3vT9qLm2Wx8Zc4Np6Hd1"}, expect="created")
+    alice.act(a, "add-note", {"property": "adr", "street-address": "4 Elm Street", "label": "flat"},
+              expect="created")
     old_side_res = visitor.get(old_side)
 
     # 1. export
@@ -50,6 +56,10 @@ def test_move(three, people, visitor, run, request):
     assert not errs, "\n".join(errs)
     assert [c["side"] for c in dump["connections"]] == [old_side]
     assert dump["connections"][0]["peer"] == p.b_side
+    notes = dump["connections"][0].get("notes", [])
+    assert [(n["property"], n["value"], n.get("label"), n.get("from")) for n in notes] == [
+        ("email", "bob@home.example", None, "Rk3vT9qLm2Wx8Zc4Np6Hd1"),
+        ("adr", {"street-address": "4 Elm Street"}, "flat", None)], notes
 
     # import is for an empty owner only
     alice.act(alice.owner(), "import", {"data": dump}, expect=409)
@@ -67,6 +77,8 @@ def test_move(three, people, visitor, run, request):
     new_side = new.link("side")
     assert new_side and new_side != old_side and old_side in new.get("was", [])
     assert new.link("peer") == p.b_side
+    kept = [{k: v for k, v in n.data.items() if k not in ("type", "links", "actions")} for n in new.items("notes")]
+    assert kept == notes, (kept, notes)
     assert visitor.get(new_side)["peer"] == spec.digest(p.b_side)
     assert sorted(v["name"] for v in flows.views(carol).items("views")) == sorted(v["name"] for v in dump["views"])
 
@@ -75,6 +87,8 @@ def test_move(three, people, visitor, run, request):
     alice.act(a, "forward", {"side": new_side})
     a = alice.refetch(a)
     assert sorted(a["actions"]) == ["remove", "rename"], f"a forwarded connection shows {sorted(a['actions'])}"
+    assert len(a.items("notes")) == 2 and all(not n.get("actions") for n in a.items("notes")), \
+        "a forwarded connection's notes show no actions (decision 244)"
     r = visitor.request("GET", old_side)
     assert r.status_code == 308 and r.headers["location"] == new_side
     for name, action in old_side_res["actions"].items():

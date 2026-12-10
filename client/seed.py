@@ -193,6 +193,12 @@ def main():
     alice.act(conn_with(alice, "Erin Walsh")["actions"]["refresh"])
     # A petname, and two live invites to show.
     alice.act(conn_with(alice, "Carol Nguyen")["actions"]["rename"], {"petname": "Carol (clinic)"})
+    # Notes Alice kept from Bob's replies (12 §7).
+    add_note = conn_with(alice, "Bob Okafor")["actions"]["add-note"]
+    alice.act(add_note, {"property": "email", "value": "bob@okafor-lin.example", "label": "work",
+                         "from": "Rk3vT9qLm2Wx8Zc4Np6Hd1"})
+    alice.act(add_note, {"property": "adr", "street-address": "212 Congress Ave", "locality": "Austin",
+                         "region": "TX", "label": "studio"})
     invite(alice, "Work", uses=25, expires=604800, note="Trade fair")
     invite(alice, "Friends", uses=1, expires=86400)
     level3(people)

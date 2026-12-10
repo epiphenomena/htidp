@@ -48,7 +48,8 @@ with them:
 | invite       | `owner-invite`      | item of invites; link `self`  | `revoke`                                  |
 | connections  | `owner-connections` | link `connections`            | `accept`                                  |
 | connection summary | `owner-connection-summary` | item of connections | none                                |
-| connection   | `owner-connection`  | link `self` of its summary    | `approve`, `share`, `rename`, `refresh`, `end`, `remove`, `forward`, `verify`, `policy` |
+| connection   | `owner-connection`  | link `self` of its summary    | `approve`, `share`, `rename`, `add-note`, `refresh`, `end`, `remove`, `forward`, `verify`, `policy` |
+| note         | `owner-note`        | item of a connection's `notes`; link `self` | `update`, `remove`          |
 | keys         | `owner-keys`        | link `keys` (level 2)         | `publish`                                 |
 | vouches      | `owner-vouches`     | link `vouches` (level 2)      | `add`                                     |
 | vouch summary | `owner-vouch-summary` | item of vouches             | none                                      |
@@ -74,8 +75,8 @@ Rules for all of them:
   used. A client that wants to act on an item, or to show more of it, GETs its `self`.
 - A list holds summaries where whole items would carry something that grows with anything but
   the item itself: the connections list and the views list, whose items carry one option per
-  entry of the card. The card's entries and the invites are held whole; their actions grow with
-  nothing. So the size of every list is bounded by its length.
+  entry of the card. The card's entries, the invites and a connection's notes are held whole;
+  their actions grow with nothing. So the size of every list is bounded by its length.
 - A list's `ETag` changes whenever any item or summary in it changes, so that a client that
   polls the list sees every change it shows.
 - Lists are not paged at this level. The one exception is level 3's conversation (section 12),
@@ -409,6 +410,7 @@ A **connection**, at the `self` of its summary:
 | `may-send`  | boolean     | with `policy` | The policy in force (30, section 2.1): the view's or its own. |
 | `kinds`     | list        | with `policy` | As `may-send`.                                       |
 | `urgency`   | string      | with `policy` | As `may-send`.                                       |
+| `notes`     | list of notes | no      | What I keep about them (below), in the order added. Absent while there are none. |
 
 `theirs`:
 
@@ -456,6 +458,7 @@ Actions, and when each is shown. Posting an action that is not shown gets `409`.
 | `approve` | `state` is `pending`                                     |
 | `share`   | `state` is `pending` or `active`                         |
 | `rename`  | always                                                   |
+| `add-note` | the connection has not been forwarded                   |
 | `refresh` | `state` is not `ended` and the connection is not one-sided |
 | `end`     | `state` is `pending` or `active`                         |
 | `remove`  | `state` is `ended`                                       |
@@ -463,7 +466,8 @@ Actions, and when each is shown. Posting an action that is not shown gets `409`.
 | `verify`  | level 2; `theirs.keys` is held and `state` is not `ended` |
 | `policy`  | level 3; not one-sided and `state` is not `ended`        |
 
-Once a connection has been forwarded (section 8), only `rename` and `remove` are shown.
+Once a connection has been forwarded (section 8), only `rename` and `remove` are shown, and its
+notes show no actions.
 
 When a connection ends, by either owner, the host keeps the item with `state: "ended"` and what
 it last held of `theirs`, until the owner removes it.
@@ -529,6 +533,64 @@ Example: [owner-connection_share.json](examples/owner-connection_share.json).
 | `petname` | text | no       | 80  | Empty or left out: remove the petname.       |
 
 Result: the connection, `200`. Example: [owner-connection_rename.json](examples/owner-connection_rename.json).
+
+### Notes
+
+A note is something the owner keeps about the other person: most often a value they sent in a
+reply (41, section 5), such as an address given during a call. It has the shape of a card entry
+(section 4). Schema [schemas/owner-note.json](schemas/owner-note.json), examples
+[owner-note.json](examples/owner-note.json), [owner-note.adr.json](examples/owner-note.adr.json);
+a connection with notes: [owner-connection.notes.json](examples/owner-connection.notes.json) and
+its HTML twin [owner-connection.notes.html](examples/owner-connection.notes.html).
+
+| member     | type             | required | meaning                                               |
+|------------|------------------|----------|-------------------------------------------------------|
+| `type`     | string           | yes      | `owner-note`                                          |
+| `id`       | id               | yes      | Stable for the life of the note.                      |
+| `property` | string           | yes      | A card property (11, section 2).                      |
+| `value`    | string or object | yes      | As an entry's: for `adr`, an object of the address parts. |
+| `label`    | string           | no       | 1 to 40 characters.                                   |
+| `from`     | string           | no       | The id of the `reply` message (30, section 4.1) the value came in. |
+| `at`       | time             | yes      | When the host stored the note.                        |
+
+Link: `self`. Actions: `update` and `remove`, shown unless the connection has been forwarded.
+
+Notes are the owner's alone, as `petname` is. No side, card, vCard, inbox or message carries
+them, and the host sends them nowhere. Adding, changing or removing a note changes nothing a peer
+sees: no side's `ETag` changes, and no `changed` is posted. The connection's `ETag` changes; the
+summary does not carry notes, so the connections list does not.
+
+A connection holds at most 100 notes. They stay while the connection is ended, and go when it is
+removed.
+
+#### `add-note` (on a connection)
+
+The fields of `add-entry` (section 4), and one more:
+
+| field  | type | required | max | meaning                                                   |
+|--------|------|----------|-----|-----------------------------------------------------------|
+| `from` | text | no       | 64  | The id of the reply the value came in: 22 to 64 characters of `A-Z a-z 0-9 _ -`. |
+
+The host answers `422` as `add-entry` does, and when `from` is not of that form. It checks the
+form only: a reply that came over the data channel (41, section 3) never reached the host. It
+answers `409` when the connection already holds 100 notes. It does not refuse a note that repeats
+one it holds; a client that does not want two leaves it out.
+
+Result: the new note, `201`. To an HTML request, `303` to the connection. Schema
+[schemas/owner-connection_add-note.json](schemas/owner-connection_add-note.json). Examples:
+[owner-connection_add-note.json](examples/owner-connection_add-note.json),
+[owner-connection_add-note.adr.json](examples/owner-connection_add-note.adr.json).
+
+#### `update` (on a note)
+
+As `update` on an entry (section 4): `value` and `label` for a note that is not `adr`, `label`
+and the five address parts for one that is. `property`, `from` and `at` cannot be changed. Result:
+the note, `200`. To an HTML request, `303` to the connection. Example:
+[owner-note_update.json](examples/owner-note_update.json).
+
+#### `remove` (on a note)
+
+No fields. Answer `204`; to an HTML request, `303` to the connection.
 
 ### `refresh`
 
@@ -621,9 +683,13 @@ The dump (schema [schemas/export.json](schemas/export.json), example
 | `connections` | list, one per connection that is `pending` or `active` (below)              |
 
 Each connection: `id`, `state`, `name`, `petname?`, `view`, `also`, `except`, `one-sided`,
-`created`, `side` (the URL of my side), `peer?` (the URL of theirs), `was?`, `verified?`, and
-`theirs?` (`name`, `note?`, `card?`, `fetched?`, `keys?`). Invites and ended connections are not
-exported.
+`created`, `side` (the URL of my side), `peer?` (the URL of theirs), `was?`, `verified?`,
+`theirs?` (`name`, `note?`, `card?`, `fetched?`, `keys?`), and `notes?`, a list of `{id, property,
+value, label?, from?, at}` in order (section 7), absent while there are none. Invites and ended
+connections are not exported.
+
+Import checks each note as `add-note` does, and `422` for one that fails or for more than 100 on
+one connection. It keeps each note's `from` and `at`, and its id where it can.
 
 At level 2 the dump also holds `keys`, the owner's key set as a JWS, when there is one. Import
 serves it at once and holds each connection's `theirs.keys` and `verified` as given, after
@@ -906,7 +972,7 @@ Schema: [schemas/owner-messages_send.json](schemas/owner-messages_send.json). Ex
 [owner-messages_send.json](examples/owner-messages_send.json).
 
 `export` (section 8) does not carry messages, policies, requests or push subscriptions at this
-level. A move starts the conversations afresh.
+level. A move starts the conversations afresh. It does carry a connection's notes (section 7).
 
 Examples: [owner-vouches_add.json](examples/owner-vouches_add.json),
 [owner-vouch_update.json](examples/owner-vouch_update.json).

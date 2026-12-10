@@ -239,7 +239,7 @@ function bubble(st, m, s, gone, runEnd) {
     }
     if (s.kind === "reply" && s.properties) {
       parts.push(h("p", { class: "asks" }, icon("card"), mine ? "Sent" : `From ${st.name}`), replyLines(s.properties));
-      if (!mine) parts.push(keepButton(st.ctx.host.acct.id, st.conn.id, s.properties));
+      if (!mine && st.conn.actions?.["add-note"]) parts.push(keepButton(st.ctx.host, st.conn.links.self.href, s.properties, m.id));
     }
     if (s.text) parts.push(h("p", { class: "text" }, s.text));
     body = parts;

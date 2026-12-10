@@ -643,13 +643,14 @@ def main():
             expect(bob.locator("[data-policy] label.pick", has_text="Calls")).to_be_visible()
             expect(bob.locator("[data-policy] select[name=urgency]")).to_have_value("interrupt")
 
-            step = "L4: Alice allows calls from Bob, so that his answer is taken"
+            step = "L4: Alice allows calls from Bob, so that his answer is taken, and card requests"
             alice.goto(alice_conn)
             alice.locator("[data-policy] li", has_text="Use the view's").locator(".switch").click()
             expect(alice.locator("[data-policy]")).to_have_attribute("data-policy", "own")
-            expect(alice.locator("[data-policy] input[value=signal]")).to_be_enabled()
-            alice.locator("[data-policy] input[value=signal]").check()
-            expect(alice.locator("[data-policy] input[value=signal]")).to_be_checked()
+            for kind in ("signal", "request"):
+                expect(alice.locator(f"[data-policy] input[value={kind}]")).to_be_enabled()
+                alice.locator(f"[data-policy] input[value={kind}]").check()
+                expect(alice.locator(f"[data-policy] input[value={kind}]")).to_be_checked()
 
             def offers_signal(client, owner, cid):
                 """Whether this side's host may send the other a signal now."""
@@ -665,6 +666,8 @@ def main():
 
             step = "L4: Bob adds a Tablet; Alice's host learns his two devices"
             bob2 = person(BOB, "b")
+            bob2.context.route(ORG_URL, lambda route: route.fulfill(status=200, body=org_file,
+                               headers={"Content-Type": "application/json", "Access-Control-Allow-Origin": "*"}))
             bob2.goto(APP + "#/keys")
             bob2.click("a:has-text('Add this device')")
             bob2.fill("input[name=w1]", bob_phrase)
@@ -874,6 +877,45 @@ def main():
             expect(alice.locator("[data-notes]")).to_contain_text("bob@flow.example")
             expect(alice.locator("[data-notes]")).to_contain_text("4 Elm Street")
 
+            step = "L4: notes live at the host: one kept on Bob's Desk shows on his Tablet; an old local note moves"
+            bob.goto(b_talk)
+            bob.click("button[aria-label='Ask for card details']")
+            bob.locator("dialog[open] label.check-row", has_text="Phone").locator("input").check()
+            bob.click("dialog[open] button:has-text('Ask')")
+            expect(bob.locator(".bubble.out[data-kind=request]").last).to_contain_text("Phone", timeout=20000)
+            alice.goto(a_talk)
+            ask = alice.locator(".bubble.in[data-kind=request]").last
+            expect(ask).to_contain_text("Asks for Phone", timeout=40000)
+            ask.locator("[data-reply-to]").click()
+            alice.click("dialog[open] [data-send-reply]")
+            got = bob.locator(".bubble.in[data-kind=reply]").last
+            expect(got).to_contain_text("+15125550100", timeout=40000)
+            got.locator("[data-add-to-contact]").click()
+            expect(got).to_contain_text("Added")
+            bob2.goto(bob_conn)
+            expect(bob2.locator("[data-notes]")).to_contain_text("+15125550100", timeout=10000)
+            expect(bob2.locator("[data-notes] li[data-property=tel]")).to_contain_text("mobile")
+            # A note an older client kept in this browser (decision 246) goes to the host on start.
+            old_key = bob2.evaluate("""(conn) => {
+              const cur = localStorage.getItem('htidp.current');
+              const acct = cur ? JSON.parse(cur) : JSON.parse(localStorage.getItem('htidp.accounts'))[0].id;
+              const key = `htidp.notes.${acct}.${conn}`;
+              localStorage.setItem(key, JSON.stringify([{ property: 'note', text: 'Met at the flow fair', label: '', at: '2026-01-02T03:04:05Z' }]));
+              return key; }""", b_id)
+            bob2.reload()
+            expect(bob2.locator("[data-notes]")).to_contain_text("Met at the flow fair", timeout=10000)
+            assert bob2.evaluate("(k) => localStorage.getItem(k)", old_key) is None, "the old notes key stayed"
+            bob.goto(bob_conn)
+            expect(bob.locator("[data-notes]")).to_contain_text("Met at the flow fair")
+            if SHOTS:
+                bob.screenshot(path=str(SHOTS / "flow-bob-notes.png"))
+            # Remove on one device; the other sees it gone.
+            bob.locator("[data-notes] li[data-property=note] button[aria-label=Remove]").click()
+            expect(bob.locator("[data-notes] li[data-property=note]")).to_have_count(0)
+            bob2.reload()  # the Tablet is on this screen already; a goto to the same URL draws nothing
+            expect(bob2.locator("[data-notes] li[data-property=tel]")).to_have_count(1, timeout=10000)
+            expect(bob2.locator("[data-notes] li[data-property=note]")).to_have_count(0)
+
             step = "L4: glare: Alice and Bob call each other at once; the lower call id goes on"
             alice.goto(alice_conn)
             bob.goto(bob_conn)
@@ -1034,7 +1076,7 @@ def main():
           "level 4: calls allowed, two devices ring and one stops on answer, call push named, video both ways, "
           "mute and camera off on the tracks and back, busy without a ring, "
           "channel text and file with the same bytes, answered with length in both logs, declined, companion "
-          "address with a part left out, inbox request answered, notes kept, glare to the lower id, "
+          "address with a part left out, inbox request answered, notes kept at the host and seen on a second device, an old local note moved, glare to the lower id, "
           "missed after 60 s, stale offer missed, push opens the call and it is answered, "
           "refused signal not opened with 422, calls off and buttons gone; "
           "no console errors, no third-party requests")

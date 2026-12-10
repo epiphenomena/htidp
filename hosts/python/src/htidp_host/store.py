@@ -54,7 +54,7 @@ CREATE TABLE IF NOT EXISTS host_values (name TEXT PRIMARY KEY, value TEXT);
 # Columns added to tables made before them: level 2 on connections, level 3 on three tables.
 ADDED_COLUMNS = {
     "connections": {"peer_keys": "TEXT", "verified": "TEXT", "keys_fetched": "REAL", "policy": "TEXT",
-                    "peer_inbox": "TEXT"},
+                    "peer_inbox": "TEXT", "notes": "TEXT"},
     "views": {"policy": "TEXT"},
     "accounts": {"digest_times": "TEXT", "zone": "TEXT", "digest_count": "INTEGER", "next_digest": "REAL",
                  "turn_id": "TEXT", "ice": "TEXT"},
@@ -62,7 +62,8 @@ ADDED_COLUMNS = {
 }
 
 JSON_COLUMNS = {"value", "entries", "also", "except_", "was", "theirs", "peer_actions", "data",
-                "peer_keys", "chain", "views", "policy", "peer_inbox", "digest_times", "body", "file", "ice"}
+                "peer_keys", "chain", "views", "policy", "peer_inbox", "digest_times", "body", "file", "ice",
+                "notes"}
 
 
 def new_secret() -> str:

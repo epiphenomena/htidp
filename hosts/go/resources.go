@@ -66,16 +66,44 @@ func (a *App) entryRes(acct string, e *Entry) *Res {
 	r.Members.Put("value", e.jsonValue())
 	r.Members.Add("label", e.Label)
 	r.Links = []Link{{"self", self, ""}}
-	var fs []*Field
-	if e.Property == "adr" {
-		fs = []*Field{text("label", "Label", 40)}
-		for _, p := range adrParts {
-			fs = append(fs, text(p, adrLabel[p], 200))
-		}
-	} else {
-		fs = []*Field{text("value", "Value", 1024), text("label", "Label", 40)}
+	r.Actions = []*Action{{Name: "update", Href: self + "/update", Prefill: true, Fields: entryUpdateFields(e.Property)},
+		{Name: "remove", Href: self + "/remove"}}
+	return r
+}
+
+// entryUpdateFields are the fields of update on an entry or a note with this property.
+func entryUpdateFields(prop string) []*Field {
+	if prop != "adr" {
+		return []*Field{text("value", "Value", 1024), text("label", "Label", 40)}
 	}
-	r.Actions = []*Action{{Name: "update", Href: self + "/update", Prefill: true, Fields: fs}, {Name: "remove", Href: self + "/remove"}}
+	fs := []*Field{text("label", "Label", 40)}
+	for _, p := range adrParts {
+		fs = append(fs, text(p, adrLabel[p], 200))
+	}
+	return fs
+}
+
+// addNoteFields are add-entry's, and the id of the reply a note came from (12 §7).
+func addNoteFields() []*Field {
+	return append(addEntryFields(), text("from", "From reply", 64))
+}
+
+// noteRes is a note on a connection (12 §7). A forwarded connection's notes show no actions.
+func (a *App) noteRes(c *Conn, n *Note) *Res {
+	self := a.ownerURL(c.Account) + "/connections/" + c.ID + "/notes/" + n.ID
+	e := n.entry()
+	r := &Res{Type: "owner-note", Title: e.optionLabel()}
+	r.Members.Put("id", n.ID)
+	r.Members.Put("property", n.Property)
+	r.Members.Put("value", e.jsonValue())
+	r.Members.Add("label", n.Label)
+	r.Members.Add("from", n.From)
+	r.Members.Put("at", rfc(n.At))
+	r.Links = []Link{{"self", self, ""}}
+	if c.Forward == "" {
+		r.Actions = []*Action{{Name: "update", Href: self + "/update", Prefill: true, Fields: entryUpdateFields(n.Property)},
+			{Name: "remove", Href: self + "/remove"}}
+	}
 	return r
 }
 
@@ -265,11 +293,18 @@ func (a *App) connRes(c *Conn, entries []*Entry, views []*View) *Res {
 		}
 		policyMembers(&r.Members, a.policyOf(c))
 	}
+	if len(c.Notes) > 0 {
+		notes := []*Res{}
+		for _, n := range c.Notes {
+			notes = append(notes, a.noteRes(c, n))
+		}
+		r.Members.Put("notes", notes)
+	}
 	r.Links = a.connLinks(c)
 	if !c.OneSided {
 		r.Links = append(r.Links, Link{"messages", self + "/messages", "Messages"})
 	}
-	rename :=&Action{Name: "rename", Href: self + "/rename", Prefill: true, Fields: []*Field{text("petname", "Your name for them", 80)}}
+	rename := &Action{Name: "rename", Href: self + "/rename", Prefill: true, Fields: []*Field{text("petname", "Your name for them", 80)}}
 	if c.Forward != "" {
 		r.Actions = []*Action{rename, {Name: "remove", Href: self + "/remove"}}
 		return r
@@ -286,7 +321,7 @@ func (a *App) connRes(c *Conn, entries []*Entry, views []*View) *Res {
 	if !c.ended() && !c.OneSided {
 		r.Actions = append(r.Actions, &Action{Name: "policy", Href: self + "/policy", Prefill: true, Fields: policyFields(true)})
 	}
-	r.Actions = append(r.Actions, rename)
+	r.Actions = append(r.Actions, rename, &Action{Name: "add-note", Href: self + "/add-note", Fields: addNoteFields()})
 	if !c.ended() && !c.OneSided {
 		r.Actions = append(r.Actions, &Action{Name: "refresh", Href: self + "/refresh"})
 	}

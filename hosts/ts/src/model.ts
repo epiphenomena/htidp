@@ -121,20 +121,33 @@ export function ownerRes(base: string, a: AccountRow): Res {
 
 // ---- card and entries ----
 
-export function entryRes(base: string, r: EntryRow): Res {
-  const e = toEntry(r);
-  const self = U.entry(base, r.id);
+/** The update fields of an entry or a note (12 §4, §7), filled in with what it holds. */
+export function entryFields(property: string, value: string | Record<string, string>, label: string | null | undefined): Fields {
   let fields: Fields;
-  if (r.property === "adr") {
-    const v = e.value as Record<string, string>;
-    fields = { label: { type: "text", max: 40, prefill: r.label ?? "" } };
+  if (property === "adr") {
+    const v = value as Record<string, string>;
+    fields = { label: { type: "text", max: 40, prefill: label ?? "" } };
     for (const p of ADR_PARTS) fields[p] = { ...ADR_FIELDS[p], prefill: v[p] ?? "" };
   } else {
     fields = {
-      value: { type: "text", max: 1024, prefill: e.value as string, textarea: r.property === "note" },
-      label: { type: "text", max: 40, prefill: r.label ?? "" },
+      value: { type: "text", max: 1024, prefill: value as string, textarea: property === "note" },
+      label: { type: "text", max: 40, prefill: label ?? "" },
     };
   }
+  return fields;
+}
+
+export const ADD_ENTRY_FIELDS: Fields = {
+  property: { type: "text", required: true, max: 64 },
+  value: { type: "text", max: 1024 },
+  label: { type: "text", max: 40 },
+  ...ADR_FIELDS,
+};
+
+export function entryRes(base: string, r: EntryRow): Res {
+  const e = toEntry(r);
+  const self = U.entry(base, r.id);
+  const fields = entryFields(r.property, e.value as string | Record<string, string>, r.label);
   return new Res(
     "owner-entry",
     { id: r.id, property: r.property, value: e.value, label: r.label ?? undefined },
@@ -151,15 +164,7 @@ export function cardRes(base: string, entries: EntryRow[]): Res {
     { entries: entries.map((e) => entryRes(base, e)) },
     { self: c, owner: U.owner(base) },
     {
-      "add-entry": {
-        href: `${c}/add-entry`,
-        fields: {
-          property: { type: "text", required: true, max: 64 },
-          value: { type: "text", max: 1024 },
-          label: { type: "text", max: 40 },
-          ...ADR_FIELDS,
-        },
-      },
+      "add-entry": { href: `${c}/add-entry`, fields: ADD_ENTRY_FIELDS },
     },
     "Card",
   );
@@ -401,12 +406,61 @@ export function connActions(c: ConnRow): Set<string> {
   if (live) s.add("share");
   if (c.state !== "ended" && !c.one_sided) s.add("policy");
   s.add("rename");
+  s.add("add-note"); // in every state but forwarded (decision 244)
   if (c.state !== "ended" && !c.one_sided) s.add("refresh");
   if (c.state !== "ended" && holdsKeys(c)) s.add("verify");
   if (live) s.add("end");
   if (c.state === "ended") s.add("remove");
   if (live) s.add("forward");
   return s;
+}
+
+// ---- notes (12 §7): the owner's own, never on the side ----
+
+/** A note as stored and exported, its members in this order. `at` is RFC 3339, UTC. */
+export interface Note {
+  id: string;
+  property: string;
+  value: string | Record<string, string>;
+  label?: string;
+  from?: string;
+  at: string;
+}
+
+export const MAX_NOTES = 100;
+/** A message id, as a note's `from` names it (30 §3). */
+export const MESSAGE_ID = /^[A-Za-z0-9_-]{22,64}$/;
+
+export const ADD_NOTE_FIELDS: Fields = { ...ADD_ENTRY_FIELDS, from: { type: "text", max: 64 } };
+
+export const notesOf = (c: ConnRow): Note[] => (c.notes ? (JSON.parse(c.notes) as Note[]) : []);
+
+/** The members in their order: id, property, value, label, from, at. */
+export function tidyNote(n: Note): Note {
+  const out: Partial<Note> = { id: n.id, property: n.property, value: n.value };
+  if (n.label) out.label = n.label;
+  if (n.from) out.from = n.from;
+  out.at = n.at;
+  return out as Note;
+}
+
+export const noteUrl = (base: string, c: ConnRow, id: string) => `${U.conn(base, c.id)}/notes/${id}`;
+
+export function noteRes(base: string, c: ConnRow, n: Note): Res {
+  const self = noteUrl(base, c, n.id);
+  const actions: Res["actions"] = c.forwarded
+    ? {}
+    : {
+        update: { href: `${self}/update`, fields: entryFields(n.property, n.value, n.label) },
+        remove: { href: `${self}/remove`, fields: {} },
+      };
+  return new Res(
+    "owner-note",
+    { id: n.id, property: n.property, value: n.value, label: n.label, from: n.from, at: n.at },
+    { self },
+    actions,
+    n.label ? `${n.property} (${n.label})` : n.property,
+  );
 }
 
 /** What the owner's connection shows of level 2, worked out ahead (keyed.ts, connLevel2). */
@@ -422,6 +476,7 @@ export function connRes(base: string, c: ConnRow, entries: EntryRow[], views: Vi
   const self = U.conn(base, c.id);
   const was = list(c.was);
   const shown = connActions(c);
+  const notes = notesOf(c);
   const t = theirs(c, false);
   if (l2) t.keys = l2.keys;
   if (l2?.vouches) t.vouches = l2.vouches;
@@ -438,6 +493,7 @@ export function connRes(base: string, c: ConnRow, entries: EntryRow[], views: Vi
     },
     policy: { href: `${self}/policy`, fields: policyFieldsFor(policy, true) },
     rename: { href: `${self}/rename`, fields: { petname: { type: "text", max: 80, prefill: c.petname ?? "" } } },
+    "add-note": { href: `${self}/add-note`, fields: ADD_NOTE_FIELDS },
     refresh: { href: `${self}/refresh`, fields: {} },
     verify: { href: `${self}/verify`, fields: l2?.verify ?? {} },
     end: { href: `${self}/end`, fields: {} },
@@ -465,6 +521,7 @@ export function connRes(base: string, c: ConnRow, entries: EntryRow[], views: Vi
       ...(c.one_sided
         ? {}
         : { policy: c.policy ? "own" : "view", "may-send": policy["may-send"], kinds: policy.kinds, urgency: policy.urgency }),
+      notes: notes.length ? notes.map((n) => noteRes(base, c, n)) : undefined,
     },
     connLinksFull(base, c),
     actions,

@@ -567,31 +567,92 @@ export function replyLines(properties) {
   return h("ul", { class: "reply-lines" }, out);
 }
 
-// -- notes kept on this device from replies (41 section 5: MAY keep them with the contact)
+// -- notes from replies, kept with the contact at the owner's host (41 section 5, 12 section 7)
 
-const notesKey = (acct, conn) => `htidp.notes.${acct}.${conn}`;
+const MESSAGE_ID = /^[A-Za-z0-9_-]{22,64}$/;
+const sameNote = (n, p, text) => n.property === p && entryText(n) === text;
 
-export function notesOf(acct, conn) {
-  try { return JSON.parse(localStorage.getItem(notesKey(acct, conn)) || "[]"); } catch { return []; }
+// The add-note body for one value of a reply.
+export function noteBody(p, r, from) {
+  const body = { property: p };
+  if (p === "adr" && r.adr && Object.keys(r.adr).length) Object.assign(body, r.adr);
+  else body.value = r.text;
+  if (r.label) body.label = r.label.slice(0, 40);
+  if (typeof from === "string" && MESSAGE_ID.test(from)) body.from = from;
+  return body;
 }
 
-export function addNotes(acct, conn, properties) {
-  const have = notesOf(acct, conn);
+// Post each value not already a note. Answers how many were added.
+export async function addNotes(host, connUrl, properties, from) {
+  const conn = await host.get(connUrl);
+  const add = conn.actions?.["add-note"];
+  if (!add) throw new HostError(409, { detail: "Notes cannot be added to this contact." });
+  const have = conn.notes || [];
+  let added = 0;
   for (const [p, vs] of Object.entries(properties || {})) {
     for (const v of vs) {
       const r = readValue(p, v);
-      if (!r.text || have.some((n) => n.property === p && n.text === r.text)) continue;
-      have.push({ property: p, text: r.text, label: r.label || "", at: new Date().toISOString() });
+      if (!r.text || have.some((n) => sameNote(n, p, r.text))) continue;
+      await host.act(add, noteBody(p, r, from));
+      have.push({ property: p, value: r.adr && p === "adr" ? r.adr : r.text });
+      added++;
     }
   }
-  try { localStorage.setItem(notesKey(acct, conn), JSON.stringify(have)); } catch { toast("Not saved: storage is full", "error"); return false; }
-  return true;
+  await host.get(connUrl);
+  return added;
 }
 
-export function dropNote(acct, conn, i) {
-  const have = notesOf(acct, conn);
-  have.splice(i, 1);
-  try { localStorage.setItem(notesKey(acct, conn), JSON.stringify(have)); } catch { /* full */ }
+// Decision 246: notes an older version kept in this browser go to the host once, then the key goes.
+const OLD_NOTES = (acct) => `htidp.notes.${acct}.`;
+
+export async function moveOldNotes(host) {
+  const prefix = OLD_NOTES(host.acct.id);
+  const keys = [];
+  try {
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      if (k && k.startsWith(prefix)) keys.push(k);
+    }
+  } catch { return 0; }
+  if (!keys.length) return 0;
+  const owner = await host.get(host.ownerUrl);
+  const list = await host.get(owner.links.connections.href);
+  let moved = 0;
+  for (const key of keys) {
+    const item = (list.connections || []).find((c) => c.id === key.slice(prefix.length));
+    if (!item) { localStorage.removeItem(key); continue; }
+    let left;
+    try { left = JSON.parse(localStorage.getItem(key) || "[]"); } catch { left = []; }
+    if (!Array.isArray(left)) left = [];
+    let conn;
+    try { conn = await host.get(item.links.self.href); } catch (e) {
+      if (e.status === 404) localStorage.removeItem(key);
+      continue;
+    }
+    const add = conn.actions?.["add-note"];
+    if (!add) continue; // forwarded: the notes wait here rather than be lost
+    const have = conn.notes || [];
+    while (left.length) {
+      const n = left[0] || {};
+      const text = String(n.text ?? "");
+      if (text && typeof n.property === "string" && !have.some((x) => sameNote(x, n.property, text))) {
+        const body = n.property === "adr" ? { property: "adr", "street-address": text } : { property: n.property, value: text };
+        if (n.label) body.label = String(n.label).slice(0, 40);
+        try {
+          await host.act(add, body);
+          moved++;
+        } catch (e) {
+          if (e.status === 0 || e.status >= 500 || e.status === 401) break; // try again next start
+          // any other refusal (a value the host will not take, or the limit) drops that note
+        }
+      }
+      left.shift();
+      if (left.length) localStorage.setItem(key, JSON.stringify(left));
+    }
+    if (!left.length) localStorage.removeItem(key);
+    if (moved) await host.get(item.links.self.href).catch(() => null);
+  }
+  return moved;
 }
 
 // -- the screen
@@ -779,20 +840,23 @@ function stripItem(c, it) {
     }
   } else if (it.kind === "reply") {
     li.append(h("p", { class: "asks" }, icon("card"), it.dir === "in" ? `From ${c.name}` : "Sent"), replyLines(it.properties));
-    if (it.dir === "in") li.append(keepButton(c.host.acct.id, c.connId, it.properties));
+    if (it.dir === "in") li.append(keepButton(c.host, c.conn.links.self.href, it.properties, it.id));
   } else if (it.kind === "refused") {
     li.append(h("p", { class: "gone" }, icon("warn"), "Could not read what came"));
   }
   return li;
 }
 
-export function keepButton(acct, conn, properties) {
+export function keepButton(host, connUrl, properties, from) {
   const b = h("button", { type: "button", class: "btn", "data-add-to-contact": "" }, icon("plus"), "Add to contact");
-  b.addEventListener("click", () => {
-    if (addNotes(acct, conn, properties)) {
+  b.addEventListener("click", busy(b, async () => {
+    try {
+      await addNotes(host, connUrl, properties, from);
       b.replaceWith(h("span", { class: "kept" }, icon("check"), "Added"));
+    } catch (e) {
+      toast(e.message, "error");
     }
-  });
+  }));
   return b;
 }
 

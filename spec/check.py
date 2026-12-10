@@ -94,7 +94,7 @@ LISTS_MAYBE = {
     "owner": {"digest-times"},
     "owner-view": {"kinds"},
     "owner-message": {"fields"},
-    "owner-connection": {"was", "kinds"},
+    "owner-connection": {"was", "kinds", "notes"},
     "owner-connection-summary": {"was"},
     "problem": {"errors"},
 }

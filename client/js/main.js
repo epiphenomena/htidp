@@ -17,7 +17,7 @@ import messages from "./screens/messages.js";
 import conversation from "./screens/conversation.js";
 import requests from "./screens/requests.js";
 import { watchEvents } from "./events.js";
-import { initCalls, scanCall } from "./calls.js";
+import { initCalls, scanCall, moveOldNotes } from "./calls.js";
 
 const POLL_MS = 15000;
 
@@ -205,6 +205,12 @@ window.addEventListener("unhandledrejection", (e) => {
 
 host = hostFor(currentAccount());
 initCalls(ctx);
+// Decision 246: notes an older version kept in this browser move to each account's host.
+(async () => {
+  let moved = 0;
+  for (const acct of accounts()) moved += await moveOldNotes(hostFor(acct)).catch(() => 0);
+  if (moved && !busy()) draw({ keepScroll: true });
+})();
 if (!accounts().length && !location.hash.startsWith("#/signin")) location.replace("#/signin");
 draw();
 

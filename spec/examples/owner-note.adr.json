@@ -1,0 +1,33 @@
+{
+  "type": "owner-note",
+  "id": "n2",
+  "property": "adr",
+  "value": {
+    "street-address": "4 Elm Street",
+    "locality": "Springfield",
+    "region": "IL"
+  },
+  "label": "new flat",
+  "from": "Rk3vT9qLm2Wx8Zc4Np6Hd1",
+  "at": "2026-12-01T16:20:06Z",
+  "links": {
+    "self": { "href": "https://a.example/me/connections/k1/notes/n2" }
+  },
+  "actions": {
+    "update": {
+      "href": "https://a.example/me/connections/k1/notes/n2/update",
+      "fields": {
+        "label": { "type": "text", "max": 40 },
+        "street-address": { "type": "text", "max": 200 },
+        "locality": { "type": "text", "max": 200 },
+        "region": { "type": "text", "max": 200 },
+        "postal-code": { "type": "text", "max": 200 },
+        "country-name": { "type": "text", "max": 200 }
+      }
+    },
+    "remove": {
+      "href": "https://a.example/me/connections/k1/notes/n2/remove",
+      "fields": {}
+    }
+  }
+}

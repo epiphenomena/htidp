@@ -1,0 +1,20 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "owner-connection_add-note",
+  "description": "Request body of the add-note action of a connection (12 §7): the fields of add-entry, and from.",
+  "type": "object",
+  "required": ["property"],
+  "properties": {
+    "property": { "type": "string", "pattern": "^[a-z][a-z0-9-]{0,63}$" },
+    "value": { "type": "string", "maxLength": 1024 },
+    "label": { "type": "string", "maxLength": 40 },
+    "street-address": { "type": "string", "maxLength": 200 },
+    "locality": { "type": "string", "maxLength": 200 },
+    "region": { "type": "string", "maxLength": 200 },
+    "postal-code": { "type": "string", "maxLength": 200 },
+    "country-name": { "type": "string", "maxLength": 200 },
+    "from": { "$ref": "message.json#/$defs/id" }
+  },
+  "if": { "properties": { "property": { "const": "adr" } } },
+  "else": { "required": ["value"], "properties": { "value": { "minLength": 1 } } }
+}

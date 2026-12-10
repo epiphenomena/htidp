@@ -138,6 +138,7 @@ const CAPTIONS: Record<string, string> = {
   "root-kid": "Root",
   chain: "Chain",
   "safety-number": "Safety number",
+  from: "From reply",
 };
 
 function caption(name: string): string {
@@ -317,6 +318,7 @@ function fieldHtml(name: string, f: Field): Safe {
 
 const BUTTONS: Record<string, string> = {
   "add-entry": "Add",
+  "add-note": "Add a note",
   update: "Save",
   remove: "Remove",
   create: "Create",

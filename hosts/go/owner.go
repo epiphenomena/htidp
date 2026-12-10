@@ -170,6 +170,65 @@ func valueRule(prop, v string) string {
 	return ""
 }
 
+// readNewEntry reads the fields of add-entry (12 §4), as add-note reads them too (12 §7). A bad
+// field is recorded in f.
+func readNewEntry(f *Fields) *Entry {
+	prop, _ := f.Text("property", 64, true)
+	if prop != "" && !propName.MatchString(prop) {
+		f.fail("property", "Lower-case letters, digits and hyphens, starting with a letter.")
+	}
+	e := &Entry{Property: prop, Adr: map[string]string{}}
+	e.Label, _ = f.Text("label", 40, false)
+	if prop == "adr" {
+		for _, p := range adrParts {
+			if v, _ := f.Text(p, 200, false); v != "" {
+				e.Adr[p] = v
+			}
+		}
+		if adrLine(e.Adr) == "" && len(f.Errs()) == 0 {
+			f.fail("street-address", "An address needs at least one part.")
+		}
+	} else {
+		e.Value, _ = f.Text("value", 1024, false)
+		if prop != "" && e.Value == "" && !f.has("value") {
+			f.fail("value", "Required.")
+		} else if d := valueRule(prop, e.Value); prop != "" && e.Value != "" && d != "" {
+			f.fail("value", d)
+		}
+	}
+	return e
+}
+
+// changeEntry applies the fields of update on an entry or a note (12 §4, §7) to e: a field left
+// out stays, an empty address part goes, an empty label goes. A bad field is recorded in f.
+func changeEntry(f *Fields, e *Entry) {
+	if l, present := f.Text("label", 40, false); present && !f.has("label") {
+		e.Label = l
+	}
+	if e.Property == "adr" {
+		for _, p := range adrParts {
+			if v, present := f.Text(p, 200, false); present && !f.has(p) {
+				if v == "" {
+					delete(e.Adr, p)
+				} else {
+					e.Adr[p] = v
+				}
+			}
+		}
+		if adrLine(e.Adr) == "" && len(f.Errs()) == 0 {
+			f.fail("street-address", "An address needs at least one part.")
+		}
+	} else if v, present := f.Text("value", 1024, false); present && !f.has("value") {
+		if v == "" {
+			f.fail("value", "Required. To drop an entry, remove it.")
+		} else if d := valueRule(e.Property, v); d != "" {
+			f.fail("value", d)
+		} else {
+			e.Value = v
+		}
+	}
+}
+
 func (a *App) cardPath(q *Q, rest []string) {
 	acct := q.acct.Name
 	if len(rest) == 0 {
@@ -186,27 +245,7 @@ func (a *App) cardPath(q *Q, rest []string) {
 		if !ok {
 			return
 		}
-		prop, _ := f.Text("property", 64, true)
-		if prop != "" && !propName.MatchString(prop) {
-			f.fail("property", "Lower-case letters, digits and hyphens, starting with a letter.")
-		}
-		e := &Entry{Property: prop, Adr: map[string]string{}}
-		e.Label, _ = f.Text("label", 40, false)
-		if prop == "adr" {
-			for _, p := range adrParts {
-				e.Adr[p], _ = f.Text(p, 200, false)
-			}
-			if adrLine(e.Adr) == "" && len(f.Errs()) == 0 {
-				f.fail("street-address", "An address needs at least one part.")
-			}
-		} else {
-			e.Value, _ = f.Text("value", 1024, false)
-			if prop != "" && e.Value == "" && !f.has("value") {
-				f.fail("value", "Required.")
-			} else if d := valueRule(prop, e.Value); prop != "" && e.Value != "" && d != "" {
-				f.fail("value", d)
-			}
-		}
+		e := readNewEntry(f)
 		if errs := f.Errs(); len(errs) > 0 {
 			q.invalid(errs)
 			return
@@ -236,31 +275,7 @@ func (a *App) cardPath(q *Q, rest []string) {
 		if !ok {
 			return
 		}
-		if l, present := f.Text("label", 40, false); present && !f.has("label") {
-			e.Label = l
-		}
-		if e.Property == "adr" {
-			for _, p := range adrParts {
-				if v, present := f.Text(p, 200, false); present && !f.has(p) {
-					if v == "" {
-						delete(e.Adr, p)
-					} else {
-						e.Adr[p] = v
-					}
-				}
-			}
-			if adrLine(e.Adr) == "" && len(f.Errs()) == 0 {
-				f.fail("street-address", "An address needs at least one part.")
-			}
-		} else if v, present := f.Text("value", 1024, false); present && !f.has("value") {
-			if v == "" {
-				f.fail("value", "Required. To drop an entry, remove it.")
-			} else if d := valueRule(e.Property, v); d != "" {
-				f.fail("value", d)
-			} else {
-				e.Value = v
-			}
-		}
+		changeEntry(f, e)
 		if errs := f.Errs(); len(errs) > 0 {
 			q.invalid(errs)
 			return
@@ -533,6 +548,10 @@ func (a *App) connsPath(q *Q, rest []string) {
 		a.messagesPath(q, c, rest[2:])
 		return
 	}
+	if c != nil && len(rest) >= 3 && rest[1] == "notes" {
+		a.notePath(q, c, rest[2:])
+		return
+	}
 	if c == nil || len(rest) > 2 {
 		q.problem(404, "No such connection.")
 		return
@@ -545,7 +564,7 @@ func (a *App) connsPath(q *Q, rest []string) {
 	}
 	action := rest[1]
 	switch action {
-	case "approve", "share", "rename", "end", "remove", "forward", "verify", "policy":
+	case "approve", "share", "rename", "add-note", "end", "remove", "forward", "verify", "policy":
 	default:
 		q.problem(404, "No such resource.")
 		return
@@ -555,6 +574,10 @@ func (a *App) connsPath(q *Q, rest []string) {
 	}
 	if action == "verify" {
 		a.verifyConn(q, c)
+		return
+	}
+	if action == "add-note" {
+		a.addNote(q, c)
 		return
 	}
 	noFields := action == "approve" || action == "end" || action == "remove"
@@ -727,6 +750,17 @@ func (a *App) exportDump(acct *Account) Obj {
 		if keys != nil {
 			o.Put("verified", verifiedOf(c))
 		}
+		if len(c.Notes) > 0 {
+			notes := []Obj{}
+			for _, n := range c.Notes {
+				no := Obj{{"id", n.ID}, {"property", n.Property}, {"value", n.entry().jsonValue()}}
+				no.Add("label", n.Label)
+				no.Add("from", n.From)
+				no.Put("at", rfc(n.At))
+				notes = append(notes, no)
+			}
+			o.Put("notes", notes)
+		}
 		conns = append(conns, o)
 	}
 	d.Put("connections", conns)
@@ -839,6 +873,11 @@ func (a *App) importDump(q *Q) {
 		c.Except = mapList(c.Except)
 		c.Secret = secret()
 		c.Checked = true
+		for _, n := range c.Notes {
+			if !a.st.claimID(acct, n.ID) {
+				n.ID = a.st.newID(acct)
+			}
+		}
 		a.st.putConn(c)
 		c.Shown = a.sideShown(c)
 		a.st.putConn(c)
@@ -1036,6 +1075,13 @@ func parseDump(v any, dev bool) (*dump, string) {
 				c.PeerKeys = &PeerKeys{JWS: str(held, "jws"), Conflict: str(held, "conflict"), Offered: str(held, "offered")}
 				c.Verified = verified
 			}
+		}
+		if raw, present := o["notes"]; present {
+			notes, why := parseNotes(raw, "connection "+c.ID)
+			if why != "" {
+				return nil, why
+			}
+			c.Notes = notes
 		}
 		d.conns = append(d.conns, c)
 	}

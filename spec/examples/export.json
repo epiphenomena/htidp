@@ -41,7 +41,24 @@
       "theirs": {
         "name": "Bob",
         "note": "Bob from the bike swap."
-      }
+      },
+      "notes": [
+        {
+          "id": "n1",
+          "property": "email",
+          "value": "bob@home.example",
+          "from": "Rk3vT9qLm2Wx8Zc4Np6Hd1",
+          "at": "2026-12-01T16:20:05Z"
+        },
+        {
+          "id": "n2",
+          "property": "adr",
+          "value": { "street-address": "4 Elm Street", "locality": "Springfield", "region": "IL" },
+          "label": "new flat",
+          "from": "Rk3vT9qLm2Wx8Zc4Np6Hd1",
+          "at": "2026-12-01T16:20:06Z"
+        }
+      ]
     },
     {
       "id": "k2",

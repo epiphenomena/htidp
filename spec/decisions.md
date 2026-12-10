@@ -1033,6 +1033,7 @@ Decided while writing:
      "Add to contact" writes them to local storage under the account and connection; the contact
      screen shows them under "Notes" with Remove. *Why:* the peer's card at the host is theirs to
      change, and the brief says local notes. A second device does not see them. (41 §5)
+     *Superseded by 239.*
 230. **"Send my details" answers a request; there is no unasked send.** On the channel the button
      sits on a received request. "Ask for address" asks for `adr` only; other properties are asked
      through the inbox's "Ask for card details". *Why:* `reply` must name a request it answers
@@ -1098,6 +1099,45 @@ Decided while writing:
      list without Cloudflare's relay for 12 hours (222). A unit test of the Workers host found it;
      the three hosts now agree. An error is not passed to the owner: the call can still connect on
      one network, and a `502` would stop the client from trying. (40 §9)
+
+### 2026-12-09 Step 16c: notes kept by the owner's host
+
+239. **Notes on a contact live at the owner's host, as `notes` on the owner connection. This
+     supersedes 229.** *Why:* a note kept in one browser is lost to the owner's other devices
+     and to a move; the host already holds everything else the owner keeps about the other
+     person, such as `petname`. (12 §7, 41 §5)
+240. **A note is a nested resource, `owner-note`, shaped as a card entry: `property`, `value`
+     (an object of parts for `adr`), `label?`, plus `from?` and `at`. Its checks and limits are an
+     entry's. `from` is checked for the form of a message id only.** *Why:* the values come from
+     a reply's card fields, which are entries' (11); a reply that came over the data channel
+     never reached the host, so there is nothing to look it up in. The host sets `at`; ids are
+     never reused (00 §13). (12 §7)
+241. **`notes` is absent while there are none, as `was` is.** *Why:* every connection that
+     exists has none, and the examples and pages of all of them stay as they were. (12 §7)
+242. **Notes are the owner's alone. Adding, changing or removing one changes no side, no `ETag` of
+     a side, and posts no `changed`. The connection summary does not carry them.** *Why:* they
+     are what I think of you; a peer that could read them, or see that they changed, would learn
+     it. (12 §7)
+243. **At most 100 notes on a connection; the 101st is `409`, as a ninth vouch is, and a bad field
+     is `422` before that. The host keeps a note that repeats one it holds.** *Why:* the bound keeps the page and the export small; a
+     second reply with the same value is the client's to skip, as 41 §5 lets a person change
+     their mind. (12 §7)
+244. **`add-note` is shown unless the connection has been forwarded, so an ended connection takes
+     notes, as it takes `rename`. On a forwarded connection notes show no actions and a post
+     answers `409`.** *Why:* a forwarded connection is read only except for its name and its
+     removal (12 §8); an ended one is still someone I knew. (12 §7)
+245. **Export carries each connection's notes, with their ids, `from` and `at`; import checks them
+     as `add-note` does and keeps them. This amends 172.** *Why:* a move should not lose what the
+     owner wrote down; 172 left out what the keys or the peer would rebuild, and notes are
+     neither. (12 §8)
+246. **On start the client posts any notes left under the old local-storage key to the host, one
+     at a time, and removes the key once all have gone. A failure leaves the rest for the next
+     start (no answer, `401` or a `5xx`). Any other refusal (`422`, or `409` at the limit) drops
+     that one note. A connection the host no longer has (`404`) drops its key; a forwarded one,
+     which shows no `add-note`, keeps its key. An old `adr` note, kept
+     as one line of text, becomes an address with that line as `street-address`. Each note's
+     `at` is the host's, not the old one.** *Why:* the brief says once and then removed; the
+     old store kept only a flattened address and its own time. (41 §5)
 
 ## Where the brief was changed, and why
 
@@ -1309,7 +1349,10 @@ Step 13 (`bearings/steps/13-spec-calls.md`) is changed in four places:
   nothing until its 60 seconds run out (226).
 - Without trickle ICE the caller waits up to 3 seconds for candidates before the offer goes; on a
   network with many interfaces a candidate gathered later is lost.
-- Notes kept from replies live in one browser (229).
+- A note's `from` is checked for its form only; nothing ties it to a reply the host saw (240).
+  A note moved from the old local store has the host's `at`, not the time it was first kept, and
+  an old address comes back as one line of `street-address` (246).
 - A file over the channel is held whole in memory on both sides before it is shown, up to
   `MAX_CHANNEL_FILE`.
-- Export carries no messages, policies, requests or push subscriptions. (172)
+- Export carries no messages, policies, requests or push subscriptions. (172) It does carry
+  notes (245).

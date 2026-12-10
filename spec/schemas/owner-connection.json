@@ -39,6 +39,10 @@
     "may-send": { "type": "boolean" },
     "kinds": { "$ref": "message.json#/$defs/kinds" },
     "urgency": { "$ref": "message.json#/$defs/urgency" },
+    "notes": {
+      "description": "12 §7: the owner's notes on them, in the order added; absent while there are none.",
+      "type": "array", "minItems": 1, "maxItems": 100, "items": { "$ref": "owner-note.json" }
+    },
     "links": { "allOf": [{ "$ref": "links.json" }, { "required": ["self"] }] },
     "actions": { "$ref": "actions.json" }
   },

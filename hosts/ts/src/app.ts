@@ -35,7 +35,13 @@ import {
   sideUrl,
   viewRes,
   viewsRes,
+  MAX_NOTES,
+  MESSAGE_ID,
+  noteRes,
+  notesOf,
+  tidyNote,
 } from "./model.ts";
+import type { Note } from "./model.ts";
 import type { NetCtx } from "./net.ts";
 import { fetchable, jsonOf, maxAgeOf, rule1, safeFetch } from "./net.ts";
 import { iceServersRes } from "./relay.ts";
@@ -82,6 +88,57 @@ function valueError(property: string, v: string): string | null {
       return /^\d{4}-\d{2}-\d{2}$/.test(v) || /^--\d{2}-\d{2}$/.test(v) ? null : "must be YYYY-MM-DD or --MM-DD";
   }
   return null;
+}
+
+type Value = string | Record<string, string>;
+
+/** The value add-entry or add-note was given (12 §4, §7), with the 422 rules of add-entry. */
+function newValue(v: Record<string, unknown>): Value {
+  const property = v.property as string;
+  const errors: { field: string; detail: string }[] = [];
+  if (!PROPERTY.test(property)) errors.push({ field: "property", detail: "must be lower-case letters, digits and hyphens, starting with a letter" });
+  let value: Value = "";
+  if (property === "adr") {
+    const parts: Record<string, string> = {};
+    for (const p of ADR_PARTS) if (v[p]) parts[p] = v[p] as string;
+    if (!Object.keys(parts).length) errors.push({ field: "street-address", detail: "an address needs at least one part" });
+    value = parts;
+  } else {
+    const s = (v.value as string | undefined) ?? "";
+    if (!s) errors.push({ field: "value", detail: "required" });
+    else {
+      const why = valueError(property, s);
+      if (why) errors.push({ field: "value", detail: why });
+    }
+    value = s;
+  }
+  if (errors.length) throw bad(errors);
+  return value;
+}
+
+/** The value and label after update on an entry or a note: a field left out stays, an empty
+ *  address part goes, an empty value is 422 (12 §4). */
+function changedValue(property: string, old: Value, oldLabel: string | null, v: Record<string, unknown>): [Value, string | null] {
+  let value = old;
+  let label = oldLabel;
+  if ("label" in v) label = (v.label as string) || null;
+  if (property === "adr") {
+    const parts = { ...(value as Record<string, string>) };
+    for (const p of ADR_PARTS) {
+      if (!(p in v)) continue;
+      if (v[p]) parts[p] = v[p] as string;
+      else delete parts[p];
+    }
+    if (!Object.keys(parts).length) throw bad([{ field: "street-address", detail: "an address needs at least one part" }]);
+    value = Object.fromEntries(ADR_PARTS.filter((p) => p in parts).map((p) => [p, parts[p]]));
+  } else if ("value" in v) {
+    const s = v.value as string;
+    if (!s) throw bad([{ field: "value", detail: "must not be empty; remove it instead" }]);
+    const why = valueError(property, s);
+    if (why) throw bad([{ field: "value", detail: why }]);
+    value = s;
+  }
+  return [value, label];
 }
 
 function cookieOf(req: Request): string | null {
@@ -387,7 +444,8 @@ export class App implements H {
       if (!k) return this.notFound(req);
       if (s.length === 2) return need("GET") ?? this.showConn(req, acct, k);
       if (c === "messages") return this.messagesArea(req, acct, k, s.slice(3), need);
-      const acts = ["approve", "share", "policy", "rename", "refresh", "verify", "end", "remove", "forward"];
+      if (c === "notes" && s.length >= 4) return this.notesArea(req, acct, k, s.slice(3), need);
+      const acts = ["approve", "share", "policy", "rename", "add-note", "refresh", "verify", "end", "remove", "forward"];
       if (s.length === 3 && acts.includes(c)) return need("POST") ?? this.connAction(req, acct, k, c);
       return this.notFound(req);
     }
@@ -614,24 +672,7 @@ export class App implements H {
     const body = await readBody(req);
     const v = check(body, cardRes(this.ob, []).actions["add-entry"].fields);
     const property = v.property as string;
-    const errors: { field: string; detail: string }[] = [];
-    if (!PROPERTY.test(property)) errors.push({ field: "property", detail: "must be lower-case letters, digits and hyphens, starting with a letter" });
-    let value: string | Record<string, string> = "";
-    if (property === "adr") {
-      const parts: Record<string, string> = {};
-      for (const p of ADR_PARTS) if (v[p]) parts[p] = v[p] as string;
-      if (!Object.keys(parts).length) errors.push({ field: "street-address", detail: "an address needs at least one part" });
-      value = parts;
-    } else {
-      const s = (v.value as string | undefined) ?? "";
-      if (!s) errors.push({ field: "value", detail: "required" });
-      else {
-        const why = valueError(property, s);
-        if (why) errors.push({ field: "value", detail: why });
-      }
-      value = s;
-    }
-    if (errors.length) throw bad(errors);
+    const value = newValue(v);
     const id = newId("e");
     const label = (v.label as string | undefined) || null;
     await run(
@@ -667,25 +708,7 @@ export class App implements H {
     }
     const body = await readBody(req);
     const v = check(body, entryRes(this.ob, e).actions.update.fields);
-    let value = JSON.parse(e.value) as string | Record<string, string>;
-    let label = e.label;
-    if ("label" in v) label = (v.label as string) || null;
-    if (e.property === "adr") {
-      const parts = { ...(value as Record<string, string>) };
-      for (const p of ADR_PARTS) {
-        if (!(p in v)) continue;
-        if (v[p]) parts[p] = v[p] as string;
-        else delete parts[p];
-      }
-      if (!Object.keys(parts).length) throw bad([{ field: "street-address", detail: "an address needs at least one part" }]);
-      value = parts;
-    } else if ("value" in v) {
-      const s = v.value as string;
-      if (!s) throw bad([{ field: "value", detail: "must not be empty; remove the entry instead" }]);
-      const why = valueError(e.property, s);
-      if (why) throw bad([{ field: "value", detail: why }]);
-      value = s;
-    }
+    const [value, label] = changedValue(e.property, JSON.parse(e.value) as Value, e.label, v);
     await run(this.db, "update entries set value = ?, label = ? where id = ?", JSON.stringify(value), label, e.id);
     await notifyChanged(this, acct.name);
     const fresh = (await one<EntryRow>(this.db, "select * from entries where id = ?", e.id))!;
@@ -844,6 +867,19 @@ export class App implements H {
       case "rename":
         await run(this.db, "update connections set petname = ? where id = ?", (v.petname as string | undefined) || null, c.id);
         return answer();
+      case "add-note": {
+        // 12 §7: the owner's alone, so no changed is posted and the side does not change.
+        const notes = notesOf(c);
+        if (notes.length >= MAX_NOTES) throw new HttpError(409, `A connection holds at most ${MAX_NOTES} notes.`);
+        const value = newValue(v);
+        const from = (v.from as string | undefined) || undefined;
+        if (from && !MESSAGE_ID.test(from)) throw bad([{ field: "from", detail: "a message id: 22 to 64 characters of A-Z a-z 0-9 _ -" }]);
+        const note = tidyNote({ id: newId("n"), property: v.property as string, value, label: (v.label as string | undefined) || undefined, from, at: now() });
+        await this.saveNotes(c, [...notes, note]);
+        const r = noteRes(this.ob, c, note);
+        if (this.html(req)) return seeOther(self, "owner");
+        return represent(req, r, { kind: "owner", status: 201, location: r.links.self, ctx: ownerCtx(this.ob, entries) });
+      }
       case "refresh": {
         const out: Outcome = await fetchPeer(this, c, true);
         if (out === "failed") throw new HttpError(502, "Their side could not be fetched.");
@@ -869,6 +905,35 @@ export class App implements H {
       }
     }
     return this.notFound(req);
+  }
+
+  // notes (12 §7): the owner's alone; nothing here touches the side or tells the peer
+
+  async saveNotes(c: ConnRow, notes: Note[]): Promise<void> {
+    await run(this.db, "update connections set notes = ? where id = ?", notes.length ? JSON.stringify(notes) : null, c.id);
+  }
+
+  async notesArea(req: Request, acct: AccountRow, c: ConnRow, s: string[], need: (m: "GET" | "POST") => Response | null): Promise<Response> {
+    const notes = notesOf(c);
+    const n = notes.find((x) => x.id === s[0]);
+    if (!n || s.length > 2) return problem(req, 404, "No such note.", { kind: "owner" });
+    const r = noteRes(this.ob, c, n);
+    if (s.length === 1) return need("GET") ?? this.show(req, r, acct);
+    const act = s[1];
+    if (act !== "update" && act !== "remove") return this.notFound(req);
+    const no = need("POST");
+    if (no) return no;
+    const fields = noteRes(this.ob, { ...c, forwarded: null }, n).actions[act].fields;
+    const v = Object.keys(fields).length ? check(await readBody(req), fields) : {};
+    if (!(act in r.actions)) throw new HttpError(409, `This note does not take ${act} now.`);
+    if (act === "remove") {
+      await this.saveNotes(c, notes.filter((x) => x.id !== n.id));
+      return doneOr303(req, U.conn(this.ob, c.id), "owner");
+    }
+    const [value, label] = changedValue(n.property, n.value, n.label ?? null, v);
+    const fresh = tidyNote({ ...n, value, label: label ?? undefined });
+    await this.saveNotes(c, notes.map((x) => (x.id === n.id ? fresh : x)));
+    return this.changed(req, noteRes(this.ob, c, fresh), acct, U.conn(this.ob, c.id));
   }
 
   /** accept (12 §7): the handshake of 10 §3 as the invited side. */
@@ -996,6 +1061,8 @@ export class App implements H {
         if (keys) t.keys = keys;
         o.theirs = t;
         if (keys) o.verified = c.verified || "no";
+        const notes = notesOf(c);
+        if (notes.length) o.notes = notes; // decision 245
         return o;
       }),
     };
@@ -1056,8 +1123,8 @@ export class App implements H {
         this.db
           .prepare(
             `insert into connections (id, account, secret, listed, state, name, petname, view, also, except_ids, one_sided, created,
-               peer, was, checked, theirs_name, theirs_note, theirs_card, theirs_fetched, peer_keys, verified)
-             values (?, ?, ?, 1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?, ?, ?)`,
+               peer, was, checked, theirs_name, theirs_note, theirs_card, theirs_fetched, peer_keys, verified, notes)
+             values (?, ?, ?, 1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?, ?, ?, ?)`,
           )
           .bind(
             id,
@@ -1079,6 +1146,7 @@ export class App implements H {
             t.fetched ?? null,
             k.keys ? JSON.stringify(k.keys) : null,
             k.keys ? (k.verified ?? "no") : null,
+            k.notes.length ? JSON.stringify(k.notes) : null,
           ),
       );
       made.push({ id, secret, peer: k.oneSided ? null : (k.peer ?? null) });
@@ -1453,6 +1521,43 @@ interface DumpConn {
   theirs?: { name?: string; note?: string; card?: Card; fetched?: number };
   keys?: { jws: string; conflict?: string; offered?: string };
   verified?: string;
+  notes: Note[];
+}
+
+/** 12 §8: a connection's notes in a dump, each checked as add-note does. Returns them with only
+ *  their own members, in order, or a reason they fail. */
+function dumpNotes(notes: unknown, where: string): Note[] | string {
+  if (notes === undefined) return [];
+  if (!Array.isArray(notes) || notes.length > MAX_NOTES) return `${where}: notes is a list of at most ${MAX_NOTES}`;
+  const out: Note[] = [];
+  const seen = new Set<string>();
+  for (const n of notes) {
+    if (!isObj(n) || typeof n.id !== "string" || seen.has(n.id)) return `${where}: a note without a unique id`;
+    seen.add(n.id);
+    const at = `${where}, note ${n.id}`;
+    const { property, label } = n;
+    let value = n.value;
+    if (typeof property !== "string" || !PROPERTY.test(property) || cpLen(property) > 64) return `${at}: a bad property`;
+    if (property === "adr") {
+      if (!isObj(value) || Object.keys(value).some((p) => !(ADR_PARTS as readonly string[]).includes(p)) ||
+          !Object.values(value).every((x) => typeof x === "string" && cpLen(x) <= 200)) {
+        return `${at}: an address is an object of parts of at most 200 characters`;
+      }
+      const v = value as Record<string, string>;
+      value = Object.fromEntries(ADR_PARTS.filter((p) => v[p]).map((p) => [p, v[p]]));
+      if (!Object.keys(value as object).length) return `${at}: an address needs a part`;
+    } else {
+      if (typeof value !== "string" || cpLen(value) > 1024) return `${at}: the value is a string of at most 1024 characters`;
+      if (!value) return `${at}: the value is empty`;
+      const why = valueError(property, value);
+      if (why) return `${at}: value ${why}`;
+    }
+    if (label !== undefined && !(typeof label === "string" && cpLen(label) >= 1 && cpLen(label) <= 40)) return `${at}: a label is 1 to 40 characters`;
+    if ("from" in n && !(typeof n.from === "string" && MESSAGE_ID.test(n.from))) return `${at}: from is a message id`;
+    if (timeMs(n.at) === undefined) return `${at}: at is a time`;
+    out.push(tidyNote({ id: n.id, property, value: value as Value, label: label as string | undefined, from: n.from as string | undefined, at: n.at as string }));
+  }
+  return out;
 }
 interface Dump {
   name: string;
@@ -1535,7 +1640,10 @@ export async function parseDump(d: unknown, dev: boolean): Promise<Dump | string
       if (t.card !== undefined && !cardError(t.card as Json, false)) theirs.card = t.card as Card;
       theirs.fetched = timeMs(t.fetched);
     }
+    const notes = dumpNotes(k.notes, `connection ${k.id}`);
+    if (typeof notes === "string") return notes;
     out.connections.push({
+      notes,
       id: k.id,
       state: k.state,
       name: (k.name as string).trim(),

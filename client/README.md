@@ -41,9 +41,10 @@ contacts it last fetched. Level 2 adds, per account and connection, the last key
 IndexedDB (`htidp-keys`); the phrase is never stored. Level 3 adds the highest message read per
 connection (`htidp.read.*`), the account that turned push on (`htidp.push`), and a copy of that
 account's contact names in IndexedDB (`htidp-push`) for the service worker to name senders.
-Level 4 adds notes kept from card replies (`htidp.notes.<account>.<connection>`); nothing sent
-over a call's data channel is stored. Choices are in spec/decisions.md, 124-131, 182-188 and
-225-234.
+Nothing sent over a call's data channel is stored. Notes kept from card replies are on the host,
+with the connection (12 §7); an older version kept them here under `htidp.notes.<account>.<connection>`,
+and on start the app posts any it finds to the host and removes the key (decision 246). Choices
+are in spec/decisions.md, 124-131, 182-188, 225-234 and 239-246.
 
 ## Run it
 
@@ -96,6 +97,9 @@ call, his Desk never shows her call, Carol sees "Busy", and both logs show it; a
 cross the data channel with the same bytes; both logs show the call answered with its length; a
 second call is declined; in companion mode Alice asks for an address and Bob sends it with the
 postal code left out; a request through the inbox is answered with a reply and kept as notes;
+Bob keeps Alice's phone number from a reply on his Desk and his Tablet shows it, a note left
+under the old local key moves to his host on start, and one removed on the Desk is gone on the
+Tablet;
 Alice and Bob call each other at once and only the lower call id connects, with no entry for the
 other. Then the clock moves (Playwright's in the browsers, the dev clock on the hosts): 61
 seconds on, an unanswered call stops ringing on both of Bob's devices, Alice sees "No answer" and

@@ -354,6 +354,19 @@ type Conn struct {
 
 	Policy *Policy     `json:"policy,omitempty"` // its own policy; nil follows the view's (30 §2.1)
 	Inbox  *PeerInbox  `json:"inbox,omitempty"`  // their inbox as held (30 §3)
+
+	Notes []*Note `json:"notes,omitempty"` // the owner's notes about them, oldest first (12 §7)
+}
+
+// Note is something the owner keeps about the other person (12 §7). Nothing a peer reads holds it.
+type Note struct {
+	ID       string            `json:"id"`
+	Property string            `json:"property"`
+	Value    string            `json:"value,omitempty"` // every property but adr
+	Adr      map[string]string `json:"adr,omitempty"`   // adr: the parts present
+	Label    string            `json:"label,omitempty"`
+	From     string            `json:"from,omitempty"` // the id of the reply it came from
+	At       int64             `json:"at"`
 }
 
 // PeerInbox is the peer's inbox as last fetched: where to post, and the fields of its send.

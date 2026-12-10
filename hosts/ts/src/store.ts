@@ -144,6 +144,8 @@ export interface ConnRow {
   keys_fetched: number | null;
   policy: string | null;
   peer_inbox: string | null;
+  /** 12 §7: the owner's notes, a JSON list of Note (model.ts), or null. */
+  notes?: string | null;
 }
 
 export interface KeysRow {

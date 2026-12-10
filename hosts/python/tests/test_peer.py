@@ -98,7 +98,7 @@ async def test_end_from_each_side(net, alice, bob, who):
     await net.tick(0)
     t = await refetch(other, theirs)
     assert t["state"] == "ended" and t["theirs"]["state"] == "ended"
-    assert set(t["actions"]) == {"rename", "remove"}
+    assert set(t["actions"]) == {"rename", "add-note", "remove"}
     base = ALICE if who == "alice" else BOB
     assert (await net.client(base).get(mine["links"]["side"]["href"])).status_code == 410
     assert (await net.client(base).get(mine["links"]["side"]["href"] + "/card.vcf")).status_code == 410

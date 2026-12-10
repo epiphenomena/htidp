@@ -67,6 +67,40 @@ F_ADD_ENTRY = {"property": {"type": "text", "required": True, "max": 64},
                "value": {"type": "text", "max": 1024},
                "label": {"type": "text", "max": 40}, **F_ADR}
 F_RENAME = {"petname": {"type": "text", "max": 80}}
+F_ADD_NOTE = {**F_ADD_ENTRY, "from": {"type": "text", "max": 64}}
+MESSAGE_ID = re.compile(r"^[A-Za-z0-9_-]{22,64}$")  # a reply's id, the form of 30, section 4
+MAX_NOTES = 100  # on one connection (12, section 7)
+
+
+def entry_fields(prop: str) -> dict:
+    """The update fields of an entry or a note (12, sections 4 and 7)."""
+    if prop == "adr":
+        return {"label": {"type": "text", "max": 40}, **F_ADR}
+    return {"value": {"type": "text", "max": 1024}, "label": {"type": "text", "max": 40}}
+
+
+def changed_entry(prop: str, old_value, old_label, fields: dict) -> tuple:
+    """The value and label after update on an entry or a note: a field left out stays, an empty
+    address part goes, an empty value is 422 (12, section 4)."""
+    label = fields["label"] if "label" in fields else old_label
+    if prop == "adr":
+        value = dict(old_value)
+        for part in cards.ADR_PARTS:
+            if part in fields:
+                if fields[part]:
+                    value[part] = fields[part]
+                else:
+                    value.pop(part, None)
+        value = {p: value[p] for p in cards.ADR_PARTS if p in value}
+    else:
+        if "value" in fields and fields["value"] == "":
+            raise field_error("value", "required; to drop an entry, remove it")
+        value = fields.get("value", old_value)
+    why = cards.check_entry(prop, value, label)
+    if why:
+        name, detail = why.split(": ", 1)
+        raise field_error(name, detail)
+    return value, label or None
 
 
 class Host(Calls, Messaging, Keyed):
@@ -205,7 +239,7 @@ class Host(Calls, Messaging, Keyed):
                 "connect_side": None, "theirs": {}, "peer_etag": None, "peer_actions": {}, "checked": 1,
                 "check_started": None, "forwarded_to": None, "next_fetch": None, "fetch_delay": None,
                 "shown_hash": None, "peer_keys": None, "verified": None, "keys_fetched": None,
-                "policy": None, "peer_inbox": None}
+                "policy": None, "peer_inbox": None, "notes": []}
         conn.update(fields)
         conn["shown_hash"] = self.shown_hash(conn)
         self.store.insert("connections", conn)
@@ -591,10 +625,7 @@ class Host(Calls, Messaging, Keyed):
         if entry["label"]:
             out["label"] = entry["label"]
         url = self.u(account, "card", entry["id"])
-        if entry["property"] == "adr":
-            fields = {"label": {"type": "text", "max": 40}, **F_ADR}
-        else:
-            fields = {"value": {"type": "text", "max": 1024}, "label": {"type": "text", "max": 40}}
+        fields = entry_fields(entry["property"])
         out["links"] = {"self": self.link(url)}
         out["actions"] = {"update": self.action(url + "/update", fields), "remove": self.action(url + "/remove")}
         return out
@@ -685,6 +716,7 @@ class Host(Calls, Messaging, Keyed):
         if state != "ended" and not conn["one_sided"]:
             shown.append("policy")
         shown.append("rename")
+        shown.append("add-note")
         if state != "ended" and not conn["one_sided"]:
             shown.append("refresh")
         if state != "ended" and self.peer_keys(conn) is not None:
@@ -731,6 +763,8 @@ class Host(Calls, Messaging, Keyed):
         if conn["was"]:
             out["was"] = conn["was"]
         out.update(self.connection_policy_members(conn))
+        if conn.get("notes"):
+            out["notes"] = [self.note_json(conn, n) for n in conn["notes"]]
         links = {"self": self.link(url)}
         if conn["state"] != "ended":
             links["side"] = self.link(self.side_url(conn["secret"]))
@@ -741,7 +775,8 @@ class Host(Calls, Messaging, Keyed):
         out["links"] = links
         shown = self.connection_actions_shown(conn)
         share = self.share_fields(account) if "share" in shown else None
-        fields = {"share": share, "rename": F_RENAME, "forward": F_SIDE, "policy": I.policy_fields(use_view=True)}
+        fields = {"share": share, "rename": F_RENAME, "forward": F_SIDE, "policy": I.policy_fields(use_view=True),
+                  "add-note": F_ADD_NOTE}
         if "verify" in shown:
             fields["verify"] = self.verify_fields(conn)
         out["actions"] = {name: self.action(f"{url}/{name}", fields.get(name)) for name in shown}
@@ -827,27 +862,10 @@ class Host(Calls, Messaging, Keyed):
         return entry
 
     def update_entry(self, entry: dict, fields: dict) -> dict:
-        label = fields["label"] if "label" in fields else entry["label"]
-        if entry["property"] == "adr":
-            value = dict(entry["value"])
-            for part in cards.ADR_PARTS:
-                if part in fields:
-                    if fields[part]:
-                        value[part] = fields[part]
-                    else:
-                        value.pop(part, None)
-            value = {p: value[p] for p in cards.ADR_PARTS if p in value}
-        else:
-            if "value" in fields and fields["value"] == "":
-                raise field_error("value", "required; to drop an entry, remove it")
-            value = fields.get("value", entry["value"])
-        why = cards.check_entry(entry["property"], value, label)
-        if why:
-            name, detail = why.split(": ", 1)
-            raise field_error(name, detail)
+        value, label = changed_entry(entry["property"], entry["value"], entry["label"], fields)
         self.store.update("entries", {"account": entry["account"], "id": entry["id"]},
-                          {"value": value, "label": label or None})
-        entry.update(value=value, label=label or None)
+                          {"value": value, "label": label})
+        entry.update(value=value, label=label)
         self.notify_changes(entry["account"])
         return entry
 
@@ -999,6 +1017,65 @@ class Host(Calls, Messaging, Keyed):
     def rename(self, conn: dict, fields: dict) -> None:
         self.save(conn, petname=fields.get("petname") or None)
 
+    # -- notes (12, section 7): the owner's alone; nothing here touches a side or a peer
+
+    def note_json(self, conn: dict, note: dict) -> dict:
+        url = self.u(conn["account"], "connections", conn["id"], "notes", note["id"])
+        out = {"type": "owner-note", "id": note["id"], "property": note["property"], "value": note["value"]}
+        if note.get("label"):
+            out["label"] = note["label"]
+        if note.get("from"):
+            out["from"] = note["from"]
+        out["at"] = note["at"]
+        out["links"] = {"self": self.link(url)}
+        out["actions"] = {} if conn["forwarded_to"] else {
+            "update": self.action(url + "/update", entry_fields(note["property"])),
+            "remove": self.action(url + "/remove")}
+        return out
+
+    def note(self, conn: dict, note_id: str) -> dict | None:
+        return next((n for n in conn.get("notes") or [] if n["id"] == note_id), None)
+
+    def add_note(self, conn: dict, fields: dict) -> dict:
+        notes = list(conn.get("notes") or [])
+        prop = fields["property"]
+        if prop == "adr":
+            value = {p: fields[p] for p in cards.ADR_PARTS if fields.get(p)}
+        else:
+            value = fields.get("value", "")
+        why = cards.check_entry(prop, value, fields.get("label"))
+        if why:
+            name, detail = why.split(": ", 1)
+            raise field_error(name, detail)
+        if fields.get("from") and not MESSAGE_ID.match(fields["from"]):
+            raise field_error("from", "a message id: 22 to 64 characters of A-Z a-z 0-9 _ -")
+        # fields first, then the limit, as the other hosts do (a bad field is 422 before any 409)
+        if len(notes) >= MAX_NOTES:
+            raise Problem(409, f"A connection holds at most {MAX_NOTES} notes.")
+        note = {"id": self.store.new_id(conn["account"], "n"), "property": prop, "value": value}
+        if fields.get("label"):
+            note["label"] = fields["label"]
+        if fields.get("from"):
+            note["from"] = fields["from"]
+        note["at"] = iso(self.now())
+        self.save(conn, notes=notes + [note])
+        return note
+
+    def update_note(self, conn: dict, note: dict, fields: dict) -> dict:
+        value, label = changed_entry(note["property"], note["value"], note.get("label"), fields)
+        note["value"] = value
+        if label:
+            note["label"] = label
+        else:
+            note.pop("label", None)
+        # keep the members in their order: id, property, value, label, from, at
+        tidy = {k: note[k] for k in ("id", "property", "value", "label", "from", "at") if k in note}
+        self.save(conn, notes=[tidy if n["id"] == note["id"] else n for n in conn["notes"]])
+        return tidy
+
+    def remove_note(self, conn: dict, note: dict) -> None:
+        self.save(conn, notes=[n for n in conn["notes"] if n["id"] != note["id"]])
+
     async def refresh(self, conn: dict) -> None:
         if not conn["checked"]:
             outcome, status = await self._check_peer(conn)
@@ -1055,6 +1132,8 @@ class Host(Calls, Messaging, Keyed):
             item["theirs"] = theirs
             if "keys" in theirs:
                 item["verified"] = c["verified"] or "no"
+            if c.get("notes"):
+                item["notes"] = c["notes"]
             conns.append(item)
         out = {"type": "export", "exported": iso(self.now()), "name": self.owner_name(account)}
         mine = self.owner_keys(account)
@@ -1111,7 +1190,8 @@ class Host(Calls, Messaging, Keyed):
                 created=parse_time(c["created"]) or now, peer=c.get("peer"),
                 was=[c["side"]] + [u for u in c.get("was", []) if u != c["side"]], theirs=theirs,
                 next_fetch=(now + 60) if c.get("peer") else None,
-                peer_keys=peer_keys, verified=(c.get("verified") or "no") if peer_keys else None)
+                peer_keys=peer_keys, verified=(c.get("verified") or "no") if peer_keys else None,
+                notes=[dict(n, id=keep(n["id"], "n")) for n in c.get("notes", [])])
             if conn["peer"]:
                 self.store.add_job("moved", account, conn["id"], now,
                                    {"side": self.side_url(conn["secret"]), "started": now})
@@ -1129,6 +1209,46 @@ def parse_time(text) -> float | None:
         return float(calendar.timegm(time.strptime(text, "%Y-%m-%dT%H:%M:%SZ")))
     except (TypeError, ValueError):
         return None
+
+
+def check_notes(notes, where: str, bad) -> list[dict]:
+    """12, section 8: a connection's notes in a dump, each checked as add-note does. Returns them
+    with only their own members, in order."""
+    if not isinstance(notes, list) or len(notes) > MAX_NOTES:
+        raise bad(f"{where}: notes is a list of at most {MAX_NOTES}")
+    out, seen = [], set()
+    for n in notes:
+        if not isinstance(n, dict) or not isinstance(n.get("id"), str) or n["id"] in seen:
+            raise bad(f"{where}: a note without a unique id")
+        seen.add(n["id"])
+        at = f"{where}, note {n['id']}"
+        prop, value, label = n.get("property"), n.get("value"), n.get("label")
+        if not isinstance(prop, str) or len(prop) > 64:
+            raise bad(f"{at}: no property")
+        if prop == "adr":
+            if not isinstance(value, dict) or set(value) - set(cards.ADR_PARTS) or not all(
+                    isinstance(v, str) and len(v) <= 200 for v in value.values()):
+                raise bad(f"{at}: an address is an object of parts of at most 200 characters")
+            value = {p: value[p] for p in cards.ADR_PARTS if value.get(p)}
+        elif not isinstance(value, str) or len(value) > 1024:
+            raise bad(f"{at}: the value is a string of at most 1024 characters")
+        if label is not None and (not isinstance(label, str) or not 1 <= len(label) <= 40):
+            raise bad(f"{at}: a label is 1 to 40 characters")
+        why = cards.check_entry(prop, value, label)
+        if why:
+            raise bad(f"{at}: {why}")
+        if "from" in n and not (isinstance(n["from"], str) and MESSAGE_ID.match(n["from"])):
+            raise bad(f"{at}: from is a message id")
+        if parse_time(n.get("at")) is None:
+            raise bad(f"{at}: at is a time")
+        item = {"id": n["id"], "property": prop, "value": value}
+        if label:
+            item["label"] = label
+        if "from" in n:
+            item["from"] = n["from"]
+        item["at"] = n["at"]
+        out.append(item)
+    return out
 
 
 def check_dump(data) -> dict:
@@ -1213,6 +1333,8 @@ def check_dump(data) -> dict:
                     check_key_set(held[name], f"connection {c['id']}: theirs.keys.{name}")
             if c.get("verified", "no") not in VERIFIED_VALUES:
                 raise bad(f"connection {c['id']}: verified is no, safety-number or in-person")
+        if "notes" in c:
+            c["notes"] = check_notes(c["notes"], f"connection {c['id']}", bad)
     # Level 2 (12, section 8): the owner's key set, and the vouches, each checked as add does.
     mine = None
     if "keys" in data:

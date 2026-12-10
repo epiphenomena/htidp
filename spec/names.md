@@ -15,6 +15,7 @@ The last column says where the name is defined: the document (00 to 32) and the 
 | `owner`             | The owner's entry resource.                              | 12 §3   |
 | `owner-card`        | The owner's whole card, as entries.                      | 12 §4   |
 | `owner-entry`       | One value of one property on the owner's card.           | 12 §4   |
+| `owner-note`        | Something the owner keeps about a connection, shaped as an entry. | 12 §7 |
 | `owner-views`       | The list of views.                                       | 12 §5   |
 | `owner-view`        | A named set of entries.                                  | 12 §5   |
 | `owner-view-summary` | A view as the views list holds it, without actions.     | 12 §5   |
@@ -115,6 +116,9 @@ Inside a card, `type` is a list, as microformats2 has it:
 | `add-entry`  | `owner-card`        | Adds an entry.                                               | 12 §4   |
 | `update`     | `owner-entry`       | Changes an entry's value or label.                           | 12 §4   |
 | `remove`     | `owner-entry`       | Deletes an entry.                                            | 12 §4   |
+| `add-note`   | `owner-connection`  | Keeps a note on the connection.                              | 12 §7   |
+| `update`     | `owner-note`        | Changes a note's value or label.                             | 12 §7   |
+| `remove`     | `owner-note`        | Deletes a note.                                              | 12 §7   |
 | `create`     | `owner-views`       | Makes a view.                                                | 12 §5   |
 | `update`     | `owner-view`        | Renames a view or replaces its entries.                      | 12 §5   |
 | `remove`     | `owner-view`        | Deletes a view nothing uses.                                 | 12 §5   |
@@ -236,9 +240,9 @@ Card properties, each a list:
 | `name`        | `owner`                            | string: the owner's name for themselves                | 12 §3 |
 | `entries`     | `owner-card`                       | list of `owner-entry`                                  | 12 §4 |
 | `id`          | every item                         | id: names the item for its life                        | 12 §2 |
-| `property`    | `owner-entry`                      | string: a card property                                | 12 §4 |
-| `value`       | `owner-entry`                      | string, or for `adr` an object of address parts        | 12 §4 |
-| `label`       | `owner-entry`                      | string: the label                                      | 12 §4 |
+| `property`    | `owner-entry`, `owner-note`        | string: a card property                                | 12 §4 |
+| `value`       | `owner-entry`, `owner-note`        | string, or for `adr` an object of address parts        | 12 §4 |
+| `label`       | `owner-entry`, `owner-note`        | string: the label                                      | 12 §4 |
 | `views`       | `owner-views`                      | list of `owner-view-summary`                           | 12 §5 |
 | `name`        | `owner-view`, `owner-view-summary` | string: the view's name                                | 12 §5 |
 | `entries`     | `owner-view`, `owner-view-summary` | list of entry ids                                      | 12 §5 |
@@ -260,6 +264,9 @@ Card properties, each a list:
 | `except`      | `owner-connection`                 | list of entry ids withheld from the view               | 12 §7 |
 | `one-sided`   | `owner-connection`, `owner-connection-summary` | boolean: a visitor who left a card         | 12 §7 |
 | `was`         | `owner-connection`, `owner-connection-summary` | list of URLs my side had before a move     | 12 §8 |
+| `notes`       | `owner-connection`                 | list of `owner-note`, in the order added               | 12 §7 |
+| `from`        | `owner-note`                       | id of the reply the value came in                      | 12 §7 |
+| `at`          | `owner-note`                       | time: when the host stored it                          | 12 §7 |
 | `verified`    | `owner-connection`, `owner-connection-summary` | `no`, `safety-number` or `in-person`. Level 2. | 12 §7 |
 | `safety-number` | `owner-connection`               | string: 12 groups of 5 digits. Level 2.                | 20 §10.2 |
 | `jws`         | `owner-keys`                       | string: the owner's key set. Level 2.                  | 12 §9 |
@@ -396,14 +403,15 @@ Members of `export` beyond those above:
 | `tel`            | `leave-card`                              | text    | 10 §8   |
 | `email`          | `leave-card`                              | text    | 10 §8   |
 | `card`           | `leave-card`                              | json    | 10 §8   |
-| `property`       | `add-entry`                               | text    | 12 §4   |
-| `value`          | `add-entry`, `update` on an entry         | text    | 12 §4   |
-| `label`          | `add-entry`, `update` on an entry         | text    | 12 §4   |
-| `street-address` | `add-entry`, `update` on an entry         | text    | 12 §4   |
-| `locality`       | `add-entry`, `update` on an entry         | text    | 12 §4   |
-| `region`         | `add-entry`, `update` on an entry         | text    | 12 §4   |
-| `postal-code`    | `add-entry`, `update` on an entry         | text    | 12 §4   |
-| `country-name`   | `add-entry`, `update` on an entry         | text    | 12 §4   |
+| `property`       | `add-entry`, `add-note`                   | text    | 12 §4   |
+| `value`          | `add-entry`, `add-note`, `update` on an entry or note | text | 12 §4 |
+| `label`          | `add-entry`, `add-note`, `update` on an entry or note | text | 12 §4 |
+| `street-address` | `add-entry`, `add-note`, `update` on an entry or note | text | 12 §4 |
+| `locality`       | `add-entry`, `add-note`, `update` on an entry or note | text | 12 §4 |
+| `region`         | `add-entry`, `add-note`, `update` on an entry or note | text | 12 §4 |
+| `postal-code`    | `add-entry`, `add-note`, `update` on an entry or note | text | 12 §4 |
+| `country-name`   | `add-entry`, `add-note`, `update` on an entry or note | text | 12 §4 |
+| `from`           | `add-note`                                | text    | 12 §7   |
 | `entries`        | `create` on views, `update` on a view     | list, with options | 12 §5 |
 | `view`           | `create` on invites, `accept`, `share`    | text, with options | 12 §6 |
 | `uses`           | `create` on invites                       | integer | 12 §6   |
@@ -463,7 +471,7 @@ A page writes every scalar member as text (00 §4). A reader knows the rest from
 | integer                     | `uses-left` (`owner-invite`); `status`, `peer-status` (error); `seq` (`owner-keys`, `theirs.keys`, `owner-message`) |
 | boolean                     | `review` (`owner-invite`); `one-sided` (`owner-connection`, `owner-connection-summary`); `may-send` (`owner-view`, `owner-connection`); `on` (`owner-contact-form`) |
 | list, always carried        | `entries` (`owner-card`, `owner-view`, `owner-view-summary`); `views` (`owner-views`); `invites` (`owner-invites`); `connections` (`owner-connections`); `also`, `except` (`owner-connection`); `entries`, `views`, `connections`, `vouches` (`export`); `vouches` (`vouches`, `owner-vouches`); `chain`, `views` (`owner-vouch`); `messages` (`owner-messages`); `requests` (`owner-requests`); `pushes` (`owner-pushes`); `sealed.to` (`owner-message`); `ice-servers` and `ice-servers.urls` (`owner-ice-servers`) |
-| list, may be absent         | `was` (`owner-connection`, `owner-connection-summary`); `errors` (error); `theirs.vouches` (`owner-connection`); `digest-times` (`owner`); `kinds` (`owner-view`, `owner-connection`); `fields` (`owner-message`) |
+| list, may be absent         | `was` (`owner-connection`, `owner-connection-summary`); `notes` (`owner-connection`); `errors` (error); `theirs.vouches` (`owner-connection`); `digest-times` (`owner`); `kinds` (`owner-view`, `owner-connection`); `fields` (`owner-message`) |
 
 An always-carried list with no elements in a page is the empty list; a list that may be absent
 is absent (00 §4, rule 5). Inside a card, the microformats2 parsing rules apply instead.

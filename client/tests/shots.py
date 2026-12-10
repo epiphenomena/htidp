@@ -435,6 +435,7 @@ def main():
                 shoot(page, "02-contacts", tag)
                 page.click(".contact-row:has-text('Bob Okafor')")
                 page.wait_for_selector(".share-rows")
+                page.wait_for_selector("[data-notes] li[data-property=adr]")  # seed.py's notes, from the host
                 shoot(page, "03-contact", tag)
                 page.goto(APP + "#/")
                 page.click(".contact-row:has-text('Dan Reyes')")

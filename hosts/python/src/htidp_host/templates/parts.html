@@ -17,6 +17,26 @@
 {{ form("remove", e.actions.remove, "Remove") }}
 {% endmacro %}
 
+{% macro note(n, nested) %}
+  <h3>{{ title(member("property", n.property), n.links.self.href if nested) }}{% if n.label %} ({{ member("label", n.label) }}){% endif %}</h3>
+{% if n.property == "adr" %}
+  {{ adr("value", n.value) }}
+  <p>Id {{ member("id", n.id, "code") }}.
+{%- else %}
+  <p>{{ member("value", n.value) }} (id {{ member("id", n.id, "code") }}).
+{%- endif %}
+{%- if n.from %} From reply {{ member("from", n.from, "code") }},{% endif %} kept {{ when("at", n.at) }}.</p>
+{% if "update" in n.actions %}
+  <details>
+    <summary>Edit</summary>
+{{ form("update", n.actions["update"], "Save", values=dict(n.value, label=n.label) if n.property == "adr" else {"value": n.value, "label": n.label}) }}
+  </details>
+{% endif %}
+{% if "remove" in n.actions %}
+{{ form("remove", n.actions["remove"], "Remove") }}
+{% endif %}
+{% endmacro %}
+
 {% macro policy(p, action) %}
 {% set kind_labels = {"text": "Text", "file": "Files", "request": "Requests for card details"} %}
   <p>{% if p.policy %}Policy: {{ member("policy", p.policy) }}.
@@ -173,6 +193,22 @@
 {% endif %}
 {% if c.links.messages %}
   <p><a rel="messages" href="{{ c.links.messages.href }}">Messages</a></p>
+{% endif %}
+{% if c.notes or c.actions["add-note"] %}
+  <h3>Notes</h3>
+{% endif %}
+{% if c.notes %}
+  <ol>
+{% for n in c.notes %}
+  <li data-member="notes" data-type="owner-note">
+{{ note(n, true) }}
+  </li>
+{% endfor %}
+  </ol>
+{% endif %}
+{% if c.actions["add-note"] %}
+{{ form("add-note", c.actions["add-note"], "Add a note", labels={"from": "From reply"},
+        legend={"Address (for adr only)": ["street-address", "locality", "region", "postal-code", "country-name"]}) }}
 {% endif %}
 {% if "may-send" in c %}
   <h3>Messages from them</h3>

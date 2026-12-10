@@ -77,7 +77,28 @@
               "keys": { "$ref": "key-set.json#/$defs/theirs-keys" }
             }
           },
-          "verified": { "$ref": "key-set.json#/$defs/verified" }
+          "verified": { "$ref": "key-set.json#/$defs/verified" },
+          "notes": {
+            "description": "12 §7, §8: the connection's notes, in order; absent while there are none.",
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 100,
+            "items": {
+              "type": "object",
+              "required": ["id", "property", "value", "at"],
+              "properties": {
+                "id": { "$ref": "#/$defs/id" },
+                "property": { "type": "string", "pattern": "^[a-z][a-z0-9-]{0,63}$" },
+                "value": { "type": ["string", "object"] },
+                "label": { "type": "string", "minLength": 1, "maxLength": 40 },
+                "from": { "$ref": "message.json#/$defs/id" },
+                "at": { "$ref": "#/$defs/time" }
+              },
+              "if": { "properties": { "property": { "const": "adr" } } },
+              "then": { "properties": { "value": { "$ref": "owner-note.json#/$defs/adr" } } },
+              "else": { "properties": { "value": { "type": "string", "minLength": 1, "maxLength": 1024 } } }
+            }
+          }
         }
       }
     }

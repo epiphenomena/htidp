@@ -132,7 +132,8 @@ A reply with the wrong shape (no `replies`, more than 12 properties, a value of 
 refused `form`.
 
 A reply that opens shows beside the request it answers. The client MAY offer to keep the values
-with the contact, on the device. A second reply to the same request shows too: the person may
+with the contact, as notes on the connection at the owner's own host (12, section 7), with the
+reply's `id` as each note's `from`. A second reply to the same request shows too: the person may
 have changed their mind.
 
 Schema: [schemas/message.json](schemas/message.json). Example:

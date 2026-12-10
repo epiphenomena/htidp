@@ -1,0 +1,24 @@
+{
+  "type": "owner-note",
+  "id": "n1",
+  "property": "email",
+  "value": "bob@home.example",
+  "from": "Rk3vT9qLm2Wx8Zc4Np6Hd1",
+  "at": "2026-12-01T16:20:05Z",
+  "links": {
+    "self": { "href": "https://a.example/me/connections/k1/notes/n1" }
+  },
+  "actions": {
+    "update": {
+      "href": "https://a.example/me/connections/k1/notes/n1/update",
+      "fields": {
+        "value": { "type": "text", "max": 1024 },
+        "label": { "type": "text", "max": 40 }
+      }
+    },
+    "remove": {
+      "href": "https://a.example/me/connections/k1/notes/n1/remove",
+      "fields": {}
+    }
+  }
+}
