@@ -7,7 +7,7 @@ home: wally
 zmx: w.htidp
 waiting_on: []
 blocked: []
-next: [step 16c notes on the host (running), then restore the Refresh check in the flow]
+next: [step 16d (running): the Refresh check, notes alike on all three hosts]
 ---
 ## Upkeep
 - README / CLAUDE.md: when how to build, run or test changes.
@@ -30,9 +30,10 @@ next: [step 16c notes on the host (running), then restore the Refresh check in t
 ### Gaps left by levels 3 and 4
 - [x] 16a Client tests for glare, busy, the 60-second missed call, a refused signal, mute and camera off, and opening a call from its push
 - [x] 16b Unit tests for the Workers host's relay credentials (hosts/ts/src/relay.ts): reuse until half-life, config change, Cloudflare failure
-- [ ] 16c Notes from card replies kept by the owner's host, not one browser's localStorage (supersedes decision 229)
+- [x] 16c Notes from card replies kept by the owner's host, not one browser's localStorage (supersedes decision 229)
 - [ ] Calls tested only on one machine with no relay; try two networks once a TURN server exists (waits on relay credentials)
 - [ ] Flow lost its check that Bob does not see a new phone number before Refresh (16a removed it: the peer's changed can arrive first); make Refresh's effect testable again
+- [ ] Notes on Workers and Go HTML pages: no Notes heading, Edit or Address group (Python has them); a bad field on a forwarded connection is 409 on Python, 422 on the others
 
 ### Yours, when you choose
 - [ ] Deploy the Workers host and client to a public address
@@ -68,6 +69,7 @@ next: [step 16c notes on the host (running), then restore the Refresh check in t
 ## Inbox
 
 ## Done
+- 2026-12-10 Step 16c: notes on a contact kept by the owner's host in all three hosts (239-246); suite 388 passed, 5 skipped each
 - 2026-12-09 Step 16b: relay credential tests on the Workers host (61 tests); Cloudflare empty-answer bug fixed in all three hosts (238)
 - 2026-12-09 Step 16a: call tests for glare, busy, missed, stale, refused, mute, push open; two client bugs fixed (235, 236); vectors 172
 - 2026-12-08 Pushed to GitHub (843d700..491e6d3), after stripping the 22 MB Go binary from the 71 unpushed commits
