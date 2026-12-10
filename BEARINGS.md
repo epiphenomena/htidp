@@ -7,7 +7,7 @@ home: wally
 zmx: w.htidp
 waiting_on: []
 blocked: []
-next: [step 16b relay tests (running), then 16c notes on the host]
+next: [step 16c notes on the host (running), then restore the Refresh check in the flow]
 ---
 ## Upkeep
 - README / CLAUDE.md: when how to build, run or test changes.
@@ -29,7 +29,7 @@ next: [step 16b relay tests (running), then 16c notes on the host]
 
 ### Gaps left by levels 3 and 4
 - [x] 16a Client tests for glare, busy, the 60-second missed call, a refused signal, mute and camera off, and opening a call from its push
-- [ ] 16b Unit tests for the Workers host's relay credentials (hosts/ts/src/relay.ts): reuse until half-life, config change, Cloudflare failure
+- [x] 16b Unit tests for the Workers host's relay credentials (hosts/ts/src/relay.ts): reuse until half-life, config change, Cloudflare failure
 - [ ] 16c Notes from card replies kept by the owner's host, not one browser's localStorage (supersedes decision 229)
 - [ ] Calls tested only on one machine with no relay; try two networks once a TURN server exists (waits on relay credentials)
 - [ ] Flow lost its check that Bob does not see a new phone number before Refresh (16a removed it: the peer's changed can arrive first); make Refresh's effect testable again
@@ -68,6 +68,7 @@ next: [step 16b relay tests (running), then 16c notes on the host]
 ## Inbox
 
 ## Done
+- 2026-12-09 Step 16b: relay credential tests on the Workers host (61 tests); Cloudflare empty-answer bug fixed in all three hosts (238)
 - 2026-12-09 Step 16a: call tests for glare, busy, missed, stale, refused, mute, push open; two client bugs fixed (235, 236); vectors 172
 - 2026-12-08 Pushed to GitHub (843d700..491e6d3), after stripping the 22 MB Go binary from the 71 unpushed commits
 - 2026-11-30 Step 9: level 2 client; vectors 88 passed; flow passes on three host pairs; suite 334 passed, 1 skipped
