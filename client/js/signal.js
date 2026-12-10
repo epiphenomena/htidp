@@ -113,6 +113,31 @@ export function decide({ step, signerIsOwner, madeOffer, urgency, signed, now, b
 // 40 section 7: the call that wins when both called. The strings are compared, not the bytes.
 export const glareWinner = (a, b) => (a < b ? a : b);
 
+// Why the peer's host did not take a signal (30 section 8, 40 section 6): the delivery `reason`
+// and what it means. A signal is tried for 60 seconds, not 7 days. Decision 235.
+const NOT_TAKEN = { 404: "not allowed", 409: "id taken", 410: "connection ended", 413: "too large", 422: "refused", timeout: "no answer in 60 seconds" };
+export const notTaken = (reason) => (NOT_TAKEN[reason] ? `${reason} ${NOT_TAKEN[reason]}` : String(reason || "not sent"));
+
+// 40 section 7, read back from a conversation: the call that the call `id` lost to, or null.
+// sigs are opened signals ({ call, step, signer, signed }). The call lost when the other side's
+// offer for a call with a lower id was signed while this one was still unanswered: no more than
+// FRESH seconds before its offer, and not after its hangup; and that other call had not already
+// ended when this offer was made (a call back is a call of its own). Decision 236.
+export function lostTo(id, sigs) {
+  const t = (s) => seconds(s.signed);
+  const of = (c, ...steps) => sigs.filter((s) => s.call === c && steps.includes(s.step));
+  const offer = of(id, "offer")[0];
+  if (!offer || of(id, "answer", "decline", "busy").length) return null;
+  const end = Math.min(...of(id, "hangup").map(t));
+  for (const w of sigs) {
+    if (w.step !== "offer" || w.call === id || w.signer === offer.signer || glareWinner(w.call, id) !== w.call) continue;
+    if (t(w) < t(offer) - FRESH || t(w) > end) continue;
+    if (of(w.call, "hangup", "decline", "busy").some((s) => t(s) < t(offer))) continue;
+    return w.call;
+  }
+  return null;
+}
+
 // 41 sections 3 and 4: the frames of one call, in order. read() answers { show, bytes? },
 // { ignore }, { refuse } or null (a header or a chunk with more to come).
 export class FrameReader {

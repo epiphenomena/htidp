@@ -8,7 +8,7 @@ import { CARD_PROPS } from "../keys.js";
 import { top, displayName, isEnded } from "../parts.js";
 import { keyring, openOne, openBox, REFUSED, buildBody, retractUrgency, kindsOf, markRead } from "../messages.js";
 import { Refused } from "../jose.js";
-import { readReply } from "../signal.js";
+import { readReply, lostTo, notTaken } from "../signal.js";
 import { replySheet, replyLines, keepButton, channelFor, callLabel, clock } from "../calls.js";
 
 const RUN_GAP = 5 * 60e3; // bubbles closer than this, one way, share one time
@@ -187,12 +187,15 @@ async function bubbles(st) {
     if (!calls.has(s.call)) calls.set(s.call, { first: m.seq, sigs: [] });
     calls.get(s.call).sigs.push({ m, s });
   }
+  // A call that lost to glare is not an entry of its own: the call that won is (decision 236).
+  const allSigs = [...calls.values()].flatMap((c) => c.sigs.map((x) => x.s));
+  const lost = new Set([...calls.keys()].filter((id) => lostTo(id, allSigs)));
 
   const out = [];
   let lastDay = null;
   const visible = all.filter((m) => {
     const s = shown.get(m.seq);
-    if (!s.refused && s.kind === "signal") return calls.get(s.call).first === m.seq;
+    if (!s.refused && s.kind === "signal") return calls.get(s.call).first === m.seq && !lost.has(s.call);
     return s.refused || s.kind !== "retract";
   });
   visible.forEach((m, i) => {
@@ -273,6 +276,10 @@ function callOutcome(sigs) {
   const media = offer?.s.media || ["audio", "data"];
   const dir = offer ? offer.m.direction : sigs[0].m.direction;
   const hang = steps("hangup").map((x) => x.s.seconds || 0);
+  // My offer their host would not take: the call was never opened (decision 235).
+  if (offer?.m.direction === "out" && offer.m.delivery === "failed") {
+    return { media, dir, outcome: "not-opened", text: `Not opened · ${notTaken(offer.m.reason)}`, reason: offer.m.reason };
+  }
   if (steps("decline").length) return { media, dir, outcome: "declined", text: "Declined" };
   if (steps("busy").length) return { media, dir, outcome: "busy", text: "Busy" };
   if (steps("answer").length) {
@@ -290,7 +297,7 @@ function callEntry(st, c, runEnd) {
   const when = c.sigs.at(-1).m.at;
   const missed = o.dir === "in" && o.outcome === "missed";
   return h("li", { class: `bubble call ${o.dir}${missed ? " is-missed" : ""}${runEnd ? " run-end" : ""}`, "data-seq": m.seq, "data-id": m.id,
-    "data-kind": "signal", "data-call": c.sigs[0].s.call, "data-outcome": o.outcome },
+    "data-kind": "signal", "data-call": c.sigs[0].s.call, "data-outcome": o.outcome, "data-reason": o.reason || null },
     h("div", { class: "body call-line" },
       h("span", { class: "call-icon" }, icon(o.media.includes("video") ? "video" : o.media.includes("audio") ? "tel" : "share")),
       h("span", { class: "call-text" }, h("b", null, callLabel(o.media)), h("span", null, o.text))),

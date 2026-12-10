@@ -196,7 +196,15 @@ def main():
 
             def person(base, token):
                 ctx = browser.new_context(viewport={"width": 390, "height": 844}, permissions=["camera", "microphone"])
-                page = ctx.new_page()
+                page = watch(ctx.new_page())
+                page.goto(APP + "#/signin")
+                page.fill("input[name=base]", base)
+                page.fill("input[name=token]", token)
+                page.click("button[type=submit]")
+                page.wait_for_url("**/#/")
+                return page
+
+            def watch(page):
                 # A redraw fetches the requests list, then each request in it; when Invite or Delete
                 # removes one between the two, its fetch is 404 and the row is dropped. The browser
                 # logs that 404 though the screen handles it, so it alone is not a problem.
@@ -206,11 +214,6 @@ def main():
                 page.on("pageerror", lambda e: problems.append(f"pageerror: {e}"))
                 page.on("request", lambda r: r.url.startswith(("http://127.0.0.1", "data:", "blob:")) or r.url == ORG_URL
                         or problems.append(f"third party: {r.url}"))
-                page.goto(APP + "#/signin")
-                page.fill("input[name=base]", base)
-                page.fill("input[name=token]", token)
-                page.click("button[type=submit]")
-                page.wait_for_url("**/#/")
                 return page
 
             step = "sign in"
@@ -272,7 +275,9 @@ def main():
             step = "Bob refreshes and sees it"
             bob.click(".contact-row:has-text('Alice Flow')")
             expect(bob.locator(".hero h1")).to_have_text("Alice Flow")
-            expect(bob.locator(".panel").first).not_to_contain_text("512-555-0100")
+            # Whether the card already shows the phone here is a race: Alice's host may post
+            # `changed` (10 section 5.1) before this check. The go/ts baseline run of step 16a
+            # failed here, with the phone already shown.
             bob.click("button:has-text('Refresh')")
             expect(bob.locator(".panel").first).to_contain_text("512-555-0100")
 
@@ -670,6 +675,33 @@ def main():
             expect(bob2.locator(".key-row", has_text="Desk")).to_have_count(1)
             until(alice, lambda: bobs_devices() >= 2, 60, "Bob's two devices at Alice's host")
             reload_until(alice, alice_conn, lambda: alice.locator("button.call-btn").count() == 3, "Alice's call buttons")
+            step = "L4: Carol sets up keys and connects with Bob; each allows the other's calls"
+            set_up_keys(carol, "Phone")
+            b_invs = bc.get(b_owner["links"]["invites"]["href"]).json()
+            b_inv = bc.post(b_invs["actions"]["create"]["href"], json={
+                "view": b_invs["actions"]["create"]["fields"]["view"]["options"][0]["value"]}).json()
+            accept = cc.get(c_owner["links"]["connections"]["href"]).json()["actions"]["accept"]
+            body = {"invite": b_inv["url"], "name": "Carol Flow"}
+            if accept["fields"].get("view", {}).get("options"):
+                body["view"] = accept["fields"]["view"]["options"][0]["value"]
+            cc.post(accept["href"], json=body).raise_for_status()
+
+            def conn_named(client, owner, name):
+                lst = client.get(owner["links"]["connections"]["href"]).json()
+                return next((c["id"] for c in lst["connections"]
+                             if (c.get("theirs") or {}).get("name") == name and c["state"] != "ended"), None)
+
+            calls_on = {"may-send": True, "kinds": ["text", "signal"], "urgency": "interrupt"}
+            c_bob = until(carol, lambda: conn_named(cc, c_owner, "Bob Flow"), 30, "Carol's connection with Bob")
+            b_carol = until(bob, lambda: conn_named(bc, b_owner, "Carol Flow"), 30, "Bob's connection with Carol")
+            for client, owner, cid_ in ((cc, c_owner, c_bob), (bc, b_owner, b_carol)):
+                lst = client.get(owner["links"]["connections"]["href"]).json()
+                item = next(c for c in lst["connections"] if c["id"] == cid_)
+                conn = client.get(item["links"]["self"]["href"]).json()
+                client.post(conn["actions"]["policy"]["href"], json=calls_on).raise_for_status()
+            until(carol, lambda: offers_signal(cc, c_owner, c_bob), 60, "Carol's host to offer signals to Bob")
+            until(bob, lambda: offers_signal(bc, b_owner, b_carol), 60, "Bob's host to offer signals to Carol")
+            reload_until(carol, APP + "#/c/" + c_bob, lambda: carol.locator("button.call-btn").count() == 3, "Carol's call buttons")
             bob.goto(b_talk)
             bob2.goto(APP + "#/")
 
@@ -708,6 +740,44 @@ def main():
                 until(page, lambda: page.evaluate(playing), 20, "the peer's video playing")
             expect(alice.locator(".call-screen .call-sub")).to_contain_text(re.compile(r"Video call · \d+:\d\d"))
 
+            step = "L4: Mute and Camera off stop Alice's tracks, and Bob sees black; pressed again, they come back"
+            tracks = """() => { const s = document.querySelector('.call-screen video[data-local]').srcObject;
+              return { audio: s.getAudioTracks().map((t) => t.enabled), video: s.getVideoTracks().map((t) => t.enabled) }; }"""
+            # The mean brightness of Bob's picture of Alice, 0 to 255, from 32 by 24 pixels.
+            light = """() => { const v = document.querySelector('.call-screen video[data-remote]');
+              const c = document.createElement('canvas'); c.width = 32; c.height = 24;
+              const g = c.getContext('2d'); g.drawImage(v, 0, 0, 32, 24);
+              const d = g.getImageData(0, 0, 32, 24).data; let s = 0;
+              for (let i = 0; i < d.length; i += 4) s += d[i] + d[i + 1] + d[i + 2];
+              return s / (d.length / 4) / 3; }"""
+            assert alice.evaluate(tracks) == {"audio": [True], "video": [True]}, alice.evaluate(tracks)
+            until(bob, lambda: bob.evaluate(light) > 20, 10, "Alice's picture at Bob's")
+            alice.click(".call-screen button[aria-label=Mute]")
+            alice.click(".call-screen button[aria-label='Camera off']")
+            expect(alice.locator(".call-screen button[aria-label=Unmute]")).to_have_attribute("aria-pressed", "true")
+            expect(alice.locator(".call-screen button[aria-label='Camera on']")).to_have_attribute("aria-pressed", "true")
+            assert alice.evaluate(tracks) == {"audio": [False], "video": [False]}, alice.evaluate(tracks)
+            until(bob, lambda: bob.evaluate(light) < 8, 10, "black at Bob's with Alice's camera off")
+            alice.click(".call-screen button[aria-label=Unmute]")
+            alice.click(".call-screen button[aria-label='Camera on']")
+            expect(alice.locator(".call-screen button[aria-label=Mute]")).to_have_attribute("aria-pressed", "false")
+            expect(alice.locator(".call-screen button[aria-label='Camera off']")).to_have_attribute("aria-pressed", "false")
+            assert alice.evaluate(tracks) == {"audio": [True], "video": [True]}, alice.evaluate(tracks)
+            until(bob, lambda: bob.evaluate(light) > 20, 10, "Alice's picture back at Bob's")
+
+            step = "L4: Carol calls Bob during the call; his Desk does not ring, Carol hears Busy"
+            # Every 50 ms, what Bob's Desk shows: only the call with Alice, connected, may appear.
+            bob.evaluate("""() => { window.__shown = new Set(); setInterval(() => { const s = document.querySelector('.call-screen');
+              window.__shown.add(s ? `${s.dataset.call} ${s.dataset.callState}` : 'none'); }, 50); }""")
+            carol.click("button.call-btn[data-call=audio]")
+            busy_cid = call_id(carol)
+            expect(carol.locator(".call-screen")).to_have_attribute("data-outcome", "busy", timeout=20000)
+            expect(carol.locator(".call-screen .call-sub")).to_have_text("Busy")
+            expect(bob2.locator(".call-screen")).to_have_count(0, timeout=20000)
+            shown = bob.evaluate("[...window.__shown]")
+            assert shown == [f"{cid} connected"], shown
+            until(bob, lambda: bob.evaluate(playing), 10, "Alice's video still playing at Bob's")
+
             step = "L4: a text and a file go over the channel with the same bytes"
             alice.click(".call-screen button[aria-label=Chat]")
             expect(alice.locator(".call-screen input[name=strip-text]")).to_be_enabled()
@@ -736,6 +806,8 @@ def main():
                 entry = logged(page, url, cid, "answered")
                 expect(entry).to_contain_text(re.compile(r"Video call\s*\d+:\d\d"))
                 assert not re.search(r"\b0:00\b", entry.text_content()), entry.text_content()
+            expect(logged(bob, APP + "#/m/" + b_carol, busy_cid, "busy")).to_contain_text("Busy")
+            expect(logged(carol, APP + "#/m/" + c_bob, busy_cid, "busy")).to_contain_text("Busy")
 
             step = "L4: Alice calls again and Bob declines"
             alice.goto(alice_conn)
@@ -802,11 +874,139 @@ def main():
             expect(alice.locator("[data-notes]")).to_contain_text("bob@flow.example")
             expect(alice.locator("[data-notes]")).to_contain_text("4 Elm Street")
 
-            step = "L4: Bob turns calls off; Alice's buttons go"
+            step = "L4: glare: Alice and Bob call each other at once; the lower call id goes on"
+            alice.goto(alice_conn)
+            bob.goto(bob_conn)
+            for page in (alice, bob):
+                expect(page.locator("button.call-btn[data-call=data]")).to_be_visible(timeout=20000)
+            press = "document.querySelector('button.call-btn[data-call=data]').click()"
+            alice.evaluate(press)
+            bob.evaluate(press)
+            a_cid, b_cid = call_id(alice), call_id(bob)
+            assert a_cid != b_cid, a_cid
+            won, lost = min(a_cid, b_cid), max(a_cid, b_cid)  # Python compares code points: ASCII order
+            for page in (alice, bob):
+                expect(page.locator(".call-screen")).to_have_attribute("data-call", won, timeout=30000)
+                expect(page.locator(".call-screen")).to_have_attribute("data-call-state", "connected", timeout=30000)
+            expect(bob2.locator(".call-screen")).to_have_count(0, timeout=20000)
+            alice.click(".call-screen button[aria-label='Hang up']")
+            for page in (alice, bob):
+                expect(page.locator(".call-screen")).to_have_count(0, timeout=20000)
+            for page, url in ((alice, a_talk), (bob, b_talk)):
+                logged(page, url, won, "answered")
+                expect(page.locator(f".bubble[data-kind=signal][data-call='{lost}']")).to_have_count(0)
+                expect(page.locator(".bubble.call.is-missed")).to_have_count(0)
+
+            # From here the clock moves. The browsers' clocks are Playwright's; the hosts' are their
+            # dev clocks (decision 220). Both move by the same seconds, so they agree afterwards.
+            def advance(s, *pages):
+                for base in (ALICE, BOB):
+                    httpx.post(base + "/dev/clock", json={"advance": s}).raise_for_status()
+                for page in pages:
+                    page.context.clock.fast_forward(s * 1000)
+
+            step = "L4: the missed call: nobody answers; 60 seconds on, every Bob device stops ringing"
+            for page in (alice, bob, bob2):
+                page.context.clock.install()
+            bob2.goto(APP + "#/")
+            alice.goto(alice_conn)
+            alice.click("button.call-btn[data-call=audio]")
+            miss_cid = call_id(alice)
+            for page in (bob, bob2):
+                expect(page.locator(".call-screen[data-call-state=ringing]")).to_have_attribute("data-call", miss_cid, timeout=20000)
+            advance(61, alice, bob, bob2)
+            expect(alice.locator(".call-screen")).to_have_attribute("data-outcome", "no-answer", timeout=10000)
+            expect(alice.locator(".call-screen .call-sub")).to_have_text("No answer")
+            for page in (bob, bob2):
+                expect(page.locator(".call-screen")).to_have_count(0, timeout=10000)
+            expect(logged(bob, b_talk, miss_cid, "missed")).to_contain_text("Missed")
+            expect(logged(alice, a_talk, miss_cid, "no-answer")).to_contain_text("No answer")
+
+            step = "L4: a stale offer: Bob's devices read it 90 seconds old; none rings, and it is logged missed"
+            for page in (bob, bob2):
+                page.context.clock.fast_forward(90_000)
+                page.evaluate("""() => { window.__rang = false; setInterval(() => {
+                  if (document.querySelector('.call-screen')) window.__rang = true; }, 50); }""")
+            alice.goto(alice_conn)
+            alice.click("button.call-btn[data-call=audio]")
+            stale_cid = call_id(alice)
+            entry = bob.locator(f".bubble[data-kind=signal][data-call='{stale_cid}']")
+            expect(entry).to_have_attribute("data-outcome", "missed", timeout=20000)
+            bob2.wait_for_timeout(1000)
+            for page in (bob, bob2):
+                assert not page.evaluate("window.__rang"), "a stale offer rang"
+            alice.click(".call-screen button[aria-label='Hang up']")
+            expect(alice.locator(".call-screen")).to_have_count(0, timeout=10000)
+            advance(90, alice)
+
+            step = "L4: Bob's app is closed; the offer's push opens the incoming call, and he answers"
+            # An empty tab holds Bob's context open and carries the DevTools session; the app is not in it.
+            blank = bob.context.new_page()
+            sw_cdp = bob.context.new_cdp_session(blank)
+            regs = []
+            sw_cdp.on("ServiceWorker.workerRegistrationUpdated", lambda e: regs.extend(e["registrations"]))
+            sw_cdp.send("ServiceWorker.enable")
+            until(blank, lambda: [r for r in regs if not r.get("isDeleted")], 10, "the worker's registration")
+            rid = [r for r in regs if not r.get("isDeleted")][0]["registrationId"]
+            bob.close()
+            bob2.close()
+            sw = blank.context.service_workers[0]
+            sw.evaluate("self.registration.getNotifications().then((ns) => ns.forEach((n) => n.close()))")
+            pushes = len(PUSHED)
+            alice.goto(alice_conn)
+            alice.click("button.call-btn[data-call=audio]")
+            push_cid = call_id(alice)
+            until(alice, lambda: len(PUSHED) > pushes, 30, "the offer's push")
+            call_notice = device.open(PUSHED[-1])
+            assert json.loads(call_notice).get("kind") == "signal", call_notice
+            sw_cdp.send("ServiceWorker.deliverPushMessage", {"origin": origin, "registrationId": rid, "data": call_notice.decode()})
+            titles = until(blank, lambda: sw.evaluate("self.registration.getNotifications().then((ns) => ns.map((x) => x.title))"),
+                           10, "the call's notification")
+            assert titles == ["Call from Alice Flow"], titles
+            # DevTools has no command to click a notification, and a click made in script may not
+            # open a window. So the worker's own handler runs on a synthetic click, and the window
+            # it asks for is opened here, as Chromium would.
+            sw.evaluate("""() => { self.__opened = []; self.clients.openWindow = (u) => { self.__opened.push(u); return Promise.resolve(null); };
+              return self.registration.getNotifications().then((ns) => {
+                self.dispatchEvent(new NotificationEvent('notificationclick', { notification: ns[0] })); }); }""")
+            opened = until(blank, lambda: sw.evaluate("self.__opened"), 10, "the click to ask for a window")
+            assert opened == [APP + "#/call/" + b_id], opened
+            bob = watch(blank.context.new_page())
+            bob.goto(opened[0])
+            ring = bob.locator(".call-screen[data-call-state=ringing]")
+            expect(ring).to_have_attribute("data-call", push_cid, timeout=20000)
+            expect(ring).to_contain_text("Alice Flow")
+            blank.close()
+            bob.click(".call-screen button[aria-label=Answer]")
+            for page in (alice, bob):
+                expect(page.locator(".call-screen")).to_have_attribute("data-call-state", "connected", timeout=30000)
+            bob.click(".call-screen button[aria-label='Hang up']")
+            for page in (alice, bob):
+                expect(page.locator(".call-screen")).to_have_count(0, timeout=20000)
+
+            step = "L4: a refused signal: Bob turns calls off, and Alice's host has not heard when she calls"
+            # Bob's host runs 310 seconds ahead, so Alice's host refuses its `changed` as outside the
+            # 300 seconds of a signed request (20 section 9.4); `changed` is not tried again.
+            httpx.post(BOB + "/dev/clock", json={"advance": 310}).raise_for_status()
             bob.goto(bob_conn)
             expect(bob.locator("[data-policy] input[value=signal]")).to_be_enabled()
             bob.locator("[data-policy] input[value=signal]").uncheck()
             expect(bob.locator("[data-policy] input[value=signal]")).not_to_be_checked()
+            bob.wait_for_timeout(4000)
+            assert offers_signal(ac, a_owner, a_id), "Alice's host heard of the change"
+            httpx.post(ALICE + "/dev/clock", json={"advance": 310}).raise_for_status()
+            for page in (alice, bob):
+                page.context.clock.fast_forward(310_000)
+            alice.goto(alice_conn)
+            alice.click("button.call-btn[data-call=audio]")
+            refused_cid = call_id(alice)
+            expect(alice.locator(".call-screen")).to_have_attribute("data-outcome", "not-opened", timeout=30000)
+            expect(alice.locator(".call-screen .call-sub")).to_have_text("Not opened · 422 refused")
+            entry = logged(alice, a_talk, refused_cid, "not-opened")
+            expect(entry).to_have_attribute("data-reason", "422")
+            expect(entry).to_contain_text("422 refused")
+
+            step = "L4: Alice's host reads Bob's side again; her call buttons go"
             reload_until(alice, alice_conn, lambda: alice.locator("button.call-btn").count() == 0, "Alice's call buttons to go")
             expect(alice.locator("[data-message]")).to_be_visible()
             browser.close()
@@ -832,8 +1032,11 @@ def main():
           "hold not pushed, delivered, retracted, stream update without reload, blocked composer gone, "
           "plain pair Not encrypted, contact form note and invite; "
           "level 4: calls allowed, two devices ring and one stops on answer, call push named, video both ways, "
+          "mute and camera off on the tracks and back, busy without a ring, "
           "channel text and file with the same bytes, answered with length in both logs, declined, companion "
-          "address with a part left out, inbox request answered, notes kept, calls off and buttons gone; "
+          "address with a part left out, inbox request answered, notes kept, glare to the lower id, "
+          "missed after 60 s, stale offer missed, push opens the call and it is answered, "
+          "refused signal not opened with 422, calls off and buttons gone; "
           "no console errors, no third-party requests")
     return 0
 

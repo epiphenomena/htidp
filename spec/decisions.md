@@ -1052,6 +1052,40 @@ Decided while writing:
      takes them only when the caller's policy lists `signal` (40 §5). The first flow run met
      this: Bob's answer was refused with `422` and Alice's call never connected. (40 §5, §6)
 
+### 2026-12-09 Step 16a: what the client's call tests found
+
+235. **An offer the peer's host would not take ends the call where it was made, and the call is
+     logged "Not opened" with the reason.** The caller's screen shows "Not opened · 422 refused"
+     (or 404, 409, 410, 413, timeout) as soon as its own host marks the offer's delivery `failed`,
+     and the conversation's entry says the same, carrying the code. A signal's `timeout` reads "no
+     answer in 60 seconds", since a signal is tried for 60 seconds, not the 7 days of a message.
+     *Why:* read from the code while writing the refused-signal test: the screen would have said
+     "Calling" until the 60-second ring ran out and then "No answer", blaming the peer for a refusal
+     the caller's own host already knew of. The flow test makes the case with a peer host that has
+     turned calls off but whose `changed` is refused as outside the 300-second window, so the
+     caller's host still offers the button. (30 §8, 40 §6)
+236. **Glare is read back from the conversation, not only on the device that saw it.** A call that
+     lost to glare (40 §7: the other side's offer for a lower call id, signed within 60 seconds
+     before this offer and before its hangup, and not already ended when this offer was made) is
+     not an entry of its own in the conversation; the call that won is. A device of the losing
+     side that did not make the call does not ring for the losing offer. The device that lost
+     sends its `hangup` only once its offer has gone; if it loses while the offer is still on its
+     way, it sends the offer's hangup right after. The losing device answers the winning offer at
+     any urgency, as 40 §7 has no urgency in it. *Why:* read from the code before the glare test
+     was written, the losing call would show twice: as a missed call at Bob's other device, which
+     rang for an offer about to be hung up, and as a "Cancelled" entry in both logs. Every device
+     reads the same signals, so the rule is a pure function (`lostTo` in `client/js/signal.js`) the
+     vectors test. The urgency rule came from the first glare run: the client had asked for
+     `interrupt`, so Alice, whose policy takes Bob's posts at a lower urgency, sat on "Calling"
+     while Bob's device kept its own call. (40 §7)
+237. **The flow test opens a call from a push without a real click on the notification.** It
+     delivers the push to the service worker through DevTools with the app closed, reads the
+     notification's title, then fires a synthetic `notificationclick` in the worker with
+     `clients.openWindow` replaced to record the address, and opens that address in a new tab as
+     Chromium would. *Why:* DevTools has no command to click a notification, and Chromium refuses
+     `openWindow` from an event the script made ("Not allowed to open a window"). The worker's own
+     handler still chooses the address; only the window's opening is the test's.
+
 ## Where the brief was changed, and why
 
 The brief is `bearings/steps/01-spec-level-1.md`. In six places the specification does not do

@@ -10,7 +10,7 @@ import { stamp, b64u, sha256, unb64u } from "./jose.js";
 import { signMessage, MAX_CHANNEL_FILE } from "./keys.js";
 import { newId } from "./seal.js";
 import { keyring, openOne, buildBody, retractUrgency, kindsOf } from "./messages.js";
-import { decide, glareWinner, sdpProblem, sdpMedia, FrameReader, chunks, readReply, FRESH, RING_FOR, GATHER_FOR, LABEL, MOST_VALUES } from "./signal.js";
+import { decide, glareWinner, lostTo, notTaken, sdpProblem, sdpMedia, FrameReader, chunks, readReply, FRESH, RING_FOR, GATHER_FOR, LABEL, MOST_VALUES } from "./signal.js";
 
 const RECENT = 120e3;       // on opening, connections with a message this recent are read for calls
 const WATCH_MS = 3000;      // while ringing or waiting, the call's conversation is read this often
@@ -107,6 +107,15 @@ async function scanOne(connId) {
     const s = await openOne(ctx, conn, ring, m);
     if (!s.refused && s.kind === "signal") opened.push({ m, s });
   }
+  // My offer that their host would not take: the call ends here, with the reason (decision 235).
+  if (call?.role === "caller" && call.connId === conn.id && call.state === "outgoing") {
+    const c = call;
+    const mine = opened.find((o) => o.s.call === c.id && o.s.step === "offer" && o.m.delivery === "failed");
+    if (mine) {
+      c.reason = mine.m.reason;
+      finish(c, "not-opened");
+    }
+  }
   for (const o of opened) {
     const key = `${host.acct.id} ${conn.id} ${o.m.seq}`;
     if (done.has(key)) continue;
@@ -133,17 +142,20 @@ async function act(host, conn, ring, send, { m, s }, opened) {
   if (s.step === "offer") {
     if (opened.some((o) => o.s.call === s.call && o.m.seq > m.seq)) return; // answered, declined or over
     // Glare: both called. The lower call id goes on; the other is hung up and the winner answered.
-    if (!signerIsOwner && call?.role === "caller" && call.connId === conn.id && call.state === "outgoing"
-        && fresh && m.urgency === "interrupt") {
+    // Any urgency: the person here already asked for this call, so it need not ring (decision 236).
+    if (!signerIsOwner && call?.role === "caller" && call.connId === conn.id && call.state === "outgoing" && fresh) {
       if (glareWinner(call.id, s.call) !== s.call) return;
       const mine = call;
-      await sendSignal(mine, { step: "hangup", seconds: 0 }).catch(() => null);
+      // An offer not yet sent is hung up by startCall once it is (decision 236).
+      if (mine.offered) await sendSignal(mine, { step: "hangup", seconds: 0 }).catch(() => null);
       teardown(mine);
       call = null;
       const c = newCall({ host, conn, ring, send, role: "callee", id: s.call, media: s.media, offerSdp: s.sdp });
       await answer(c);
       return;
     }
+    // Another of my devices called them back at once and won: this offer is about to be hung up.
+    if (!signerIsOwner && lostTo(s.call, opened.map((o) => o.s))) return;
     const d = decide({ step: "offer", signerIsOwner, madeOffer, urgency: m.urgency, signed: s.signed, now: stamp(), busy: inCall() });
     if (d === "busy") {
       // Busy only for an offer that would have rung: a stale one is a missed call, not a refusal.
@@ -223,6 +235,11 @@ export async function startCall(c0, conn, kind) {
     checkSdp(sdp, c.media);
     if (call !== c) return;
     await sendSignal(c, { step: "offer", sdp, media: c.media }, offerUrgency(c.send));
+    c.offered = true;
+    if (call !== c) { // lost to glare while the offer was on its way
+      await sendSignal(c, { step: "hangup", seconds: 0 }).catch(() => null);
+      return;
+    }
     c.timers.push(setTimeout(() => { if (call === c && c.state === "outgoing") hangUp(c, "no-answer"); }, RING_FOR * 1000));
     scan(c.connId); // marks the offer as seen
   } catch (e) {
@@ -625,6 +642,7 @@ function paint() {
 
 function subText(c) {
   if (c.state === "ended") {
+    if (c.outcome === "not-opened") return `Not opened · ${notTaken(c.reason)}`;
     return { declined: "Declined", busy: "Busy", "no-answer": "No answer", missed: "Missed", failed: "Could not connect", elsewhere: "Answered on another device" }[c.outcome] || "Call ended";
   }
   if (c.state === "ringing") return callLabel(c.media);

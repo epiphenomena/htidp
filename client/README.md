@@ -87,12 +87,24 @@ pushes nothing; Bob reads both and the file's bytes match; Alice sees delivered 
 and Bob's open conversation shows "Retracted" without a reload; Bob turns "May send" off and
 Alice's composer goes; Carol, with no keys, writes to Alice and both see "Not encrypted";
 Alice turns on her contact form, a stranger posts the HTML form, and Alice invites them. Then
-level 4: Bob allows calls and card requests at interrupt and adds a second device; Alice makes a
-video call, both of Bob's devices ring, the push names the call, Bob answers and the other stops;
-both see the other's video; a text and a file cross the data channel with the same bytes; both
-logs show the call answered with its length; a second call is declined; in companion mode Alice
-asks for an address and Bob sends it with the postal code left out; a request through the inbox
-is answered with a reply and kept as notes; Bob turns calls off and Alice's call buttons go.
+level 4: Bob allows calls and card requests at interrupt and adds a second device; Carol sets up
+keys and connects with Bob, and each allows the other's calls; Alice makes a video call, both of
+Bob's devices ring, the push names the call, Bob answers and the other stops; both see the
+other's video; Mute and Camera off turn Alice's tracks off (`track.enabled`, and Bob's picture
+goes black), the buttons say so, and pressed again they come back; Carol calls Bob during the
+call, his Desk never shows her call, Carol sees "Busy", and both logs show it; a text and a file
+cross the data channel with the same bytes; both logs show the call answered with its length; a
+second call is declined; in companion mode Alice asks for an address and Bob sends it with the
+postal code left out; a request through the inbox is answered with a reply and kept as notes;
+Alice and Bob call each other at once and only the lower call id connects, with no entry for the
+other. Then the clock moves (Playwright's in the browsers, the dev clock on the hosts): 61
+seconds on, an unanswered call stops ringing on both of Bob's devices, Alice sees "No answer" and
+Bob's log shows it missed; with Bob's devices 90 seconds ahead, an offer arrives stale, rings
+nowhere and is logged missed; with Bob's app closed, the offer's push reaches his service worker,
+the notification reads "Call from Alice Flow", and its click handler opens the incoming call,
+which Bob answers (a synthetic click, decision 237); Bob turns calls off while his host's clock
+is 310 seconds ahead, so Alice's host refuses the `changed`, and Alice's call ends at once as
+"Not opened · 422 refused"; once her host reads Bob's side again her call buttons go.
 Chromium runs with a fake camera and microphone and without mDNS host candidates, so the two
 contexts connect with no STUN or TURN server. It
 fails on any console error and any request that leaves 127.0.0.1, except the organisation file

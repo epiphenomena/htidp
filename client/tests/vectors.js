@@ -1,7 +1,7 @@
 // Runs the client's crypto module against every file in spec/vectors/. vectors.py serves the
 // repository root and opens vectors.html in Chromium; the results land in window.RESULTS.
 
-import { Refused, hex, toHex, b64u, unb64u, utf8, sha256, kidOf, edFromSeed, xFromPrivate, makeJws } from "../js/jose.js";
+import { Refused, hex, toHex, b64u, unb64u, utf8, sha256, kidOf, edFromSeed, xFromPrivate, makeJws, stamp } from "../js/jose.js";
 import {
   wordlist, WORDLIST_SHA256, phraseOf, entropyOf, rootSeedOf, rootOf, readKeySet, seqOutcome, safetyNumber,
   contentDigest, signatureBase, checkChain, readOrgFile, splitChains, readSigned, verifyBundle, issueVouch, readVouch,
@@ -12,7 +12,7 @@ import {
   FILE_AAD, newId, sealFile, sealMessage, openMessage,
 } from "../js/seal.js";
 import { decryptPush, decryptPushB64 } from "../js/webpush.js";
-import { openLevel4, decide, glareWinner, FrameReader, chunks, LABEL } from "../js/signal.js";
+import { openLevel4, decide, glareWinner, lostTo, notTaken, FrameReader, chunks, LABEL, FRESH, RING_FOR } from "../js/signal.js";
 
 const results = [];
 const out = document.getElementById("out");
@@ -397,6 +397,40 @@ async function run() {
   }
   same("call.json glare: the lower call id wins", glareWinner(call.glare["alice-call"], call.glare["bob-call"]), call.glare.winner);
   same("call.json glare: either order", glareWinner(call.glare["bob-call"], call.glare["alice-call"]), call.glare.winner);
+  {
+    // What the flows lean on, worked out here rather than in spec/vectors (step 16a).
+    // Glare compares ASCII: "-" (0x2D) < "0" (0x30) < "A" (0x41) < "_" (0x5F) < "a" (0x61).
+    same("glare: '-' before '0'", glareWinner("0aaa", "-aaa"), "-aaa");
+    same("glare: '_' before 'a'", glareWinner("aaaa", "_aaa"), "_aaa");
+    same("glare: 'Z' before '_'", glareWinner("_aaa", "Zaaa"), "Zaaa");
+    same("glare: a prefix wins", glareWinner("abcd", "abc"), "abc");
+    // Ringing: 60 seconds of freshness either way, and 60 seconds of ring.
+    same("ring: FRESH and RING_FOR are 60", [FRESH, RING_FOR], [60, 60]);
+    const at = (s) => stamp(Date.parse("2026-12-01T12:00:00Z") / 1000 + s);
+    const offerAt = (now, extra = {}) => decide({ step: "offer", signerIsOwner: false, madeOffer: false, urgency: "interrupt",
+      signed: at(0), now: at(now), busy: false, ...extra });
+    same("stale: 60 seconds old rings", offerAt(60), "ring");
+    same("stale: 61 seconds old is missed", offerAt(61), "missed");
+    same("stale: 60 seconds ahead rings", offerAt(-60), "ring");
+    same("stale: 61 seconds ahead is missed", offerAt(-61), "missed");
+    same("stale: at digest is missed", offerAt(0, { urgency: "digest" }), "missed");
+    same("busy: in a call answers busy", offerAt(0, { busy: true }), "busy");
+    same("busy: my own offer is ignored", offerAt(0, { signerIsOwner: true }), "ignore");
+    // Glare read back from a conversation (decision 236). "A" calls "B"; "B" calls back with a lower id.
+    const sig = (call, step, signer, s) => ({ call, step, signer, signed: at(s) });
+    const crossed = [sig("b1", "offer", "A", 0), sig("a1", "offer", "B", 1), sig("b1", "hangup", "A", 2), sig("a1", "answer", "A", 3)];
+    same("glare log: the higher id lost to the lower", lostTo("b1", crossed), "a1");
+    same("glare log: the winner did not lose", lostTo("a1", crossed), null);
+    same("glare log: before the loser's hangup only", lostTo("b1", [sig("b1", "offer", "A", 0), sig("b1", "hangup", "A", 30), sig("a1", "offer", "B", 31)]), null);
+    same("glare log: a call back after a hangup is its own call",
+      lostTo("b1", [sig("a1", "offer", "B", 0), sig("a1", "hangup", "B", 5), sig("b1", "offer", "A", 10), sig("b1", "hangup", "A", 70)]), null);
+    same("glare log: an answered call did not lose", lostTo("b1", [sig("b1", "offer", "A", 0), sig("a1", "offer", "B", 1), sig("b1", "answer", "B", 2)]), null);
+    same("glare log: more than 60 seconds before is not glare", lostTo("b1", [sig("a1", "offer", "B", 0), sig("b1", "offer", "A", 61)]), null);
+    same("glare log: 60 seconds before is glare", lostTo("b1", [sig("a1", "offer", "B", 0), sig("b1", "offer", "A", 60)]), "a1");
+    same("glare log: my own lower offer is not glare", lostTo("b1", [sig("b1", "offer", "A", 0), sig("a1", "offer", "A", 1)]), null);
+    same("not taken: 422", notTaken("422"), "422 refused");
+    same("not taken: timeout is 60 seconds", notTaken("timeout"), "timeout no answer in 60 seconds");
+  }
   const cref = await load("call-refused.json");
   const asked = Object.fromEntries((call.payloads.request ? [[call.payloads.request.id, call.payloads.request.fields]] : []));
   for (const c of cref.client) {
