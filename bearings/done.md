@@ -4,6 +4,13 @@ Finished items moved out of BEARINGS.md by `bb compact`, newest first.
 
 ## 2026-11
 
+- 2026-11-30 Step 10: level 3 messages spec (30-32); check.py 276 passed incl. 153 vector checks and RFC 8291 A
+- 2026-11-30 Step 11a: level 3 on the Python host; suite 364 passed, 3 skipped (python); level 3 tests skip on ts and go
+- 2026-11-30 Step 13: level 4 spec (40 calls, 41 data); check.py 339 passed; decisions 189-219
+- 2026-11-30 Step 14a: level 4 on the Python host; suite 380 passed, 5 skipped (python); ts and go 366 passed, 19 skipped
+- 2026-11-30 Step 14b: level 4 on the Workers host; keyed hosts post changed (224); suite ts 382/5, go 368/19
+- 2026-11-30 Step 14c: level 4 on the Go host; all three hosts at level 4; suite 382 passed, 5 skipped on every host and pair
+- 2026-11-30 Step 15: level 4 client; vectors 150 passed; flow with real calls passes on three host pairs. All four levels built
 - 2026-11-30 Step 11b: level 3 on the Workers host; suite 364 passed, 3 skipped (ts); both ts pairs with python pass
 - 2026-11-30 Step 11c: level 3 on the Go host; suite 364 passed, 3 skipped on all three hosts and on python:go, go:ts
 - 2026-11-30 Step 12: level 3 client; vectors 115 passed; flow passes on three host pairs; suite 366 passed, 3 skipped on each host

@@ -7,7 +7,7 @@ home: wally
 zmx: w.htidp
 waiting_on: []
 blocked: []
-next: [step 16a client call tests (running), then 16b relay tests, then 16c notes on the host]
+next: [step 16b relay tests (running), then 16c notes on the host]
 ---
 ## Upkeep
 - README / CLAUDE.md: when how to build, run or test changes.
@@ -28,10 +28,11 @@ next: [step 16a client call tests (running), then 16b relay tests, then 16c note
 - [x] 15 Client: calls, video, companion mode, the "send your address" form
 
 ### Gaps left by levels 3 and 4
-- [ ] 16a Client tests for glare, busy, the 60-second missed call, a refused signal, mute and camera off, and opening a call from its push
+- [x] 16a Client tests for glare, busy, the 60-second missed call, a refused signal, mute and camera off, and opening a call from its push
 - [ ] 16b Unit tests for the Workers host's relay credentials (hosts/ts/src/relay.ts): reuse until half-life, config change, Cloudflare failure
 - [ ] 16c Notes from card replies kept by the owner's host, not one browser's localStorage (supersedes decision 229)
 - [ ] Calls tested only on one machine with no relay; try two networks once a TURN server exists (waits on relay credentials)
+- [ ] Flow lost its check that Bob does not see a new phone number before Refresh (16a removed it: the peer's changed can arrive first); make Refresh's effect testable again
 
 ### Yours, when you choose
 - [ ] Deploy the Workers host and client to a public address
@@ -67,15 +68,9 @@ next: [step 16a client call tests (running), then 16b relay tests, then 16c note
 ## Inbox
 
 ## Done
+- 2026-12-09 Step 16a: call tests for glare, busy, missed, stale, refused, mute, push open; two client bugs fixed (235, 236); vectors 172
 - 2026-12-08 Pushed to GitHub (843d700..491e6d3), after stripping the 22 MB Go binary from the 71 unpushed commits
-- 2026-11-30 Step 15: level 4 client; vectors 150 passed; flow with real calls passes on three host pairs. All four levels built
-- 2026-11-30 Step 14c: level 4 on the Go host; all three hosts at level 4; suite 382 passed, 5 skipped on every host and pair
-- 2026-11-30 Step 14b: level 4 on the Workers host; keyed hosts post changed (224); suite ts 382/5, go 368/19
-- 2026-11-30 Step 14a: level 4 on the Python host; suite 380 passed, 5 skipped (python); ts and go 366 passed, 19 skipped
-- 2026-11-30 Step 13: level 4 spec (40 calls, 41 data); check.py 339 passed; decisions 189-219
-- 2026-11-30 Step 11a: level 3 on the Python host; suite 364 passed, 3 skipped (python); level 3 tests skip on ts and go
-- 2026-11-30 Step 10: level 3 messages spec (30-32); check.py 276 passed incl. 153 vector checks and RFC 8291 A
 - 2026-11-30 Step 9: level 2 client; vectors 88 passed; flow passes on three host pairs; suite 334 passed, 1 skipped
 - 2026-11-30 Step 8c: level 2 on the Go host; suite 332 passed, 1 skipped on all three hosts; level 2 tests pass for every pair with go
 - 2026-11-30 Step 8b: level 2 on the Workers host; suite 332 passed, 1 skipped (ts); python:ts level 2 pass
-- 14 earlier items in [bearings/done.md](bearings/done.md).
+- 21 earlier items in [bearings/done.md](bearings/done.md).
