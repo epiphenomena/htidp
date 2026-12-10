@@ -272,13 +272,27 @@ def main():
             expect(alice.locator(".share-rows li", has_text="512-555-0100")).to_contain_text("Added")
             expect(alice.locator(".they-see")).to_contain_text("512-555-0100")
 
-            step = "Bob refreshes and sees it"
+            step = "Bob's host fetches it on Alice's changed"
             bob.click(".contact-row:has-text('Alice Flow')")
             expect(bob.locator(".hero h1")).to_have_text("Alice Flow")
-            # Whether the card already shows the phone here is a race: Alice's host may post
-            # `changed` (10 section 5.1) before this check. The go/ts baseline run of step 16a
-            # failed here, with the phone already shown.
+            # Whether the card shows the phone before Refresh is a race: Alice's host posts
+            # `changed` (10 section 5.1), and Bob's host fetches on it. So wait for that fetch,
+            # and test Refresh by the time of the fetch it makes (decision 248).
+            def phone_shown():
+                bob.reload()
+                bob.locator(".hero h1").wait_for()
+                return "512-555-0100" in bob.locator(".panel").first.inner_text()
+            until(bob, phone_shown, 60, "the phone at Bob's after Alice's changed")
+
+            step = "Bob refreshes: his host fetches Alice's side again"
+            fetched = bob.locator(".meta:has(button:has-text('Refresh')) time")
+            before = fetched.get_attribute("datetime")
+            # Hosts give times to the second: start the Refresh in a later second than the last fetch.
+            time.sleep(1.1)
+            pressed = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
             bob.click("button:has-text('Refresh')")
+            until(bob, lambda: (fetched.get_attribute("datetime") or "") >= pressed, 20,
+                  f"a fetch at or after {pressed} on Refresh (it was {before})")
             expect(bob.locator(".panel").first).to_contain_text("512-555-0100")
 
             step = "Bob ends it"

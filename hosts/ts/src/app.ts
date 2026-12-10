@@ -842,6 +842,15 @@ export class App implements H {
     let v: Record<string, unknown> = {};
     const fields = full.actions[act]?.fields ?? {};
     if (Object.keys(fields).length) v = check(await readBody(req), fields);
+    // 00 §7: every field rule, then the 409 of an action not shown or of the limit (decisions 243, 247).
+    let noteValue: Value = "";
+    let policy: string | null = null;
+    if (act === "policy") policy = await M.connPolicyFrom(this, c, v);
+    if (act === "add-note") {
+      noteValue = newValue(v);
+      const from = (v.from as string | undefined) || undefined;
+      if (from && !MESSAGE_ID.test(from)) throw bad([{ field: "from", detail: "a message id: 22 to 64 characters of A-Z a-z 0-9 _ -" }]);
+    }
     if (!shown.has(act)) throw new HttpError(409, `This connection does not take ${act} now.`);
     const answer = async () => {
       const { r } = await this.connResOf(acct, c.id);
@@ -861,7 +870,7 @@ export class App implements H {
         return answer();
       }
       case "policy":
-        await M.setConnPolicy(this, c, v);
+        await M.setConnPolicy(this, c, policy);
         await notifyChanged(this, acct.name, c.id);
         return answer();
       case "rename":
@@ -871,10 +880,8 @@ export class App implements H {
         // 12 §7: the owner's alone, so no changed is posted and the side does not change.
         const notes = notesOf(c);
         if (notes.length >= MAX_NOTES) throw new HttpError(409, `A connection holds at most ${MAX_NOTES} notes.`);
-        const value = newValue(v);
         const from = (v.from as string | undefined) || undefined;
-        if (from && !MESSAGE_ID.test(from)) throw bad([{ field: "from", detail: "a message id: 22 to 64 characters of A-Z a-z 0-9 _ -" }]);
-        const note = tidyNote({ id: newId("n"), property: v.property as string, value, label: (v.label as string | undefined) || undefined, from, at: now() });
+        const note = tidyNote({ id: newId("n"), property: v.property as string, value: noteValue, label: (v.label as string | undefined) || undefined, from, at: now() });
         await this.saveNotes(c, [...notes, note]);
         const r = noteRes(this.ob, c, note);
         if (this.html(req)) return seeOther(self, "owner");
@@ -925,12 +932,13 @@ export class App implements H {
     if (no) return no;
     const fields = noteRes(this.ob, { ...c, forwarded: null }, n).actions[act].fields;
     const v = Object.keys(fields).length ? check(await readBody(req), fields) : {};
+    // 00 §7: a bad field is 422 before the 409 of an action not shown (decision 247).
+    const [value, label] = act === "update" ? changedValue(n.property, n.value, n.label ?? null, v) : [n.value, n.label ?? null];
     if (!(act in r.actions)) throw new HttpError(409, `This note does not take ${act} now.`);
     if (act === "remove") {
       await this.saveNotes(c, notes.filter((x) => x.id !== n.id));
       return doneOr303(req, U.conn(this.ob, c.id), "owner");
     }
-    const [value, label] = changedValue(n.property, n.value, n.label ?? null, v);
     const fresh = tidyNote({ ...n, value, label: label ?? undefined });
     await this.saveNotes(c, notes.map((x) => (x.id === n.id ? fresh : x)));
     return this.changed(req, noteRes(this.ob, c, fresh), acct, U.conn(this.ob, c.id));

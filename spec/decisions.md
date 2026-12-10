@@ -1139,6 +1139,31 @@ Decided while writing:
      `at` is the host's, not the old one.** *Why:* the brief says once and then removed; the
      old store kept only a flattened address and its own time. (41 §5)
 
+### 2026-12-10 Step 16d: the order of checks on an action not shown, and Refresh in the flow
+
+247. **On the owner interface, a bad field is `422` even where the action is not shown; the
+     `409` of an action not shown comes after every field rule, as 00 §7's order puts it. The
+     fields checked are the ones the action takes when shown.** This holds for every action of a
+     connection and of a note, in every state: on a forwarded connection, `add-note` with a bad
+     `property` is `422` and a good one `409`; a note's `update` with an empty `value` is `422`.
+     `verify` on a connection whose peer's key set is not held has no fields to check, so it is
+     `409`. *Why:* 12 §7 says an action not shown gets `409`, but not before what; 00 §7 says
+     `422` comes before `409` unless an action says otherwise, and none does. The Workers and Go
+     hosts already read the fields first (the Go code cites 00 §7); the Python host answered
+     `409` before reading the body, for every connection and note action. It now reads the
+     fields first. The Workers host checked the `add-note` limit before the value, so a bad
+     value at 100 notes was `409`, against 243; it now checks the value first. The suite tests
+     both. (00 §7, 12 §7)
+248. **The flow tests Refresh by the time of the fetch it makes, not by a card the page did not
+     yet show.** Once Bob's page shows the phone Alice shared (her host's `changed`, 10 §5.1, has
+     been fetched on), the flow waits into the next second, presses Refresh, and waits for the
+     page's "Fetched" time to reach the second it was pressed in. *Why:* step 16a removed the
+     check that Bob does not see the phone before Refresh: Alice's host can post `changed` and
+     Bob's host fetch on it before the check runs. A host stores `fetched` on a `200` or a `304`
+     (12 §7, `theirs`), so a Refresh that fetches moves it even when nothing changed, and nothing
+     else fetches in that second: the `changed` fetch is done, and the side's `max-age` is far
+     longer. No host change. (12 §7)
+
 ## Where the brief was changed, and why
 
 The brief is `bearings/steps/01-spec-level-1.md`. In six places the specification does not do

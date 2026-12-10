@@ -164,7 +164,7 @@ export function cardRes(base: string, entries: EntryRow[]): Res {
     { entries: entries.map((e) => entryRes(base, e)) },
     { self: c, owner: U.owner(base) },
     {
-      "add-entry": { href: `${c}/add-entry`, fields: ADD_ENTRY_FIELDS },
+      "add-entry": { href: `${c}/add-entry`, fields: ADD_ENTRY_FIELDS, groups: ADR_GROUP },
     },
     "Card",
   );
@@ -432,6 +432,8 @@ export const MAX_NOTES = 100;
 export const MESSAGE_ID = /^[A-Za-z0-9_-]{22,64}$/;
 
 export const ADD_NOTE_FIELDS: Fields = { ...ADD_ENTRY_FIELDS, from: { type: "text", max: 64 } };
+/** The add-note form's address parts in a fieldset, as on the Python host's page. */
+const ADR_GROUP = { "Address (for adr only)": [...ADR_PARTS] };
 
 export const notesOf = (c: ConnRow): Note[] => (c.notes ? (JSON.parse(c.notes) as Note[]) : []);
 
@@ -451,7 +453,7 @@ export function noteRes(base: string, c: ConnRow, n: Note): Res {
   const actions: Res["actions"] = c.forwarded
     ? {}
     : {
-        update: { href: `${self}/update`, fields: entryFields(n.property, n.value, n.label) },
+        update: { href: `${self}/update`, fields: entryFields(n.property, n.value, n.label), disclose: "Edit" },
         remove: { href: `${self}/remove`, fields: {} },
       };
   return new Res(
@@ -493,7 +495,7 @@ export function connRes(base: string, c: ConnRow, entries: EntryRow[], views: Vi
     },
     policy: { href: `${self}/policy`, fields: policyFieldsFor(policy, true) },
     rename: { href: `${self}/rename`, fields: { petname: { type: "text", max: 80, prefill: c.petname ?? "" } } },
-    "add-note": { href: `${self}/add-note`, fields: ADD_NOTE_FIELDS },
+    "add-note": { href: `${self}/add-note`, fields: ADD_NOTE_FIELDS, groups: ADR_GROUP },
     refresh: { href: `${self}/refresh`, fields: {} },
     verify: { href: `${self}/verify`, fields: l2?.verify ?? {} },
     end: { href: `${self}/end`, fields: {} },
@@ -502,7 +504,7 @@ export function connRes(base: string, c: ConnRow, entries: EntryRow[], views: Vi
   };
   const actions: Res["actions"] = {};
   for (const [k, a] of Object.entries(all)) if (shown.has(k)) actions[k] = a;
-  return new Res(
+  const r = new Res(
     "owner-connection",
     {
       id: c.id,
@@ -527,6 +529,8 @@ export function connRes(base: string, c: ConnRow, entries: EntryRow[], views: Vi
     actions,
     displayName(c),
   );
+  r.sections = [{ heading: "Notes", member: "notes", action: "add-note" }];
+  return r;
 }
 
 export function connsRes(base: string, conns: ConnRow[], views: ViewRow[], last: Map<string, LastMessage> = new Map()): Res {

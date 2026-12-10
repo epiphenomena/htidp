@@ -38,7 +38,7 @@ form{margin:1rem 0;padding:.6rem .8rem;border:1px solid #8884;border-radius:6px}
 label{display:block}input,select,textarea{font:inherit;max-width:100%}
 input:not([type=checkbox]),select,textarea{display:block;width:100%;box-sizing:border-box}
 fieldset{border:1px solid #8884;border-radius:6px}fieldset label{display:block}
-ul.items{list-style:none;padding:0}ul.items>li{border-top:1px solid #8884;padding:.5rem 0}
+.items{list-style:none;padding:0}.items>li{border-top:1px solid #8884;padding:.5rem 0}
 .h-card{padding:.4rem .8rem;border-left:3px solid #8888;margin:.5rem 0}
 .meta{color:#777;font-size:.9rem}code,data{font-family:inherit}
 `
@@ -103,7 +103,16 @@ func labelOf(name string) string {
 // writeRes writes the members, links and actions of a resource. The root's own type and self
 // link are on <body> and in <head>; a nested resource carries both on its <li>.
 func writeRes(b *strings.Builder, res *Res, root bool) {
-	writeMembers(b, res.Members)
+	inSection := map[string]bool{}
+	for _, s := range res.Sections {
+		inSection[s.Member], inSection["action:"+s.Action] = true, true
+	}
+	for _, kv := range res.Members {
+		if !inSection[kv.K] {
+			writeMember(b, kv.K, kv.V)
+		}
+	}
+	writeSections(b, res)
 	var links []Link
 	for _, l := range res.Links {
 		if root && l.Rel == "self" {
@@ -130,7 +139,43 @@ func writeRes(b *strings.Builder, res *Res, root bool) {
 		b.WriteString("</p>\n")
 	}
 	for _, a := range res.Actions {
-		writeForm(b, a, res.Members)
+		if !inSection["action:"+a.Name] {
+			writeForm(b, a, res.Members)
+		}
+	}
+}
+
+// writeSections writes each section: its heading, its list and the form that adds to it, when
+// either is there.
+func writeSections(b *strings.Builder, res *Res) {
+	for _, s := range res.Sections {
+		v, _ := res.Members.Get(s.Member)
+		items, _ := v.([]*Res)
+		var act *Action
+		for _, a := range res.Actions {
+			if a.Name == s.Action {
+				act = a
+			}
+		}
+		if len(items) == 0 && act == nil {
+			continue
+		}
+		b.WriteString("<h2>" + esc(s.Heading) + "</h2>\n")
+		if len(items) > 0 {
+			b.WriteString("<ol class=\"items\">\n")
+			for _, r := range items {
+				b.WriteString(`<li data-member="` + esc(s.Member) + `" data-type="` + esc(r.Type) + `">` + "\n")
+				if r.Title != "" {
+					b.WriteString("<h3>" + esc(r.Title) + "</h3>\n")
+				}
+				writeRes(b, r, false)
+				b.WriteString("</li>\n")
+			}
+			b.WriteString("</ol>\n")
+		}
+		if act != nil {
+			writeForm(b, act, res.Members)
+		}
 	}
 }
 
@@ -264,16 +309,39 @@ var actionLabels = map[string]string{
 }
 
 func writeForm(b *strings.Builder, a *Action, members Obj) {
+	if a.Disclose != "" {
+		b.WriteString("<details><summary>" + esc(a.Disclose) + "</summary>\n")
+	}
 	b.WriteString(`<form method="post" action="` + esc(a.Href) + `" data-action="` + esc(a.Name) + `">` + "\n")
 	for _, f := range a.Fields {
 		if f.Type == "list" {
 			b.WriteString(`<input type="hidden" name="_lists" value="` + esc(f.Name) + `">` + "\n")
 		}
 	}
-	for _, f := range a.Fields {
-		if !f.NoHTML {
-			writeField(b, f, a, members)
+	// a run of fields in one group goes in a fieldset with the group's legend
+	groupOf := map[string]string{}
+	for _, g := range a.Groups {
+		for _, n := range g.Names {
+			groupOf[n] = g.Legend
 		}
+	}
+	open := ""
+	for _, f := range a.Fields {
+		if f.NoHTML {
+			continue
+		}
+		g := groupOf[f.Name]
+		if open != "" && g != open {
+			b.WriteString("</fieldset>\n")
+		}
+		if g != "" && g != open {
+			b.WriteString("<fieldset><legend>" + esc(g) + "</legend>\n")
+		}
+		open = g
+		writeField(b, f, a, members)
+	}
+	if open != "" {
+		b.WriteString("</fieldset>\n")
 	}
 	label := a.Label
 	if label == "" {
@@ -283,6 +351,9 @@ func writeForm(b *strings.Builder, a *Action, members Obj) {
 		}
 	}
 	b.WriteString(`<p><button>` + esc(label) + `</button></p>` + "\n</form>\n")
+	if a.Disclose != "" {
+		b.WriteString("</details>\n")
+	}
 }
 
 // current gives the current value of a field with options (00 §3): the member of the same name.

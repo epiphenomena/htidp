@@ -94,4 +94,7 @@ def test_limit(pair, alice):
         out = alice.post_raw(href, body, ctype, expect="any")
         assert out.status in (201, 303), f"note {i + 1} answered {out.status}"
     alice.act(a, "add-note", {"property": "note", "value": "one too many"}, expect=409)
+    # a bad field is 422 before the limit's 409 (decision 243)
+    alice.act(a, "add-note", {"property": "email", "value": "no at sign"}, expect=422)
+    alice.act(a, "add-note", {"property": "note", "value": "x", "from": "short"}, expect=422)
     assert len(_notes(alice, a)) == 100

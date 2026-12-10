@@ -773,14 +773,19 @@ class Host(Calls, Messaging, Keyed):
         if not conn["one_sided"]:
             links["messages"] = self.link(url + "/messages")
         out["links"] = links
-        shown = self.connection_actions_shown(conn)
-        share = self.share_fields(account) if "share" in shown else None
-        fields = {"share": share, "rename": F_RENAME, "forward": F_SIDE, "policy": I.policy_fields(use_view=True),
-                  "add-note": F_ADD_NOTE}
-        if "verify" in shown:
-            fields["verify"] = self.verify_fields(conn)
-        out["actions"] = {name: self.action(f"{url}/{name}", fields.get(name)) for name in shown}
+        out["actions"] = {name: self.action(f"{url}/{name}", self.connection_action_fields(conn, name))
+                          for name in self.connection_actions_shown(conn)}
         return out
+
+    def connection_action_fields(self, conn: dict, name: str) -> dict | None:
+        """The fields a connection action takes, whether or not it is shown now: a bad field is
+        `422` before the `409` of an action not shown (00 §7, decision 247)."""
+        if name == "share":
+            return self.share_fields(conn["account"])
+        if name == "verify":
+            return self.verify_fields(conn) if self.peer_keys(conn) is not None else None
+        return {"rename": F_RENAME, "forward": F_SIDE, "policy": I.policy_fields(use_view=True),
+                "add-note": F_ADD_NOTE}.get(name)
 
     def connection_summary_json(self, conn: dict, last: dict | None = None) -> dict:
         """12, section 7: a connection as the list holds it. What a row shows, the links that
@@ -1036,8 +1041,9 @@ class Host(Calls, Messaging, Keyed):
     def note(self, conn: dict, note_id: str) -> dict | None:
         return next((n for n in conn.get("notes") or [] if n["id"] == note_id), None)
 
-    def add_note(self, conn: dict, fields: dict) -> dict:
-        notes = list(conn.get("notes") or [])
+    @staticmethod
+    def new_note(fields: dict) -> dict:
+        """The note add-note was given, with its 422 rules (12 §7): property, value, label, from."""
         prop = fields["property"]
         if prop == "adr":
             value = {p: fields[p] for p in cards.ADR_PARTS if fields.get(p)}
@@ -1049,20 +1055,30 @@ class Host(Calls, Messaging, Keyed):
             raise field_error(name, detail)
         if fields.get("from") and not MESSAGE_ID.match(fields["from"]):
             raise field_error("from", "a message id: 22 to 64 characters of A-Z a-z 0-9 _ -")
-        # fields first, then the limit, as the other hosts do (a bad field is 422 before any 409)
-        if len(notes) >= MAX_NOTES:
-            raise Problem(409, f"A connection holds at most {MAX_NOTES} notes.")
-        note = {"id": self.store.new_id(conn["account"], "n"), "property": prop, "value": value}
+        note = {"property": prop, "value": value}
         if fields.get("label"):
             note["label"] = fields["label"]
         if fields.get("from"):
             note["from"] = fields["from"]
-        note["at"] = iso(self.now())
+        return note
+
+    def add_note(self, conn: dict, new: dict) -> dict:
+        """Keeps a note checked by new_note. The fields were checked first, then the limit, as
+        the other hosts do (a bad field is 422 before any 409)."""
+        notes = list(conn.get("notes") or [])
+        if len(notes) >= MAX_NOTES:
+            raise Problem(409, f"A connection holds at most {MAX_NOTES} notes.")
+        note = {"id": self.store.new_id(conn["account"], "n"), **new, "at": iso(self.now())}
         self.save(conn, notes=notes + [note])
         return note
 
-    def update_note(self, conn: dict, note: dict, fields: dict) -> dict:
-        value, label = changed_entry(note["property"], note["value"], note.get("label"), fields)
+    @staticmethod
+    def note_change(note: dict, fields: dict) -> tuple:
+        """The value and label update would give the note, with the 422 rules of an entry's."""
+        return changed_entry(note["property"], note["value"], note.get("label"), fields)
+
+    def update_note(self, conn: dict, note: dict, change: tuple) -> dict:
+        value, label = change
         note["value"] = value
         if label:
             note["label"] = label

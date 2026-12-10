@@ -100,13 +100,16 @@ export async function setViewPolicy(h: H, v: ViewRow, got: Obj): Promise<void> {
   await run(h.db, "update views set policy = ? where id = ?", JSON.stringify(next), v.id);
 }
 
-export async function setConnPolicy(h: H, c: ConnRow, got: Obj): Promise<void> {
-  let value: string | null = null;
-  if (!got["use-view"]) {
-    const next = I.policyChange(await policyInForce(h, c), got);
-    if (typeof next === "string") throw fieldError(next, "not among the options");
-    value = JSON.stringify(next);
-  }
+/** The own policy `policy` would set, as stored, or null to use the view's; 422 for a value not
+ *  among the options. Checked before the 409 of an action not shown (00 §7). */
+export async function connPolicyFrom(h: H, c: ConnRow, got: Obj): Promise<string | null> {
+  if (got["use-view"]) return null;
+  const next = I.policyChange(await policyInForce(h, c), got);
+  if (typeof next === "string") throw fieldError(next, "not among the options");
+  return JSON.stringify(next);
+}
+
+export async function setConnPolicy(h: H, c: ConnRow, value: string | null): Promise<void> {
   await run(h.db, "update connections set policy = ? where id = ?", value, c.id);
 }
 

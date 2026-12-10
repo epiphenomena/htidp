@@ -83,6 +83,10 @@ func entryUpdateFields(prop string) []*Field {
 	return fs
 }
 
+// adrGroup puts the address parts of add-entry and add-note in a fieldset on the page, as the
+// Python host's page does.
+var adrGroup = []Group{{Legend: "Address (for adr only)", Names: adrParts}}
+
 // addNoteFields are add-entry's, and the id of the reply a note came from (12 §7).
 func addNoteFields() []*Field {
 	return append(addEntryFields(), text("from", "From reply", 64))
@@ -101,8 +105,8 @@ func (a *App) noteRes(c *Conn, n *Note) *Res {
 	r.Members.Put("at", rfc(n.At))
 	r.Links = []Link{{"self", self, ""}}
 	if c.Forward == "" {
-		r.Actions = []*Action{{Name: "update", Href: self + "/update", Prefill: true, Fields: entryUpdateFields(n.Property)},
-			{Name: "remove", Href: self + "/remove"}}
+		r.Actions = []*Action{{Name: "update", Href: self + "/update", Prefill: true, Fields: entryUpdateFields(n.Property),
+			Disclose: "Edit"}, {Name: "remove", Href: self + "/remove"}}
 	}
 	return r
 }
@@ -116,7 +120,7 @@ func (a *App) cardRes(acct string, entries []*Entry) *Res {
 	}
 	r.Members.Put("entries", items)
 	r.Links = []Link{{"self", o + "/card", ""}, {"owner", o, ""}}
-	r.Actions = []*Action{{Name: "add-entry", Href: o + "/card/add-entry", Fields: addEntryFields()}}
+	r.Actions = []*Action{{Name: "add-entry", Href: o + "/card/add-entry", Fields: addEntryFields(), Groups: adrGroup}}
 	return r
 }
 
@@ -252,7 +256,8 @@ func (a *App) connSummary(c *Conn) *Res {
 
 func (a *App) connRes(c *Conn, entries []*Entry, views []*View) *Res {
 	self := a.ownerURL(c.Account) + "/connections/" + c.ID
-	r := &Res{Type: "owner-connection", Title: connTitle(c)}
+	r := &Res{Type: "owner-connection", Title: connTitle(c),
+		Sections: []Section{{Heading: "Notes", Member: "notes", Action: "add-note"}}}
 	r.Members.Put("id", c.ID)
 	r.Members.Put("state", c.State)
 	r.Members.Put("name", c.Name)
@@ -321,7 +326,8 @@ func (a *App) connRes(c *Conn, entries []*Entry, views []*View) *Res {
 	if !c.ended() && !c.OneSided {
 		r.Actions = append(r.Actions, &Action{Name: "policy", Href: self + "/policy", Prefill: true, Fields: policyFields(true)})
 	}
-	r.Actions = append(r.Actions, rename, &Action{Name: "add-note", Href: self + "/add-note", Fields: addNoteFields()})
+	r.Actions = append(r.Actions, rename, &Action{Name: "add-note", Href: self + "/add-note", Fields: addNoteFields(),
+		Groups: adrGroup})
 	if !c.ended() && !c.OneSided {
 		r.Actions = append(r.Actions, &Action{Name: "refresh", Href: self + "/refresh"})
 	}

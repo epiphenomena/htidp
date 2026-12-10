@@ -44,6 +44,17 @@ export interface Action {
   href: string;
   fields: Fields;
   button?: string;
+  /** Page only: a fieldset around these fields, by its legend. */
+  groups?: Record<string, string[]>;
+  /** Page only: the form folded in a <details> with this summary. */
+  disclose?: string;
+}
+
+/** Page only: a member list and the action that adds to it, under a heading of their own. */
+export interface Section {
+  heading: string;
+  member: string;
+  action: string;
 }
 
 export class Res {
@@ -52,6 +63,7 @@ export class Res {
   links: Record<string, string>;
   actions: Record<string, Action>;
   title: string;
+  sections: Section[] = [];
   constructor(type: string, members: Record<string, unknown>, links: Record<string, string>, actions: Record<string, Action> = {}, title = "") {
     this.type = type;
     this.members = members;
@@ -241,8 +253,9 @@ function memberHtml(name: string, v: unknown, ctx: Ctx, tag = "span"): Safe {
 
 function membersHtml(r: Res, ctx: Ctx): Safe {
   const out: Safe[] = [];
+  const inSection = new Set(r.sections.map((s) => s.member));
   for (const [k, v] of Object.entries(r.members)) {
-    if (v === undefined || v === null) continue;
+    if (v === undefined || v === null || inSection.has(k)) continue;
     if (k === "card" || (v instanceof Res) || (Array.isArray(v) && v.length && v[0] instanceof Res)) out.push(memberHtml(k, v, ctx));
     else if (v && typeof v === "object" && !Array.isArray(v)) out.push(h`<h3>${caption(k)}</h3>${memberHtml(k, v, ctx)}`);
     else if (Array.isArray(v)) out.push(h`<div><p>${caption(k)}:</p>${memberHtml(k, v, ctx)}</div>`);
@@ -349,14 +362,43 @@ const BUTTONS: Record<string, string> = {
 export function formHtml(name: string, a: Action): Safe {
   const shown = Object.entries(a.fields).filter(([, f]) => !f.pageOmit && !(f.type === "list" && !f.options));
   const lists = shown.filter(([, f]) => f.type === "list").map(([n]) => h`<input type="hidden" name="_lists" value="${n}">`);
-  return h`<form method="post" action="${a.href}" data-action="${name}">
-${lists}${shown.map(([n, f]) => fieldHtml(n, f))}
+  // a run of fields in one group goes in a fieldset with the group's legend
+  const groupOf = new Map(Object.entries(a.groups ?? {}).flatMap(([legend, names]) => names.map((n) => [n, legend] as const)));
+  const rows: Safe[] = [];
+  let open: string | undefined;
+  for (const [n, f] of shown) {
+    const g = groupOf.get(n);
+    if (open !== undefined && g !== open) rows.push(raw("</fieldset>"));
+    if (g !== undefined && g !== open) rows.push(h`<fieldset><legend>${g}</legend>`);
+    open = g;
+    rows.push(fieldHtml(n, f));
+  }
+  if (open !== undefined) rows.push(raw("</fieldset>"));
+  const form = h`<form method="post" action="${a.href}" data-action="${name}">
+${lists}${rows}
 <p><button>${a.button ?? BUTTONS[name] ?? caption(name)}</button></p>
 </form>`;
+  return a.disclose ? h`<details><summary>${a.disclose}</summary>
+${form}
+</details>` : form;
 }
 
 function actionsHtml(r: Res): Safe {
-  return raw(Object.entries(r.actions).map(([n, a]) => formHtml(n, a).s).join("\n"));
+  const inSection = new Set(r.sections.map((s) => s.action));
+  return raw(Object.entries(r.actions).filter(([n]) => !inSection.has(n)).map(([n, a]) => formHtml(n, a).s).join("\n"));
+}
+
+/** Each section: its heading, its list and the form that adds to it, shown when either is. */
+function sectionsHtml(r: Res, ctx: Ctx): Safe {
+  return raw(r.sections.map((s) => {
+    const items = r.members[s.member];
+    const has = Array.isArray(items) && items.length > 0;
+    const act = r.actions[s.action];
+    if (!has && !act) return "";
+    return h`<h2>${s.heading}</h2>
+${has ? memberHtml(s.member, items, ctx) : ""}
+${act ? formHtml(s.action, act) : ""}`.s;
+  }).join("\n"));
 }
 
 function resourceHtml(r: Res, ctx: Ctx, member: string): Safe {
@@ -365,6 +407,7 @@ function resourceHtml(r: Res, ctx: Ctx, member: string): Safe {
   return h`<li data-member="${member}" data-type="${r.type}">
 ${head}
 ${membersHtml(r, ctx)}
+${sectionsHtml(r, ctx)}
 ${linksHtml(r, true)}
 ${actionsHtml(r)}
 </li>`;
@@ -388,6 +431,7 @@ ${self}
 ${nav}
 <h1>${r.title || r.type}</h1>
 ${membersHtml(r, ctx)}
+${sectionsHtml(r, ctx)}
 ${linksHtml(r, false)}
 ${actionsHtml(r)}
 ${extra}

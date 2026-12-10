@@ -84,6 +84,8 @@ def test_move(three, people, visitor, run, request):
 
     # 3-4. forward at A
     a = alice.refetch(p.a)
+    add_note = a.action("add-note").href
+    update_note = a.items("notes")[0].action("update").href
     alice.act(a, "forward", {"side": new_side})
     a = alice.refetch(a)
     assert sorted(a["actions"]) == ["remove", "rename"], f"a forwarded connection shows {sorted(a['actions'])}"
@@ -97,6 +99,18 @@ def test_move(three, people, visitor, run, request):
     r = alice.request("POST", p.a["actions"]["share"]["href"], content=b"{}",
                       headers={"Content-Type": JSON}, accept=JSON)
     assert r.status_code == 409
+    # 00 §7: a bad field is 422 before the 409 of an action not shown (decision 247)
+    for href, body, want in ((add_note, {"property": "Bad", "value": "x"}, 422),
+                             (add_note, {"property": "email", "value": "no at sign"}, 422),
+                             (add_note, {"property": "note", "value": "x"}, 409),
+                             (update_note, {"value": ""}, 422),
+                             (update_note, {"label": "home"}, 409),
+                             (p.a["actions"]["share"]["href"], {"view": "no-such-view"}, 422)):
+        r = alice.request("POST", href, content=json.dumps(body).encode(), headers={"Content-Type": JSON},
+                          accept=JSON)
+        assert r.status_code == want, f"{href.rsplit('/', 1)[1]} {body} on a forwarded connection answered " \
+                                      f"{r.status_code}, not {want}"
+    assert len(alice.refetch(a).items("notes")) == 2
 
     # 5. C tells Bob's host with moved; Bob's host checks and stores the new peer.
     b = flows.poll(lambda: (lambda x: x if x.link("peer") == new_side else None)(bob.refetch(p.b)), 30,

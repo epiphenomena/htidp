@@ -27,7 +27,7 @@ from starlette.routing import Route
 from . import cards
 from .config import Config
 from .fetch import Fetcher
-from .host import F_IMPORT, Host, iso
+from .host import F_IMPORT, Host, entry_fields, iso
 from .inbox import INBOX_CAP
 from .messaging import F_DIGEST, F_FORM_SEND, F_FORM_UPDATE, F_PUSH_ADD, POST_MEMBERS
 from .render import Pages
@@ -856,13 +856,16 @@ class App:
         self.method(request, ("POST",))
         read = Reader(request)
         shown = host.note_json(conn, note)["actions"]
+        # 00 §7: a bad field is 422 before the 409 of an action not shown (decision 247).
+        if rest[1] == "update":
+            change = host.note_change(note, await read(entry_fields(note["property"])))
+        else:
+            await read.drain()
         if rest[1] not in shown:
-            await read.body()
             raise Problem(409, f"The action {rest[1]} is not open on this note now.")
         if rest[1] == "update":
-            data = host.note_json(conn, host.update_note(conn, note, await read(shown["update"]["fields"])))
+            data = host.note_json(conn, host.update_note(conn, note, change))
             return self.done(request, 200, data, html_to=conn_url)
-        await read.drain()
         host.remove_note(conn, note)
         return self.done(request, 204, html_to=conn_url)
 
@@ -902,28 +905,32 @@ class App:
         self.method(request, ("POST",))
         read = Reader(request)
         shown = host.owner_connection_json(conn)["actions"]
-        if name not in shown:
-            await read.body()
-            raise Problem(409, f"The action {name} is not open on this connection now.")
-        fields = shown[name]["fields"]
+        # 00 §7: the fields first, then the 409 of an action not shown (decision 247).
+        fields = host.connection_action_fields(conn, name)
         if fields:
             got = await read(fields)
         else:
             await read.drain()
             got = {}
-        url = shown[name]["href"].rsplit("/", 1)[0]
+        if name == "add-note":
+            new_note = host.new_note(got)
+        elif name == "policy":
+            new_policy = host.connection_policy_from(conn, got)
+        if name not in shown:
+            raise Problem(409, f"The action {name} is not open on this connection now.")
+        url = host.u(account, "connections", conn["id"])
         if name == "remove":
             host.remove(conn)
             return self.done(request, 204, html_to=list_url)
         if name == "add-note":
-            data = host.note_json(conn, host.add_note(conn, got))
+            data = host.note_json(conn, host.add_note(conn, new_note))
             return self.done(request, 201, data, location=data["links"]["self"]["href"], html_to=url)
         if name == "approve":
             host.approve(conn)
         elif name == "share":
             host.share(conn, got)
         elif name == "policy":
-            host.set_connection_policy(conn, got)
+            host.set_connection_policy(conn, new_policy)
         elif name == "rename":
             host.rename(conn, got)
         elif name == "refresh":

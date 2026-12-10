@@ -8,11 +8,24 @@ import (
 // A resource as both forms show it (00 §3, §4). Handlers build one Res; the JSON encoder and
 // the page template read the same value, so the two forms agree by construction.
 type Res struct {
-	Type    string
-	Title   string // the page's <title> and heading; not a member
-	Members Obj
-	Links   []Link
-	Actions []*Action
+	Type     string
+	Title    string // the page's <title> and heading; not a member
+	Members  Obj
+	Links    []Link
+	Actions  []*Action
+	Sections []Section // page only
+}
+
+// Section is, on a page only, a member list and the action that adds to it, under a heading of
+// their own.
+type Section struct {
+	Heading, Member, Action string
+}
+
+// Group is, on a page only, a fieldset around some of a form's fields.
+type Group struct {
+	Legend string
+	Names  []string
 }
 
 type Link struct {
@@ -22,7 +35,9 @@ type Link struct {
 type Action struct {
 	Name, Href, Label string
 	Fields            []*Field
-	Prefill           bool // fill text inputs from members of the same name (an edit form)
+	Prefill           bool    // fill text inputs from members of the same name (an edit form)
+	Groups            []Group // page only: fieldsets around these fields
+	Disclose          string  // page only: the form folded in a <details> with this summary
 }
 
 type Opt struct {

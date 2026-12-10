@@ -125,14 +125,18 @@ class Messaging:
         self.notify_changes(view["account"])
         return view
 
-    def set_connection_policy(self, conn: dict, got: dict) -> None:
+    def connection_policy_from(self, conn: dict, got: dict) -> dict | None:
+        """The own policy `policy` would set, or None to use the view's; `422` for a value not
+        among the options."""
         if got.get("use-view"):
-            self.save(conn, policy=None)
-        else:
-            new = I.policy_change(self.policy_in_force(conn), got)
-            if isinstance(new, str):
-                raise field_error(new, "not among the options")
-            self.save(conn, policy=new)
+            return None
+        new = I.policy_change(self.policy_in_force(conn), got)
+        if isinstance(new, str):
+            raise field_error(new, "not among the options")
+        return new
+
+    def set_connection_policy(self, conn: dict, new: dict | None) -> None:
+        self.save(conn, policy=new)
         self.notify_changes(conn["account"])
 
     def connection_policy_members(self, conn: dict) -> dict:
