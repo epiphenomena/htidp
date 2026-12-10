@@ -176,6 +176,12 @@ async def test_ice_servers_cloudflare(net, fake, monkeypatch):
     fake.set("/cf/k1/generate", 503)
     await net.tick(13 * 3600)
     assert (await dan.get(base + "/u/dan/ice-servers")).json()["ice-servers"] == []
+    # A 201 with no iceServers is no answer either (238), and the next read asks again.
+    fake.set("/cf/k1/generate", 201, {"result": "ok"})
+    assert (await dan.get(base + "/u/dan/ice-servers")).json()["ice-servers"] == []
+    fake.set("/cf/k1/generate", 201, {"iceServers": {"urls": "stun:stun.cloudflare.com:3478"}})
+    assert (await dan.get(base + "/u/dan/ice-servers")).json()["ice-servers"] == [
+        {"urls": ["stun:stun.cloudflare.com:3478"]}]
 
 
 async def test_dev_clock(net, alice):

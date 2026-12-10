@@ -117,7 +117,11 @@ test("VAPID: a JWT the push service accepts", async () => {
   assert.equal(unb64u(m[2]).length, 65);
   const claims = await webpush.vapidVerifies(pub, m[1]);
   assert.deepEqual(claims, { aud: "https://push.example:8443", exp: now + 12 * 3600, sub: "mailto:a@a.example" });
-  assert.equal(await webpush.vapidVerifies(pub, m[1].slice(0, -2) + "AA"), null);
+  // Flip one bit inside the signature's bytes; replacing its last characters could leave it as it was.
+  const [hd, pl, sg] = m[1].split(".");
+  const bad = unb64u(sg);
+  bad[10] ^= 1;
+  assert.equal(await webpush.vapidVerifies(pub, `${hd}.${pl}.${b64u(bad)}`), null);
 });
 
 test("points: on the curve or not", async () => {

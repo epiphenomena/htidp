@@ -114,7 +114,8 @@ class Calls:
         return servers, expires
 
     async def cloudflare_servers(self) -> list[dict] | None:
-        """Cloudflare's relay (40, section 9), or None when its API did not answer."""
+        """Cloudflare's relay (40, section 9), or None when its API did not answer: no response, a
+        status other than 200 or 201, or a body with no `iceServers` object or list (decision 238)."""
         url = CF_API.format(key=self.config.cf_turn_key_id)
         try:
             answer = await self.fetcher.send("POST", url, data={"ttl": TURN_TTL},
@@ -124,6 +125,9 @@ class Calls:
         if answer.status not in (200, 201):
             return None
         try:
-            return from_cloudflare(answer.json())
+            data = answer.json()
         except ValueError:
             return None
+        if not isinstance(data, dict) or not isinstance(data.get("iceServers"), (dict, list)):
+            return None
+        return from_cloudflare(data)

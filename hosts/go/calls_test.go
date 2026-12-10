@@ -264,6 +264,21 @@ func TestIceCloudflare(t *testing.T) {
 	if got, exp := b.iceServers("alice"); len(got) != 1 || exp != 0 {
 		t.Errorf("stun only: %+v %d", got, exp)
 	}
+	// A 201 with no iceServers is no answer (238): left out, and asked again on the next read.
+	c := relayApp(t, Relay{CFKeyID: "key-1", CFToken: "token-1", cfURL: r.cfURL, client: fake.Client()})
+	fake.Config.Handler = http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(201)
+		io.WriteString(w, `{"result":"ok"}`)
+	})
+	if got, _ := c.iceServers("alice"); len(got) != 0 {
+		t.Errorf("no iceServers: %+v", got)
+	}
+	fake.Config.Handler = http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		io.WriteString(w, `{"iceServers":{"urls":["stun:stun.cloudflare.com:3478"]}}`)
+	})
+	if got, _ := c.iceServers("alice"); len(got) != 1 {
+		t.Errorf("kept after no iceServers: %+v", got)
+	}
 }
 
 func TestIceReuse(t *testing.T) {

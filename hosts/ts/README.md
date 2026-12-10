@@ -109,6 +109,10 @@ uv run --script client/tests/flow.py --alice ts --bob python
 The node tests in `test/` cover cards, vCards, negotiation, form reading, the key vectors, the
 message vectors, RFC 8291 appendix A, VAPID, digest times across changes of clocks, the call
 vectors (the inbox check and the TURN credential), and Cloudflare's answer through a fake API.
+`test/relay.test.ts` runs the `ice-servers` list against D1 played by `node:sqlite`, a fake clock
+and a fake fetch: reuse until half its life (222), a change of settings, Cloudflare's request and
+failures (238), and `no-store` (223). It is type-checked with the Workers types, by
+`test/tsconfig.workers.json`.
 
 ## Fetching supplied URLs
 

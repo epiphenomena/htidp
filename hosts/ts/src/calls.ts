@@ -67,7 +67,9 @@ export function fromCloudflare(data: unknown): IceServer[] {
   return out;
 }
 
-/** Cloudflare's relay (40 §9), or null when its API did not answer. `fetchFn` is fetch, or a fake. */
+/** Cloudflare's relay (40 §9), or null when its API did not answer: no response, a status other
+ *  than 200 or 201, or a body with no `iceServers` object or list (decision 238). `fetchFn` is
+ *  fetch, or a fake. */
 export async function cloudflareServers(
   keyId: string, token: string, fetchFn: (url: string, init: RequestInit) => Promise<Response> = fetch,
 ): Promise<IceServer[] | null> {
@@ -86,9 +88,13 @@ export async function cloudflareServers(
     await res.body?.cancel();
     return null;
   }
+  let data: unknown;
   try {
-    return fromCloudflare(await res.json());
+    data = await res.json();
   } catch {
     return null;
   }
+  const found = data && typeof data === "object" ? (data as Record<string, unknown>).iceServers : undefined;
+  if (!found || typeof found !== "object") return null;
+  return fromCloudflare(data);
 }

@@ -1086,6 +1086,19 @@ Decided while writing:
      `openWindow` from an event the script made ("Not allowed to open a window"). The worker's own
      handler still chooses the address; only the window's opening is the test's.
 
+### 2026-12-09 Step 16b: what the Workers host's relay tests found
+
+238. **Cloudflare's API has not answered when the request fails, the status is other than 200 or
+     201, the body is not JSON, or the body has no `iceServers` that is an object or a list. The
+     host then answers `200` with the rest of its list (STUN, a shared-secret relay) and keeps
+     none of it, so the next read asks Cloudflare again.** An `iceServers` that is an empty list,
+     or whose servers are all left out, is an answer and is kept. *Why:* 40 §9 said nothing of a
+     failure. All three hosts already left Cloudflare out and kept nothing on a network error or a
+     bad status, but read a `201` of `{}` or `{"iceServers": "x"}` as an empty answer and held a
+     list without Cloudflare's relay for 12 hours (222). A unit test of the Workers host found it;
+     the three hosts now agree. An error is not passed to the owner: the call can still connect on
+     one network, and a `502` would stop the client from trying. (40 §9)
+
 ## Where the brief was changed, and why
 
 The brief is `bearings/steps/01-spec-level-1.md`. In six places the specification does not do

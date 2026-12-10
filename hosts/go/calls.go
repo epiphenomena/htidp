@@ -154,8 +154,8 @@ func fromCloudflare(v any) []iceServer {
 	return out
 }
 
-// cloudflareServers asks Cloudflare's relay for servers, or nil when its API did not answer.
-// Unlocked.
+// cloudflareServers asks Cloudflare's relay for servers, or nil when its API did not answer: no
+// response, a status other than 200 or 201, or a body with no iceServers object or list. Unlocked.
 func (r Relay) cloudflareServers(ctx context.Context) []iceServer {
 	body, _ := json.Marshal(map[string]int{"ttl": turnTTL})
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, strings.Replace(r.cfURL, "%s", url.PathEscape(r.CFKeyID), 1),
@@ -176,6 +176,13 @@ func (r Relay) cloudflareServers(ctx context.Context) []iceServer {
 	}
 	var v any
 	if json.Unmarshal(raw, &v) != nil {
+		return nil
+	}
+	// A body with no iceServers object or list is no answer (decision 238).
+	m, _ := v.(map[string]any)
+	switch m["iceServers"].(type) {
+	case map[string]any, []any:
+	default:
 		return nil
 	}
 	return fromCloudflare(v)

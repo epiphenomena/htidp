@@ -257,7 +257,10 @@ The relay checks it with the same secret and no call to the host.
 `https://rtc.live.cloudflare.com/v1/turn/keys/<key id>/credentials/generate-ice-servers` with its
 API token, and passes on the `iceServers` it gets back. It leaves out the URLs on port 53, which
 browsers block. Cloudflare's documentation says its usernames are "similar to" the draft's, but
-does not say it takes a shared secret, so a host does not rely on that.
+does not say it takes a shared secret, so a host does not rely on that. When the API does not
+answer (no response, a status other than 200 or 201, or a body with no `iceServers` object or
+list), the host answers with the rest of its list and keeps none of it, so the next read asks
+again (decision 238).
 
 **None configured.** A host with no relay and no STUN server answers an empty list and no
 `expires`. Calls then work on one network, where the devices can reach each other's host

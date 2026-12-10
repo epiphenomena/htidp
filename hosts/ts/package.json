@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "check": "tsc --noEmit -p . && tsc --noEmit -p test",
+    "check": "tsc --noEmit -p . && tsc --noEmit -p test && tsc --noEmit -p test/tsconfig.workers.json",
     "test": "node --test test/*.test.ts",
     "dev": "./run"
   },
