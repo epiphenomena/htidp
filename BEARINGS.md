@@ -7,7 +7,7 @@ home: wally
 zmx: w.htidp
 waiting_on: []
 blocked: []
-next: [close the level 3 and 4 gaps (call tests first), deploy the Workers host and client]
+next: [step 16a client call tests (running), then 16b relay tests, then 16c notes on the host]
 ---
 ## Upkeep
 - README / CLAUDE.md: when how to build, run or test changes.
@@ -28,10 +28,10 @@ next: [close the level 3 and 4 gaps (call tests first), deploy the Workers host 
 - [x] 15 Client: calls, video, companion mode, the "send your address" form
 
 ### Gaps left by levels 3 and 4
-- [ ] Client tests for glare, busy, the 60-second missed call, a refused signal, mute and camera off, and opening a call from its push
-- [ ] Unit tests for the Workers host's relay credentials (hosts/ts/src/relay.ts): reuse until half-life, config change, Cloudflare failure
-- [ ] Notes kept from card replies live in one browser's localStorage and do not follow the account
-- [ ] Calls tested only on one machine with no relay; try two networks once a TURN server exists
+- [ ] 16a Client tests for glare, busy, the 60-second missed call, a refused signal, mute and camera off, and opening a call from its push
+- [ ] 16b Unit tests for the Workers host's relay credentials (hosts/ts/src/relay.ts): reuse until half-life, config change, Cloudflare failure
+- [ ] 16c Notes from card replies kept by the owner's host, not one browser's localStorage (supersedes decision 229)
+- [ ] Calls tested only on one machine with no relay; try two networks once a TURN server exists (waits on relay credentials)
 
 ### Yours, when you choose
 - [ ] Deploy the Workers host and client to a public address
