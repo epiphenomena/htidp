@@ -7,7 +7,7 @@ home: wally
 zmx: w.htidp
 waiting_on: []
 blocked: []
-next: [push steps 16a-16d, deploy the Workers host and client (rate limits and session expiry first), relay credentials]
+next: [relay credentials (which relay, then a TURN key), a forced-relay call test, deploy the Workers host and client]
 ---
 ## Upkeep
 - README / CLAUDE.md: when how to build, run or test changes.
@@ -37,7 +37,7 @@ next: [push steps 16a-16d, deploy the Workers host and client (rate limits and s
 
 ### Yours, when you choose
 - [ ] Deploy the Workers host and client to a public address
-- [ ] Relay (TURN) credentials for calls across networks
+- [ ] Needs you: Relay (TURN) credentials for calls across networks; recommended a Cloudflare TURN key, its id and token put by you in hosts/ts/.dev.vars
 
 ## Open questions
 
@@ -69,6 +69,7 @@ next: [push steps 16a-16d, deploy the Workers host and client (rate limits and s
 ## Inbox
 
 ## Done
+- 2026-12-10 2026-12-10 Pushed steps 16a-16d to GitHub
 - 2026-12-10 Step 16d: Refresh check restored (248); notes pages alike and 422 before 409 on all hosts (247)
 - 2026-12-10 Step 16c: notes on a contact kept by the owner's host in all three hosts (239-246); suite 388 passed, 5 skipped each
 - 2026-12-09 Step 16b: relay credential tests on the Workers host (61 tests); Cloudflare empty-answer bug fixed in all three hosts (238)
